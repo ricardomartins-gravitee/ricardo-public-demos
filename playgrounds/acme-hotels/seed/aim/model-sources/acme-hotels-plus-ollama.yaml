@@ -1,0 +1,6 @@
+# Local Ollama as a custom OpenAI-compatible model source (AI Models > Add models).
+name: ACME Hotels Ollama
+kind: custom
+baseUrl: ${OLLAMA_URL}/v1
+format: OPEN_AI_COMPATIBLE
+auth: {type: NONE}

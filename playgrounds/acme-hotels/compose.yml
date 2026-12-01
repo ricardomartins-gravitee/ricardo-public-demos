@@ -15,7 +15,7 @@ x-gravitee:
   description: Exposure, security and governance of the ACME Hotels concierge, its booking desk and a loyalty desk that runs as an AWS agent
   tags: [AI Agents, LLM Proxy, MCP, A2A, Guard Rails, Authorization, Agent Management, Human Approval]
   source: https://github.com/gravitee-io-labs/Gravitee-AI-Agent-Workshop
-  duration: 60 min
+  duration: 75 min
   first_start: 12 min
   requires:
     images:
@@ -321,6 +321,7 @@ services:
       GEMINI_API_KEY: ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_GEMINI_API_KEY:-} # Optional Google AI Studio key. Empty skips the Gemini provider
       OPENAI_API_KEY: ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_OPENAI_API_KEY:-} # Optional OpenAI key. Empty skips the OpenAI provider
       ANTHROPIC_API_KEY: ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_ANTHROPIC_API_KEY:-} # Optional Anthropic key. Empty skips the Anthropic provider
+      SEED_PROTECTIONS: ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_PROTECTIONS:-off} # off: desks run; on: Re-seed pauses the booking desk's API subscription (lesson 12). Save & apply, then Re-seed
       DEMO_PASSWORD: *demo-password
       AGENT_CLIENT_SECRET: *agent-client-secret
       MCP_RESOURCE_SECRET: *mcp-resource-secret

@@ -195,7 +195,7 @@
               "subjectExpr": "{#request.path != null ? 'guest' : 'guest'}",
               "actionExpr": "{#request.path != null ? 'invoke' : 'invoke'}",
               "resourceType": "Model",
-              "resourceExpr": "{#jsonPath(#request.content, '$.model') == 'ollama:gemma4:12b' || #jsonPath(#request.content, '$.model') == 'gemma4:12b' ? 'acme-hotels-plus-gemma4-12b' : (#jsonPath(#request.content, '$.model') == 'ollama:qwen3:1.7b' || #jsonPath(#request.content, '$.model') == 'qwen3:1.7b' ? 'acme-hotels-plus-qwen3-1-7b' : (#jsonPath(#request.content, '$.model') == 'ollama:qwen3:0.6b' || #jsonPath(#request.content, '$.model') == 'qwen3:0.6b' ? 'acme-hotels-plus-qwen3-0-6b' : 'closed-model'))}",
+              "resourceExpr": "{#jsonPath(#request.content, '$.model') == 'ollama:gemma4:12b' || #jsonPath(#request.content, '$.model') == 'gemma4:12b' ? 'gemma4-12b' : (#jsonPath(#request.content, '$.model') == 'ollama:qwen3:1.7b' || #jsonPath(#request.content, '$.model') == 'qwen3:1.7b' ? 'qwen3-1.7b' : (#jsonPath(#request.content, '$.model') == 'ollama:qwen3:0.6b' || #jsonPath(#request.content, '$.model') == 'qwen3:0.6b' ? 'qwen3-0.6b' : 'closed-model'))}",
               "denyStatus": 403,
               "denyMessage": "This playground calls the local models. That model is not one of them.",
               "logDecisions": true,

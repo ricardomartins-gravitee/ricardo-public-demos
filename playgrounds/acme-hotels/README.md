@@ -77,6 +77,7 @@ Set them from the key button of the playground in the Lab UI. Compose reads a se
 |---|---|---|
 | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_PULL_POLICY` | `build` | `build` builds the apps and the seed here at each start, `always` pulls the published images and builds them here if a pull is refused |
 | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_GATEWAY_READY_TIMEOUT` | `300` | Seconds the seed waits for the gateway to serve each API |
+| `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_PROTECTIONS` | `off` | `off`: desks run. `on`: Re-seed pauses the booking desk's subscription to the hotels API (lesson 12) |
 | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_APIM_PASSWORD` | `admin` | Password of user `admin` in API Management, which the seed signs in with. Set it if you changed that password in the console |
 | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_AM_PASSWORD` | `adminadmin` | Password of user `admin` in Access Management, which the seed signs in with. Set it if you changed that password in the console |
 | `OLLAMA_URL` | `http://host.docker.internal:11434` | Where Ollama listens, as the containers reach it |
@@ -105,6 +106,8 @@ The demo secrets and passwords are settings too: they are in [Logins and secrets
 | 8 Ask the loyalty desk in AWS | The concierge calls the loyalty desk through the gateway. A signed-in guest gets the offer on a booking. A guest who is not signed in gets the program |
 | 9 Govern the tool, the model and the agent | The studio refuses the loyalty tool without a token, the LLM proxy refuses a model that is not local, and a desk refuses a token the concierge exchanged for itself |
 | 10 Hold a special request on a booking | On the studio path, `ask_booking_desk` waits in Govern until a person at the front desk approves |
+| 11 Block a pasted secret with a Guardrail | A Secure > Guardrails rule on ACME Hotels LLMs blocks an AWS-key-shaped string before the model |
+| 12 Pause the booking desk | With protections on, Re-seed pauses the booking desk's subscription to the hotels API |
 
 The lessons are in [`guide.md`](guide.md). The Lab UI shows it next to the running consoles.
 

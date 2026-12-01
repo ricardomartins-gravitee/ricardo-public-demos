@@ -1,10 +1,9 @@
 # Listed in the catalog. The chat calls gemma4:12b
 entityId: acme-hotels-plus-qwen3-1-7b
-source: ACME Hotels
+source: ACME Hotels Ollama
 definition:
   name: ACME Hotels Qwen3 1.7B
   queryName: qwen3:1.7b
-  provider: acme-hotels-plus-ollama
   family: qwen3
   contextWindow: 40960
   capabilities: [text, reasoning, function-calling]

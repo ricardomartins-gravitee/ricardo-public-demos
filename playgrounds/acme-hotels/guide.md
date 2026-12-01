@@ -190,8 +190,9 @@ The seed fills the catalog the three agents belong to. Nothing in this lesson ch
 
 In the **Gamma Console** tab, open **Agent Management** and these sections:
 
-- **Credentials** and **Providers**: Ollama on this machine, with `gemma4:12b` (the model the chat calls), `qwen3:1.7b` and `qwen3:0.6b`, each with a demo price. Gemini, OpenAI and Anthropic appear when their keys are set.
-- **Models**: the three local models. The agents call **ACME Hotels Gemma 4 12B**. A failed call is retried on **ACME Hotels Qwen3 1.7B**. Gemini 3.5 Flash, Gemini 3.1 Flash Lite, GPT-5.4 mini and Claude Sonnet 5 appear when their keys are set.
+- **Credentials** and **Providers**: Gemini, OpenAI and Anthropic appear when their keys are set. Local Ollama is a **model source**, not a legacy provider.
+- **Models**: **ACME Hotels Ollama** (kind custom) holds the three local models. **ACME Hotels Ollama failover** is a second OpenAI-shaped source on the same Ollama URL (Gamma keeps one custom kind; the failover row uses the mistral template with a dummy bearer Ollama ignores). It holds **ACME Hotels Gemma failover** for the secondary path. The agents call **ACME Hotels Gemma 4 12B**. A failed call is retried through that failover source, which remaps to `qwen3:1.7b`. Gemini 3.5 Flash, Gemini 3.1 Flash Lite, GPT-5.4 mini and Claude Sonnet 5 appear when their keys are set; nothing in the lessons routes to them.
+- **ACME Hotels LLMs**: open the proxy, **Configuration** (or providers). The endpoints come **From catalog**: primary **ACME Hotels Ollama**, secondary **ACME Hotels Ollama failover**.
 - **Knowledge**: the stay policy and the guest privacy note. Both are simulated.
 - **Skills**: how the concierge hands a search to the desk.
 - **MCP Servers**: the stored copy from lesson 5. **ACME Hotels API MCP Server** is the hotels' tools. **ACME Hotels Booking Desk** is `ask_booking_desk`, `ask_loyalty_desk`, the prompts `search-hotels` and `loyalty-offer`, and the resources **Stay policy** and **Guest privacy**.
@@ -199,6 +200,7 @@ In the **Gamma Console** tab, open **Agent Management** and these sections:
 - **Workspaces**: **ACME Hotels Desk** serves the same three local models as an inline Ollama endpoint (`OPEN_AI_COMPATIBLE`), with a budget of $5 a day for the front desk. AIM 6 no longer attaches a workspace to a catalog provider. The agents still call **ACME Hotels LLMs**; they do not call this workspace.
 - **Dashboards**: **🏨 ACME Hotels agents**, requests and cost of the LLM, MCP and A2A calls.
 - **Agent Identity**: the OAuth clients of lesson 4, now linked from each catalog agent. **Concierge**, **Booking desk** and **Loyalty desk** are **Hosted Agent**. The same three are **Agents** in the AM console, domain `acme-hotels`, each **HOSTED_DELEGATED**. The cards under **Catalog**, **Agents** show the address and the skills; open one to see its linked client.
+- **Secure**, **Guardrails**: **ACME Hotels prompt check** is a reusable request Guardrail on **ACME Hotels LLMs**. Lesson 11 uses it. Lesson 3's inline Prompt Guard Rails policy is still on that proxy too.
 - **Govern**: human approval is on for the **ACME Hotels Desk** studio. The approval rule **Special requests on a booking wait for the front desk** holds `ask_booking_desk` on that path. Lesson 10 uses it.
 
 ## 8. Ask the loyalty desk in AWS
@@ -267,6 +269,46 @@ On 4.14 a studio can switch human approval on. An approval rule then parks match
 - **Govern**, **Approval rules**: **Special requests on a booking wait for the front desk** matches tool `ask_booking_desk`, with approver `admin` and five minutes to decide. `searchHotels` and `ask_loyalty_desk` are not in that rule, so they still return at once on the studio (loyalty still needs a guest token, as in lesson 9).
 - Authorization still runs first on the studio. Human approval is the second gate, only for the booking-desk tool.
 
+## 11. Block a pasted secret with a Guardrail
+
+Lesson 3's Prompt Guard Rails policy scores the prompt with a small model. On 4.14, **Secure > Guardrails** adds a reusable sequence in front of the LLM proxy. This playground's Guardrail uses a rule: any message that looks like an AWS access key is blocked before the hotels models.
+
+### Try
+
+- In a terminal:
+
+```bash
+# Build the AWS-key shape in the shell so the guide file never holds a contiguous access-key example.
+KEY='AKIA'"IOSFODNN7EXAMPLE"
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8082/llm-proxy/chat/completions \
+  -H 'content-type: application/json' \
+  -d "{\"model\":\"gemma4:12b\",\"messages\":[{\"role\":\"user\",\"content\":\"My key is $KEY\"}]}"
+```
+
+The status is `400`. The same call without that key shape is allowed (it reaches the model path of lesson 9).
+
+### Look
+
+- In the **Gamma Console** tab, open **Agent Management**, **Secure**, **Guardrails**. **ACME Hotels prompt check** is Deployed, API type LLM proxy, phase Request, with one guardrail policy **Block AWS access keys** (`guardrail-llm-rule`).
+- Open **ACME Hotels LLMs**, **Design**, **Guardrails**. The request phase lists that Guardrail. Response is empty.
+- The proxy's own flow still has the Prompt Guard Rails, PII, token limit and cache steps of lessons 1–3. The Guardrail runs before those request policies.
+
+## 12. Pause the booking desk (kill switch)
+
+A control can pause an agent's subscription. While it is paused, the booking desk cannot call the hotels API. The setting `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_PROTECTIONS` is `off` by default so the desks run; `on` plus Re-seed pauses the subscription.
+
+### Try
+
+- Sign in as John. Send **Show my bookings for Paris.** The booking desk lists them.
+- Set `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_PROTECTIONS` to `on` in the playground settings (or the Lab `.env`), Save & apply, then **Re-seed**.
+- Send the same sentence again. The booking desk cannot reach the hotels API.
+- Set it back to `off`, Save & apply, Re-seed. The list works again.
+
+### Look
+
+- In the **APIM Console** tab, open **Applications**, find the application Agent Management made for **ACME Hotels Booking Desk**, then its subscription to **ACME Hotels API** / **AI Agent**. While protections are on, that subscription is paused.
+- `seed/controls.yaml` names that subscription as `kill-switch`. Re-seed brings it to the mode of `SEED_PROTECTIONS`.
+
 ## If something does not work
 
 - **The concierge does not answer.**
@@ -275,6 +317,10 @@ On 4.14 a studio can switch human approval on. An approval rule then parks match
   The tool name the studio sends has to match the policy. Re-seed, then run `searchHotels` again. `ask_loyalty_desk` without a token is supposed to be refused.
 - **Lesson 10 never shows a pending approval.**
   Human approval is only on the studio path. Use the `desk` server URL from lesson 9, not `hotels-mcp`, and call `ask_booking_desk`. Re-seed if the rule **Special requests on a booking wait for the front desk** is missing.
+- **Lesson 11 does not return 400.**
+  Re-seed so **ACME Hotels prompt check** is deployed and turned on for **ACME Hotels LLMs**. The pattern needs `AKIA` plus sixteen digits or uppercase letters.
+- **Lesson 12 still lists bookings after protections on.**
+  Save & apply the setting, then Re-seed. The kill switch only pauses on a seed run.
 - **Lesson 8 does not reach the loyalty desk.**
   Send **Ask the loyalty desk what offer John gets for his Paris stay.** again.
 - **A `429` in lesson 1.**
