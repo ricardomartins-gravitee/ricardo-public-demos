@@ -1,9 +1,12 @@
-# The hotels' tools and the booking-desk tool, under one endpoint. Open, so a client can list them without a token
+# The hotels' tools and the booking-desk tool, under one endpoint. Open, so a client can list them without a token.
+# On 4.14 human approval is a studio switch: matching approval rules (seed/aim/governance) hold tools/call here.
 name: ACME Hotels Desk
 description: Hotel search, hotel details, the booking desk and the loyalty desk, as one MCP server
 contextPath: /acme-hotels-plus/desk
 supportedProtocolVersions: ["2025-03-26", "2025-06-18", "2025-11-25"]
 fga: false
+humanApproval:
+  enabled: true
 plan:
   name: Open
   security:

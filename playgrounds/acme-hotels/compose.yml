@@ -13,14 +13,14 @@ x-gravitee:
   name: "🏨 ACME Hotels"
   category: AI
   description: Exposure, security and governance of the ACME Hotels concierge, its booking desk and a loyalty desk that runs as an AWS agent
-  tags: [AI Agents, LLM Proxy, MCP, A2A, Guard Rails, Authorization, Agent Management]
+  tags: [AI Agents, LLM Proxy, MCP, A2A, Guard Rails, Authorization, Agent Management, Human Approval]
   source: https://github.com/gravitee-io-labs/Gravitee-AI-Agent-Workshop
-  duration: 55 min
+  duration: 60 min
   first_start: 12 min
   requires:
     images:
-      APIM_VERSION: "4.13"
-      AM_VERSION: "4.13"
+      APIM_VERSION: "4.14"
+      AM_VERSION: "4.14"
     plugins:
       apim: [gravitee-policy-interrupt]
     license:
@@ -40,11 +40,11 @@ x-gravitee:
         check: https://huggingface.co
         help: The gateway downloads its AI models (129 MB) from huggingface.co when it first deploys the LLM proxy. Without access the seed ends with a timeout
   tested:
-    - APIM_VERSION: "4.13.6"
+    - APIM_VERSION: "4.14.0"
       APIM_REGISTRY: graviteeio
-      APIM_GATEWAY_VERSION: "4.13.6-debian"
+      APIM_GATEWAY_VERSION: "4.14.0-debian"
       APIM_GATEWAY_REGISTRY: graviteeio
-      AM_VERSION: "4.13.7"
+      AM_VERSION: "4.14.0"
       AM_REGISTRY: graviteeio
   consoles: [acme-hotels-plus-web, gamma-ui, apim-management-ui]
   accounts:
