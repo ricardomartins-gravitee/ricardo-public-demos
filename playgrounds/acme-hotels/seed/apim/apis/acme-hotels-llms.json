@@ -34,27 +34,16 @@
         "sharedConfiguration": "{\"proxy\":{\"useSystemProxy\":false,\"enabled\":false},\"http\":{\"keepAliveTimeout\":30000,\"keepAlive\":true,\"propagateClientHost\":false,\"followRedirects\":false,\"readTimeout\":30000,\"idleTimeout\":0,\"connectTimeout\":3000,\"useCompression\":true,\"maxConcurrentConnections\":20,\"version\":\"HTTP_1_1\",\"pipelining\":false},\"ssl\":{\"hostnameVerifier\":true,\"trustAll\":false}}",
         "endpoints": [
           {
-            "name": "ollama default endpoint",
+            "name": "ollama-placeholder",
             "type": "llm-proxy",
             "weight": 1,
             "inheritConfiguration": true,
             "configuration": {
               "models": [
                 {
-                  "outputPrice": 1,
-                  "name": "qwen3:0.6b",
-                  "inputPrice": 0.1
-                },
-                {
-                  "outputPrice": 2,
-                  "name": "qwen3:1.7b",
-                  "inputPrice": 0.2
-                },
-                {
-                  "outputPrice": 10,
                   "name": "gemma4:12b",
                   "inputPrice": 1,
-                  "parametersOverride": "{\"reasoning_effort\":\"none\",\"keep_alive\":\"30m\"}"
+                  "outputPrice": 10
                 }
               ],
               "provider": "OPEN_AI_COMPATIBLE",
@@ -64,68 +53,6 @@
               }
             },
             "sharedConfigurationOverride": "{\"http\":{\"version\":\"HTTP_1_1\",\"keepAlive\":true,\"keepAliveTimeout\":30000,\"connectTimeout\":3000,\"pipelining\":false,\"readTimeout\":120000,\"useCompression\":true,\"propagateClientHost\":false,\"idleTimeout\":0,\"followRedirects\":false,\"maxConcurrentConnections\":20},\"proxy\":{\"enabled\":false,\"useSystemProxy\":false},\"ssl\":{\"hostnameVerifier\":true,\"trustAll\":false}}",
-            "services": {},
-            "secondary": false,
-            "tenants": []
-          },
-          {
-            "name": "qwen3 1.7b failover",
-            "type": "llm-proxy",
-            "weight": 1,
-            "inheritConfiguration": true,
-            "configuration": {
-              "models": [
-                {
-                  "outputPrice": 2,
-                  "name": "gemma4:12b",
-                  "inputPrice": 0.2,
-                  "parametersOverride": "{\"model\":\"qwen3:1.7b\"}"
-                }
-              ],
-              "provider": "OPEN_AI_COMPATIBLE",
-              "target": "${OLLAMA_URL}/v1",
-              "authentication": {
-                "type": "NONE"
-              }
-            },
-            "sharedConfigurationOverride": "{\"http\":{\"version\":\"HTTP_1_1\",\"keepAlive\":true,\"keepAliveTimeout\":30000,\"connectTimeout\":3000,\"pipelining\":false,\"readTimeout\":120000,\"useCompression\":true,\"propagateClientHost\":false,\"idleTimeout\":0,\"followRedirects\":false,\"maxConcurrentConnections\":20},\"proxy\":{\"enabled\":false,\"useSystemProxy\":false},\"ssl\":{\"hostnameVerifier\":true,\"trustAll\":false}}",
-            "services": {},
-            "secondary": true,
-            "tenants": []
-          }
-        ],
-        "services": {}
-      },
-      {
-        "name": "gemini",
-        "type": "llm-proxy",
-        "loadBalancer": {
-          "type": "ROUND_ROBIN"
-        },
-        "sharedConfiguration": "{\"proxy\":{\"useSystemProxy\":false,\"enabled\":false},\"http\":{\"keepAliveTimeout\":30000,\"keepAlive\":true,\"propagateClientHost\":false,\"followRedirects\":false,\"readTimeout\":30000,\"idleTimeout\":0,\"connectTimeout\":3000,\"useCompression\":true,\"maxConcurrentConnections\":20,\"version\":\"HTTP_1_1\",\"pipelining\":false},\"ssl\":{\"hostnameVerifier\":true,\"trustAll\":false}}",
-        "endpoints": [
-          {
-            "name": "gemini default endpoint",
-            "type": "llm-proxy",
-            "weight": 1,
-            "inheritConfiguration": true,
-            "configuration": {
-              "models": [
-                {
-                  "outputPrice": 3,
-                  "name": "gemini-3-flash-preview",
-                  "inputPrice": 0.5
-                }
-              ],
-              "provider": "GEMINI",
-              "target": "https://generativelanguage.googleapis.com/v1beta",
-              "authentication": {
-                "headerName": "X-goog-api-key",
-                "apiKey": "${GEMINI_API_KEY:-your-personal-api-key-here}",
-                "type": "API_KEY"
-              }
-            },
-            "sharedConfigurationOverride": "{\"http\":{\"version\":\"HTTP_1_1\",\"keepAlive\":true,\"keepAliveTimeout\":30000,\"connectTimeout\":3000,\"pipelining\":false,\"readTimeout\":10000,\"useCompression\":true,\"propagateClientHost\":false,\"idleTimeout\":0,\"followRedirects\":false,\"maxConcurrentConnections\":20},\"proxy\":{\"enabled\":false,\"useSystemProxy\":false},\"ssl\":{\"hostnameVerifier\":true,\"trustAll\":false}}",
             "services": {},
             "secondary": false,
             "tenants": []
