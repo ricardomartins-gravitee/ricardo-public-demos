@@ -65,7 +65,8 @@ runs:
         REF: ${{ steps.lab.outputs.ref }}
       run: |
         # This fixture checks the exact validation branch because the candidate has not been released.
-        if [ "$GITHUB_REPOSITORY" = "ricardomartins-gravitee/ricardo-public-demos" ] && [ "$GITHUB_REF" = "refs/heads/validation/pr101-managed-ci" ]; then
+        if [ "$GITHUB_REPOSITORY" = "ricardomartins-gravitee/ricardo-public-demos" ] && [ "$GITHUB_HEAD_REF" = "validation/pr101-managed-ci" ] \
+          && [ "$GITHUB_BASE_REF" = "validation/pr101-managed-ci-base" ]; then
           git -C lab fetch --quiet origin refs/heads/validation/pr101-managed-ci-engine
           test "$(git -C lab rev-parse FETCH_HEAD)" = "$REF"
           exit

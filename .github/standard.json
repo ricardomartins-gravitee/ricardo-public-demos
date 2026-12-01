@@ -1,7 +1,7 @@
 {
   "form": "inline",
   "lab": {
-    "ref": "945dab086b2292dce316bc3faff0a2761d5e5892",
+    "ref": "597d215cb3e8ffd87e401f339b32449fc39fd5bf",
     "repository": "ricardomartins-gravitee/gravitee-lab"
   },
   "needs": {
