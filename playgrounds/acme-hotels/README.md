@@ -11,7 +11,7 @@ Start Gravitee public's ACME Hotels or this playground, and turn the other off f
 | Need | Details |
 |---|---|
 | An Enterprise license | It must include the AI features of API Management (the LLM, A2A and MCP tool server proxies, semantic caching, PII filtering and the AI models), Gamma Agent Management (the module, the MCP studio and the MCP tools endpoint), Gamma Authorization Management (the module, the policy engine and its AuthZEN endpoint), and the TCP reporter of the AI Agent Inspector. Add it from the **CE** chip of the Lab UI's Containers page. To get one, see [What needs a license](https://github.com/gravitee-io-labs/gravitee-lab/blob/main/docs/installation.md#what-needs-a-license). |
-| API Management and Access Management 4.13 or later | Agent Management is seeded from 4.13. The playground's page checks the versions before you start. |
+| API Management and Access Management 4.14 or later | Agent identity, studio human approval and approval rules need 4.14. The playground's page checks the versions before you start. |
 | Ollama on your machine, with `gemma4:12b` | See [Start it](#start-it). ACME Hotels on Windows is untested; the Ollama setup for it is not verified. |
 | Internet access | The first start builds the apps from GitHub, with their packages from PyPI, and downloads the plugin `gravitee-policy-interrupt` from download.gravitee.io. The gateway downloads its AI models (129 MB) from huggingface.co the first time it deploys the LLM proxy. Without that access the seed, a one-time job that creates the playground's sample APIs and guest, ends with a timeout. |
 | 10 GB of memory for Docker | |
