@@ -1,5 +1,6 @@
 # The local models for the front desk, with a budget. The alias desk is gemma4:12b, the model the chat calls.
-# The agents do not call this workspace: it is the governed entry the console shows for a team
+# The agents do not call this workspace: it is the governed entry the console shows for a team.
+# AIM 6 takes workspace models as an inline endpoint (target + prices), not as a catalog provider reference.
 name: ACME Hotels Desk
 version: "1.0"
 description: The front desk's model, with a budget for the day
@@ -10,12 +11,14 @@ budgets:
     period: DAY
 
 components:
-  - provider: acme-hotels-plus-ollama
+  - name: ACME Hotels Ollama
+    provider: OPEN_AI_COMPATIBLE
+    target: '${OLLAMA_URL}/v1'
     prefixPolicy: NO_PREFIX
     models:
-      - {name: "gemma4:12b", aliases: [desk]}
-      - {name: "qwen3:1.7b", aliases: [qwen]}
-      - {name: "qwen3:0.6b", aliases: [small]}
+      - {name: "gemma4:12b", aliases: [desk], inputPrice: 200, outputPrice: 200}
+      - {name: "qwen3:1.7b", aliases: [qwen], inputPrice: 50, outputPrice: 50}
+      - {name: "qwen3:0.6b", aliases: [small], inputPrice: 20, outputPrice: 20}
 
 analytics:
   enabled: true
