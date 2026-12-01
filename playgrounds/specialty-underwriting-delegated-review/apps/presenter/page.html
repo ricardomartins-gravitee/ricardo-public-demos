@@ -82,6 +82,7 @@
       font-weight: 600;
     }
     .file-card {
+      display: block;
       width: 100%;
       text-align: left;
       background: var(--card);
@@ -90,6 +91,35 @@
       padding: 0.75rem;
       box-shadow: 3px 3px 0 var(--ink);
     }
+    .file-card.selected { border-color: var(--accent); box-shadow: 3px 3px 0 var(--accent); }
+    .closed {
+      margin: 12vh auto 0;
+      max-width: 28rem;
+      padding: 0 1.5rem;
+    }
+    .closed h2 {
+      margin: 0.2rem 0 0.5rem;
+      font-family: "Iowan Old Style", Palatino, Georgia, serif;
+      font-size: 2rem;
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .note-form { display: flex; flex-direction: column; align-items: flex-start; gap: 0.45rem; margin-top: 0.55rem; }
+    textarea {
+      width: 100%;
+      min-height: 4.2rem;
+      font: inherit;
+      color: inherit;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 0.45rem 0.55rem;
+      resize: vertical;
+    }
+    .note-item { padding: 0.4rem 0; border-top: 1px solid var(--line); }
+    .note-item p { margin: 0.15rem 0 0; }
     .file-card strong { display: block; font-size: 1rem; }
     .file-card span, .meta { color: var(--muted); font-size: 0.85rem; }
     .pill {
@@ -217,7 +247,7 @@
 <body>
   <header class="top">
     <div>
-      <p class="kicker">Cyber · one file</p>
+      <p class="kicker">Cyber queue</p>
       <h1>Underwriting desk</h1>
     </div>
     <div class="top-side">
@@ -227,15 +257,21 @@
   </header>
   <div class="bench">
     <aside class="queue">
-      <h2>On the desk</h2>
-      <article class="file-card">
+      <h2>Queue</h2>
+      <button type="button" class="file-card" id="open-proposal">
         <strong>CYB-001</strong>
         <span id="queue-name">Account not retrieved</span>
         <div><span class="pill" id="queue-status">Status unknown</span></div>
-      </article>
-      <p class="note">The only submission on this desk. Marking it ready does not quote or bind coverage.</p>
+      </button>
+      <p class="note">Open this proposal. The account, the referral, your notes, and the people on it are one file. Marking it ready does not quote or bind coverage.</p>
     </aside>
     <main class="file">
+      <div class="closed" id="file-closed">
+        <p class="kicker">Queue</p>
+        <h2>Open a proposal</h2>
+        <p>An underwriter starts from the queue. CYB-001 is the cyber proposal in review. Open it to work the file in one place.</p>
+      </div>
+      <div id="file-open" hidden>
       <div class="file-head">
         <div>
           <p class="kicker">Submission</p>
@@ -254,13 +290,23 @@
           <p class="empty" id="referral">The agent has not retrieved it.</p>
         </section>
         <section class="wide">
+          <h3>Notes</h3>
+          <p class="empty" id="notes-empty">No note on this proposal yet.</p>
+          <div id="notes"></div>
+          <form class="note-form" id="note-form">
+            <textarea id="note-text" placeholder="What you want on this file"></textarea>
+            <button type="submit" class="secondary">Add note</button>
+          </form>
+        </section>
+        <section class="wide">
           <h3>What reached the gateway</h3>
           <p class="meta" id="writes">Write handler calls —</p>
           <div id="activity"><p class="empty">No call yet. The agent reads the file. The underwriter marks it ready. The gateway decides each one.</p></div>
         </section>
       </div>
+      </div>
     </main>
-    <aside class="people">
+    <aside class="people" id="people" hidden>
       <h2>Registered on this file</h2>
       <p class="note">Both are applications in Access Management, domain <strong>specialty-underwriting</strong>. Delegation is on. Impersonation is off. An exchange cannot add a scope.</p>
       <article class="person">
@@ -391,6 +437,22 @@
       referral.classList.add("empty");
       activity.innerHTML = '<p class="empty">No call yet. The agent reads the file. The underwriter marks it ready. The gateway decides each one.</p>';
       paintAgentIdentity(null);
+      clearNotes();
+    }
+
+    function openProposal() {
+      document.querySelector("#file-closed").hidden = true;
+      document.querySelector("#file-open").hidden = false;
+      document.querySelector("#people").hidden = false;
+      const card = document.querySelector("#open-proposal");
+      card.classList.add("selected");
+      card.setAttribute("aria-pressed", "true");
+    }
+
+    function clearNotes() {
+      document.querySelector("#notes").replaceChildren();
+      document.querySelector("#notes-empty").hidden = false;
+      document.querySelector("#note-text").value = "";
     }
 
     function field(dl, name, value) {
@@ -509,6 +571,7 @@
     }
 
     async function post(path, action) {
+      openProposal();
       const response = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
       let body = {};
       try { body = await response.json(); } catch (error) { body = {ok: false, failed_closed: true, reason: "The desk could not read the response"}; }
@@ -533,7 +596,26 @@
     const agentMark = {tool: "mark_ready_for_quote", actor: "agent"};
     const humanMark = {tool: "mark_ready_for_quote", actor: "human"};
 
+    document.querySelector("#open-proposal").onclick = () => openProposal();
+    document.querySelector("#note-form").onsubmit = (event) => {
+      event.preventDefault();
+      openProposal();
+      const value = document.querySelector("#note-text").value.trim();
+      if (!value) return;
+      const author = document.querySelector("#uw-sub").textContent;
+      const item = document.createElement("article");
+      item.className = "note-item";
+      const by = document.createElement("strong");
+      by.textContent = author;
+      const note = document.createElement("p");
+      note.textContent = value;
+      item.append(by, note);
+      document.querySelector("#notes").prepend(item);
+      document.querySelector("#notes-empty").hidden = true;
+      document.querySelector("#note-text").value = "";
+    };
     document.querySelector("#sign-in").onclick = async () => {
+      openProposal();
       const body = await (await fetch("/api/sign-in/start", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"})).json();
       window.open(body.authorize_url, "specialty-underwriting-sign-in", "popup,width=480,height=720");
     };

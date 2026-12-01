@@ -24,7 +24,7 @@ sequenceDiagram
 
 ## 1. Read the submission through the agent
 
-On the desk, [sign in](action:sign-in), then [read the context through the agent](action:read-through-agent). The agent is the colleague on the file. The underwriter is the other.
+The desk opens on the queue. Open CYB-001. That proposal is one file: the account, the referral, notes, and the people on it. Then [sign in](action:sign-in) and [read the context through the agent](action:read-through-agent). The agent is the colleague on the file. The underwriter is the other.
 
 The page shows `CYB-001`, line `CYBER`, status `IN_REVIEW`, and the exchange it actually received: `iss`, the underwriter's `sub`, and `act.sub` of `cyber-review-agent`. Those two subjects are different. The write handler count stays 0.
 
