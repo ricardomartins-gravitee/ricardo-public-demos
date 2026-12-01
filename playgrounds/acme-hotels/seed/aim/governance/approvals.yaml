@@ -1,9 +1,10 @@
 # 4.14 approval rules. A matching tools/call waits in Govern > Approvals only where the studio has human approval on.
 # The website chat does not call the studio; MCPJam on /acme-hotels-plus/desk does (lesson 9 and 10).
+# Special requests go through ask_booking_desk on that path; searchHotels and ask_loyalty_desk are not held.
 rules:
-  - name: Loyalty offers wait for the front desk
-    description: ask_loyalty_desk waits for a person before it runs on the studio
-    tool: ask_loyalty_desk
+  - name: Special requests on a booking wait for the front desk
+    description: ask_booking_desk waits for a person when the guest asks for a special request on a stay
+    tool: ask_booking_desk
     when: []
     approvers:
       - {user: admin}

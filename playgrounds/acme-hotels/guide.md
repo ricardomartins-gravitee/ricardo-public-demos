@@ -199,7 +199,7 @@ In the **Gamma Console** tab, open **Agent Management** and these sections:
 - **Workspaces**: **ACME Hotels Desk** serves the same three local models as an inline Ollama endpoint (`OPEN_AI_COMPATIBLE`), with a budget of $5 a day for the front desk. AIM 6 no longer attaches a workspace to a catalog provider. The agents still call **ACME Hotels LLMs**; they do not call this workspace.
 - **Dashboards**: **🏨 ACME Hotels agents**, requests and cost of the LLM, MCP and A2A calls.
 - **Agent Identity**: the OAuth clients of lesson 4, now linked from each catalog agent. **Concierge**, **Booking desk** and **Loyalty desk** are **Hosted Agent**. The same three are **Agents** in the AM console, domain `acme-hotels`, each **HOSTED_DELEGATED**. The cards under **Catalog**, **Agents** show the address and the skills; open one to see its linked client.
-- **Govern**: human approval is on for the **ACME Hotels Desk** studio. The approval rule **Loyalty offers wait for the front desk** holds `ask_loyalty_desk` on that path. Lesson 10 uses it.
+- **Govern**: human approval is on for the **ACME Hotels Desk** studio. The approval rule **Special requests on a booking wait for the front desk** holds `ask_booking_desk` on that path. Lesson 10 uses it.
 
 ## 8. Ask the loyalty desk in AWS
 
@@ -250,23 +250,22 @@ In the **Gamma Console** tab, open **Authorization**, then **Policy Management**
 
 **Entities** lists the MCP servers, their tools, the three models and the three agents imported from the catalog, and the users and agents synced from Access Management.
 
-## 10. Hold a loyalty offer for a person
+## 10. Hold a special request on a booking
 
 On 4.14 a studio can switch human approval on. An approval rule then parks matching tool calls in **Govern** until someone approves, edits or rejects them. The website chat still calls the original MCP servers; this lesson uses the studio path from lesson 9.
 
 ### Try
 
 - In **MCPJam**, keep the `desk` server from lesson 9 (`http://apim-gateway:8082/acme-hotels-plus/desk`).
-- Sign in on the hotel website as John, copy a guest access token from the browser (or from the Access Management token endpoint as the website does), and put it on the `desk` server as a Bearer token.
-- Run `ask_loyalty_desk` with `question` `What offer does John get for Paris?`.
-- The call does not finish. In the **Gamma Console** tab, open **Agent Management**, **Govern**, **Approvals**. The pending call is **Loyalty offers wait for the front desk**.
-- Approve it. Back in MCPJam, the loyalty answer arrives.
+- Run `ask_booking_desk` with `question` `Add a special request on John's Paris booking: late check-out at 4pm and a crib in the room.`
+- The call does not finish. In the **Gamma Console** tab, open **Agent Management**, **Govern**, **Approvals**. The pending call is **Special requests on a booking wait for the front desk**.
+- Approve it. Back in MCPJam, the booking desk answers.
 
 ### Look
 
 - **Secure**, **MCP Proxies**, **ACME Hotels Desk**: human approval is on. 4.14 keeps that as a studio switch; the hold window is in a platform flow, not in the seed file.
-- **Govern**, **Approval rules**: **Loyalty offers wait for the front desk** matches tool `ask_loyalty_desk`, with approver `admin` and five minutes to decide. Search and `ask_booking_desk` are not in that rule, so they still return at once on the studio.
-- Authorization still runs first: without a token, `ask_loyalty_desk` is `403` as in lesson 9, and nothing reaches the inbox.
+- **Govern**, **Approval rules**: **Special requests on a booking wait for the front desk** matches tool `ask_booking_desk`, with approver `admin` and five minutes to decide. `searchHotels` and `ask_loyalty_desk` are not in that rule, so they still return at once on the studio (loyalty still needs a guest token, as in lesson 9).
+- Authorization still runs first on the studio. Human approval is the second gate, only for the booking-desk tool.
 
 ## If something does not work
 
@@ -275,7 +274,7 @@ On 4.14 a studio can switch human approval on. An approval rule then parks match
 - **Lesson 9 refuses search on the studio.**
   The tool name the studio sends has to match the policy. Re-seed, then run `searchHotels` again. `ask_loyalty_desk` without a token is supposed to be refused.
 - **Lesson 10 never shows a pending approval.**
-  Human approval is only on the studio path. Use the `desk` server URL from lesson 9, not `hotels-mcp`. Sign in as John and send a Bearer token. Re-seed if the rule **Loyalty offers wait for the front desk** is missing.
+  Human approval is only on the studio path. Use the `desk` server URL from lesson 9, not `hotels-mcp`, and call `ask_booking_desk`. Re-seed if the rule **Special requests on a booking wait for the front desk** is missing.
 - **Lesson 8 does not reach the loyalty desk.**
   Send **Ask the loyalty desk what offer John gets for his Paris stay.** again.
 - **A `429` in lesson 1.**
