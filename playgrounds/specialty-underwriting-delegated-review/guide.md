@@ -1,71 +1,59 @@
 # Specialty underwriting delegated review
 
-A signed-in underwriter asks a hosted agent to read one synthetic cyber submission. The agent has its own client, exchanges a delegated access token, and can read the submission. The same agent cannot mark it ready for quote. The underwriter can. The gateway's decision is the evidence.
+You are a cyber underwriter. A broker referred **Example Harbor Analytics**. A specialist agent can help gather the risk picture. Only you can clear the account for quote. The gateway enforces that line.
 
-The record is fixture data. Marking it ready does not quote, bind, or issue coverage. The issuer of every token is this lab's Access Management domain. Nothing here is a customer submission.
+The account is fixture data. Clearing for quote does not bind coverage.
 
-The underwriting desk is http://localhost:8170. It opens [Casey Hale](account:casey.hale@specialty-underwriting.test)'s underwriter session itself. The cyber review agent sits on the file with the underwriter. Gamma is http://localhost:8086. Access Management is http://localhost:8081, in its own window.
+The underwriting desk is http://localhost:8170. It opens [Casey Hale](account:casey.hale@specialty-underwriting.test)'s session. Gamma is http://localhost:8086.
 
-Before the clock, open http://localhost:8170/api/ready and confirm it says the agent and the submission service are up. Leave the submission at `IN_REVIEW`.
+Before the clock, open http://localhost:8170/api/ready and confirm the agent and the submission service are up. Leave the account at **Needs review**.
 
 ```mermaid
 sequenceDiagram
-  participant Page
+  participant UW as Underwriter
   participant Agent
-  participant AM as Access Management
   participant Gateway
-  participant Record as Submission service
-  Page->>Agent: Read or mark, with the subject token
-  Agent->>AM: Client credentials, then token exchange
-  Agent->>Gateway: tools/call with the delegated token
-  Page->>Gateway: Mark ready with the underwriter token
-  Gateway->>Record: Only a call the policy permits
+  UW->>Agent: Ask for risk briefing
+  Agent->>Gateway: Read tools, as the underwriter
+  Gateway-->>Agent: Allowed
+  UW->>Agent: Ask agent to clear for quote
+  Agent->>Gateway: Write tool, as the underwriter
+  Gateway-->>Agent: Blocked
+  UW->>Gateway: Clear for quote yourself
+  Gateway-->>UW: Allowed
 ```
 
-## 1. Read the submission through the agent
+## 1. Open the referral and get a briefing
 
-Open CYB-001 from the queue. That proposal is one file: the account, the referral, notes, and the people on it. The desk already has Casey's session. Then [read the context through the agent](action:read-through-agent). The agent is the colleague on the file. The underwriter is the other.
+Open **Example Harbor Analytics** from Referrals. Then [ask for a risk briefing](action:read-through-agent).
 
-The page shows `CYB-001`, line `CYBER`, status `IN_REVIEW`, and the exchange it actually received: `iss`, the underwriter's `sub`, and `act.sub` of `cyber-review-agent`. Those two subjects are different. The write handler count stays 0.
+The desk shows MFA and backup controls, plus the broker note. The agent helped. You still own the underwriting decision.
 
-The agent is the Access Management application **Cyber review agent**. The domain issues the underwriter token and the delegated token. The agent does not reuse the underwriter token on the gateway.
+## 2. The agent cannot clear for quote
 
-## 2. The agent cannot mark it ready
+[Ask the agent to clear for quote](action:mark-through-agent).
 
-[Mark ready through the agent](action:mark-through-agent).
+That is blocked. Status stays **Needs review**. The activity line says the agent was refused. That is the proof: help is allowed, committing the account is not.
 
-The gateway answers the same tool, `mark_ready_for_quote`, with a refusal. The page shows the HTTP status, the MCP error, and a correlation id. The status stays `IN_REVIEW` and the write handler count stays 0: the private service did not take the write.
+## 3. You clear for quote
 
-The rule is **Delegated agent cannot mark a submission ready** on the MCP proxy **Specialty underwriting submissions**, in the tool-call flow. Both tools stay listed. The denial is not a hidden tool.
+[Clear for quote](action:mark-myself).
 
-## 3. Mark it ready yourself
+Status becomes **Cleared for quote**. Same decision the agent was denied. You made it.
 
-[Mark ready myself](action:mark-myself).
+## 4. Show the blocked decision
 
-This is the same tool and the same record, with Casey's own access token and no actor. The status becomes `READY_FOR_QUOTE`. The write handler count increases by one. That status is a sandbox label. It does not bind coverage.
-
-## 4. Open the denied decision
-
-In Gamma, open Authorization, then Decisions. Match the correlation id from step 2 and open **Reasons**.
-
-The reason names **Delegated agent cannot mark a submission ready**. The decision view shows no bearer token and no tool payload. Gateway logging for this proxy records the call without headers or payloads.
-
-The page also sends that Gamma address to the Lab UI when a call carries a correlation id.
+In Gamma, open Authorization, then Decisions. Match the correlation id from step 2 and open **Reasons**. The reason names the rule that blocks a delegated agent from marking ready.
 
 ## Start again
 
-On the desk, [reset the demo](action:reset-demo). The submission returns to `IN_REVIEW` and the write count returns to 0. The desk opens Casey's session again. The access token lasts 10 minutes.
-
-Re-seed puts the domain, the agent, the proxy, and both policies back as the files say. It does not clear platform logs, and it does not remove a Gamma link that already points at another working domain.
+On the desk, [reset the demo](action:reset-demo). The account returns to **Needs review**. Casey signs in again.
 
 ## Offstage checks
 
-These are outside the four minutes.
-
-- Use **Switch account** and sign in as [Jordan Clerk](account:jordan.clerk@specialty-underwriting.test), then mark ready yourself. Jordan is not in **cyber-underwriters**. The gateway refuses the call and the status does not change.
-- An expired underwriter token is refused by the page before it calls the gateway. An expired or widened delegated token is refused by the agent before it calls the gateway. Neither path retries with the raw underwriter token.
-- The sponsor line on the record is demo metadata. The policies do not read it.
+- Use **Switch account** and sign in as [Jordan Clerk](account:jordan.clerk@specialty-underwriting.test), then try to clear for quote. Jordan is not a cyber underwriter. The call is refused.
+- Technical session fields stay under **Session details** / **Last agent call** / **Technical detail**. They are not the demo story.
 
 ## If something does not work
 
-`/api/ready` names which of the agent or the submission service is down. A failed exchange says it stopped before the gateway, and the write count stays where it was. If Gamma is linked to another domain, Agent Identity for this domain is not listed there until that link is this domain; the seed leaves a working link to another domain as it is. If the decision page is not the one the link opened, use the correlation id in Decisions and do not treat the link itself as the proof.
+`/api/ready` names which of the agent or the submission service is down. If Gamma is linked to another domain, open Decisions with the correlation id instead of relying on the link alone.

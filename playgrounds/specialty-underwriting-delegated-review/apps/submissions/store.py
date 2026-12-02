@@ -26,8 +26,8 @@ def _fixture():
             "backup_status": "immutable-daily",
         },
         "referral_note": (
-            "Synthetic referral: remote access uses partial MFA. "
-            "Fixture data for this review demo."
+            "Broker referral for cyber. Remote access still has only partial MFA. "
+            "Please confirm controls before the account is cleared for quote."
         ),
         # Ownership label for the screen only. Authorization does not read it.
         "sponsor": {"label": "demo metadata", "name": "Example Desk"},

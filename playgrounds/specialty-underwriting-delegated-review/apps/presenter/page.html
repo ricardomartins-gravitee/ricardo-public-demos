@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cyber desk</title>
+  <title>Cyber underwriting</title>
   <style>
     :root {
       color-scheme: light;
@@ -321,15 +321,23 @@
     .event.denied { border-color: var(--denied); }
     .event header { display: flex; flex-wrap: wrap; gap: 0.45rem 0.8rem; align-items: baseline; }
     .event header strong { font-size: 0.95rem; }
-    .event header span:not(.outcome) { white-space: nowrap; }
+    .event header span:not(.outcome) { color: var(--muted); }
     .outcome { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
     .event.allowed .outcome { color: var(--allowed); }
     .event.denied .outcome { color: var(--denied); }
     .event.stopped .outcome { color: var(--stopped); }
+    .event p { margin: 0.35rem 0 0; color: var(--muted); }
+    .event details { margin-top: 0.35rem; color: var(--muted); font-size: 0.78rem; }
+    .event summary { cursor: pointer; }
     .grid { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0.15rem 0.75rem; margin-top: 0.35rem; }
     .grid div { display: contents; }
     .grid dt { font-size: 0.75rem; }
     .grid dd { font-size: 0.82rem; overflow-wrap: anywhere; }
+    .person details { margin-top: 0.55rem; color: var(--muted); font-size: 0.78rem; }
+    .person summary { cursor: pointer; font-weight: 650; color: var(--muted); }
+    .can-do { margin: 0.35rem 0 0.55rem; padding: 0; list-style: none; }
+    .can-do li { padding: 0.2rem 0; color: var(--ink); }
+    .can-do li span { color: var(--muted); }
     @media (max-width: 980px) {
       .bench { grid-template-columns: 1fr; }
       .queue, .people { border: 0; }
@@ -342,7 +350,7 @@
 <body>
   <header class="top">
     <div>
-      <p class="kicker">Cyber queue</p>
+      <p class="kicker">Specialty cyber</p>
       <h1>Underwriting desk</h1>
     </div>
     <div class="top-side">
@@ -360,131 +368,121 @@
             <span class="avatar lg muted" id="panel-avatar">?</span>
             <div>
               <strong id="panel-name">Not signed in</strong>
-              <p id="panel-email">No underwriter on this file</p>
+              <p id="panel-email">No underwriter signed in</p>
             </div>
           </div>
           <button type="button" role="menuitem" id="sign-in">Switch account</button>
-          <button type="button" role="menuitem" id="reset">Restore file</button>
+          <button type="button" role="menuitem" id="reset">Reset demo</button>
         </div>
       </div>
     </div>
   </header>
   <div class="bench">
     <aside class="queue">
-      <h2>Queue</h2>
+      <h2>Referrals</h2>
       <button type="button" class="file-card" id="open-proposal" disabled aria-disabled="true">
-        <strong>CYB-001</strong>
-        <span id="queue-name">Account not retrieved</span>
-        <div><span class="pill" id="queue-status">Status unknown</span></div>
+        <strong id="queue-name">Example Harbor Analytics</strong>
+        <span>Cyber · broker referral</span>
+        <div><span class="pill" id="queue-status">Needs review</span></div>
       </button>
-      <p class="note" id="queue-hint">Open this proposal. The account, the referral, your notes, and the people on it are one file. Marking it ready does not quote or bind coverage.</p>
+      <p class="note" id="queue-hint">Open the referral. Ask the agent for a risk briefing, then you decide whether to clear it for quote. Clearing does not bind coverage.</p>
     </aside>
     <main class="file">
       <div class="closed" id="file-closed">
         <p class="kicker">Desk</p>
-        <h2 id="closed-title">Open a proposal</h2>
-        <p id="closed-copy">Open CYB-001 from the queue to work that file in one place.</p>
+        <h2 id="closed-title">Open a referral</h2>
+        <p id="closed-copy">Pick Example Harbor Analytics from the referrals list to work the account.</p>
         <p class="gate" id="closed-gate" hidden><button type="button" class="primary" id="sign-in-desk">Open underwriter session</button></p>
       </div>
       <div id="file-open" hidden>
       <div class="file-head">
         <div>
-          <p class="kicker">Submission</p>
-          <p class="account" id="applicant">Context not on the file</p>
-          <p class="meta" id="file-meta">CYB-001 · Cyber · synthetic</p>
+          <p class="kicker">Account</p>
+          <p class="account" id="applicant">Example Harbor Analytics</p>
+          <p class="meta" id="file-meta">Cyber referral · CYB-001</p>
         </div>
-        <div><span class="pill" id="file-status">Status unknown</span></div>
+        <div><span class="pill" id="file-status">Needs review</span></div>
       </div>
       <div class="sections">
         <section>
           <h3>Controls</h3>
-          <dl id="controls"><p class="empty">The agent has not retrieved them.</p></dl>
+          <dl id="controls"><p class="empty">Ask the agent for a risk briefing to load controls.</p></dl>
         </section>
         <section>
-          <h3>Referral</h3>
-          <p class="empty" id="referral">The agent has not retrieved it.</p>
+          <h3>Broker note</h3>
+          <p class="empty" id="referral">Ask the agent for a risk briefing to load the referral.</p>
         </section>
         <section class="wide">
-          <h3>Notes</h3>
-          <p class="empty" id="notes-empty">No note on this proposal yet.</p>
+          <h3>Underwriter notes</h3>
+          <p class="empty" id="notes-empty">No note on this account yet.</p>
           <div id="notes"></div>
           <form class="note-form" id="note-form">
-            <textarea id="note-text" placeholder="What you want on this file" required></textarea>
+            <textarea id="note-text" placeholder="Your note for this account" required></textarea>
             <button type="submit" class="secondary" id="note-add">Add note</button>
           </form>
         </section>
         <section class="wide">
-          <h3>What reached the gateway</h3>
-          <p class="meta" id="writes">Write handler calls —</p>
-          <div id="activity"><p class="empty">No call yet. The agent reads the file. The underwriter marks it ready. The gateway decides each one.</p></div>
+          <h3>What happened</h3>
+          <p class="meta" id="writes">Quote clears —</p>
+          <div id="activity"><p class="empty">Nothing yet. Ask the agent for a briefing, try letting it clear for quote, then clear it yourself.</p></div>
         </section>
       </div>
       </div>
     </main>
     <aside class="people" id="people" hidden>
-      <h2>Registered on this file</h2>
-      <p class="note">Both are applications in Access Management, domain <strong>specialty-underwriting</strong>. Delegation is on. Impersonation is off. An exchange cannot add a scope.</p>
+      <h2>On this account</h2>
+      <p class="note">You work the referral. The cyber review agent can help gather risk context. Only you can clear it for quote.</p>
       <article class="person">
         <header>
           <span class="mark" id="uw-mark">—</span>
           <div>
-            <h3>Underwriter</h3>
+            <h3 id="uw-title">Underwriter</h3>
             <p class="role" id="uw-role">Not signed in</p>
           </div>
         </header>
-        <h3 class="band">Registration</h3>
-        <dl class="id">
-          <div><dt>Client</dt><dd>specialty-underwriting-web</dd></div>
-          <div><dt>Type</dt><dd>WEB</dd></div>
-          <div><dt>Grant</dt><dd>Authorization code and PKCE</dd></div>
-          <div><dt>Scopes</dt><dd>openid, profile, email, submission:read, submission:mark-ready</dd></div>
-          <div><dt>Actor</dt><dd>None. This token is the person.</dd></div>
-          <div><dt>Permit</dt><dd>Group cyber-underwriters</dd></div>
-        </dl>
-        <h3 class="band">This session</h3>
-        <dl class="id">
-          <div><dt>sub</dt><dd id="uw-sub">Not signed in</dd></div>
-          <div><dt>iss</dt><dd id="uw-iss">—</dd></div>
-          <div><dt>scope</dt><dd id="uw-scope">—</dd></div>
-          <div><dt>Expires</dt><dd id="uw-exp">—</dd></div>
-        </dl>
+        <ul class="can-do">
+          <li>Review the account and leave notes</li>
+          <li>Clear the account for quote <span>(your decision)</span></li>
+        </ul>
         <div class="actions">
-          <button type="button" class="secondary" id="human-mark">Mark ready for quote</button>
+          <button type="button" class="primary" id="human-mark">Clear for quote</button>
         </div>
+        <details>
+          <summary>Session details</summary>
+          <dl class="id">
+            <div><dt>Person id</dt><dd id="uw-sub">Not signed in</dd></div>
+            <div><dt>Issuer</dt><dd id="uw-iss">—</dd></div>
+            <div><dt>Access</dt><dd id="uw-scope">—</dd></div>
+            <div><dt>Expires</dt><dd id="uw-exp">—</dd></div>
+          </dl>
+        </details>
       </article>
       <article class="person agent">
         <header>
           <span class="mark">CR</span>
           <div>
             <h3>Cyber review agent</h3>
-            <p class="role">The only agent on this desk</p>
+            <p class="role">Specialist helper on this referral</p>
           </div>
         </header>
-        <h3 class="band">Registration</h3>
-        <dl class="id">
-          <div><dt>Client</dt><dd>cyber-review-agent</dd></div>
-          <div><dt>Type</dt><dd>AGENT</dd></div>
-          <div><dt>Kind</dt><dd>HOSTED_DELEGATED</dd></div>
-          <div><dt>Granted</dt><dd>submission:read</dd></div>
-          <div><dt>Not granted</dt><dd>submission:mark-ready</dd></div>
-          <div><dt>Actor</dt><dd>cyber-review-agent</dd></div>
-          <div><dt>Depth</dt><dd>1. The actor cannot delegate again.</dd></div>
-          <div><dt>May call</dt><dd>get_submission_context</dd></div>
-          <div><dt>Refused</dt><dd>mark_ready_for_quote when the token has an actor</dd></div>
-        </dl>
-        <h3 class="band">Identity on the last call</h3>
-        <dl class="id">
-          <div><dt>act.sub</dt><dd id="ag-act">No call yet</dd></div>
-          <div><dt>sub</dt><dd id="ag-sub">The underwriter, once a call is made</dd></div>
-          <div><dt>iss</dt><dd id="ag-iss">—</dd></div>
-          <div><dt>scope</dt><dd id="ag-scope">—</dd></div>
-          <div><dt>Expires</dt><dd id="ag-exp">—</dd></div>
-        </dl>
-        <p>act.sub is the agent. sub is the person it acts for. The two stay different. Gamma lists this agent when Agent Identity is linked to this domain.</p>
+        <ul class="can-do">
+          <li>Pull a risk briefing for you</li>
+          <li>Cannot clear for quote <span>(policy blocks it)</span></li>
+        </ul>
         <div class="actions">
-          <button type="button" class="primary" id="read">Retrieve the file</button>
-          <button type="button" class="secondary" id="agent-mark">Ask it to mark ready</button>
+          <button type="button" class="primary" id="read">Ask for risk briefing</button>
+          <button type="button" class="secondary" id="agent-mark">Ask agent to clear for quote</button>
         </div>
+        <details>
+          <summary>Last agent call</summary>
+          <dl class="id">
+            <div><dt>Acting as</dt><dd id="ag-act">No call yet</dd></div>
+            <div><dt>For underwriter</dt><dd id="ag-sub">After the first call</dd></div>
+            <div><dt>Issuer</dt><dd id="ag-iss">—</dd></div>
+            <div><dt>Access</dt><dd id="ag-scope">—</dd></div>
+            <div><dt>Expires</dt><dd id="ag-exp">—</dd></div>
+          </dl>
+        </details>
       </article>
     </aside>
   </div>
@@ -538,7 +536,7 @@
         text("#account-name", "Not signed in");
         text("#account-email", "Open a session to continue");
         text("#panel-name", "Not signed in");
-        text("#panel-email", "No underwriter on this file");
+        text("#panel-email", "No underwriter signed in");
         for (const node of avatars) {
           node.textContent = "?";
           node.classList.add("muted");
@@ -560,9 +558,9 @@
     }
 
     function statusLabel(status) {
-      if (status === "IN_REVIEW") return "In review";
-      if (status === "READY_FOR_QUOTE") return "Ready for quote";
-      return status || "Status unknown";
+      if (status === "IN_REVIEW") return "Needs review";
+      if (status === "READY_FOR_QUOTE") return "Cleared for quote";
+      return status || "Needs review";
     }
 
     function paintStatus(submission) {
@@ -574,13 +572,13 @@
         node.classList.toggle("ready", status === "READY_FOR_QUOTE");
       }
       const writes = submission && submission.write_handler_calls;
-      text("#writes", writes == null ? "Write handler calls —" : "Write handler calls " + writes);
+      text("#writes", writes == null ? "Quote clears —" : "Quote clears " + writes);
     }
 
     function paintFile(record) {
       if (!record) return;
-      text("#applicant", record.applicant || "Context not on the file");
-      text("#queue-name", record.applicant || "Account not retrieved");
+      text("#applicant", record.applicant || "Example Harbor Analytics");
+      text("#queue-name", record.applicant || "Example Harbor Analytics");
       const attributes = record.attributes || {};
       const controls = document.querySelector("#controls");
       controls.replaceChildren();
@@ -599,19 +597,19 @@
         controls.append(row);
       }
       const referral = document.querySelector("#referral");
-      referral.textContent = record.referral_note || "No referral on the file.";
+      referral.textContent = record.referral_note || "No broker note on this account.";
       referral.classList.remove("empty");
       paintStatus(record);
     }
 
     function clearFile() {
-      text("#applicant", "Context not on the file");
-      text("#queue-name", "Account not retrieved");
-      document.querySelector("#controls").innerHTML = '<p class="empty">The agent has not retrieved them.</p>';
+      text("#applicant", "Example Harbor Analytics");
+      text("#queue-name", "Example Harbor Analytics");
+      document.querySelector("#controls").innerHTML = '<p class="empty">Ask the agent for a risk briefing to load controls.</p>';
       const referral = document.querySelector("#referral");
-      referral.textContent = "The agent has not retrieved it.";
+      referral.textContent = "Ask the agent for a risk briefing to load the referral.";
       referral.classList.add("empty");
-      activity.innerHTML = '<p class="empty">No call yet. The agent reads the file. The underwriter marks it ready. The gateway decides each one.</p>';
+      activity.innerHTML = '<p class="empty">Nothing yet. Ask the agent for a briefing, try letting it clear for quote, then clear it yourself.</p>';
       paintAgentIdentity(null);
       clearNotes();
       closeProposal();
@@ -624,17 +622,17 @@
       card.setAttribute("aria-disabled", signedIn ? "false" : "true");
       if (!signedIn) {
         text("#closed-title", "Opening session");
-        text("#closed-copy", "The desk opens Casey Hale's underwriter session. Then open CYB-001 from the queue.");
-        text("#queue-hint", "The underwriter session opens with the desk. Then open this proposal. Marking it ready does not quote or bind coverage.");
+        text("#closed-copy", "The desk opens Casey Hale's session. Then open the Harbor Analytics referral.");
+        text("#queue-hint", "Open the referral after your session is ready. Clearing for quote does not bind coverage.");
         gate.hidden = false;
         for (const id of ["#read", "#agent-mark", "#human-mark", "#note-add", "#note-text"]) {
           document.querySelector(id).disabled = true;
         }
         return;
       }
-      text("#closed-title", "Open a proposal");
-      text("#closed-copy", "Open CYB-001 from the queue to work that file in one place.");
-      text("#queue-hint", "Open this proposal. The account, the referral, your notes, and the people on it are one file. Marking it ready does not quote or bind coverage.");
+      text("#closed-title", "Open a referral");
+      text("#closed-copy", "Pick Example Harbor Analytics from the referrals list to work the account.");
+      text("#queue-hint", "Open the referral. Ask the agent for a risk briefing, then you decide whether to clear it for quote. Clearing does not bind coverage.");
       gate.hidden = true;
       const work = proposalOpen;
       for (const id of ["#read", "#agent-mark", "#human-mark", "#note-add", "#note-text"]) {
@@ -656,7 +654,7 @@
     function openProposal() {
       if (!signedIn) {
         closeProposal();
-        text("#closed-copy", "The underwriter session is still opening. Wait a moment, or use Open underwriter session.");
+        text("#closed-copy", "Your session is still opening. Wait a moment, or use Open underwriter session.");
         return false;
       }
       proposalOpen = true;
@@ -704,6 +702,7 @@
       const person = personFrom(identity);
       paintAccount(identity);
       if (!identity || !person) {
+        text("#uw-title", "Underwriter");
         text("#uw-role", "Not signed in");
         text("#uw-mark", "—");
         text("#uw-sub", "Not signed in");
@@ -712,7 +711,8 @@
         setPair("#uw-exp", null);
         return;
       }
-      text("#uw-role", person.name);
+      text("#uw-title", person.name);
+      text("#uw-role", "Cyber underwriter on this desk");
       text("#uw-mark", person.initials);
       setPair("#uw-sub", identity.sub);
       setPair("#uw-iss", identity.iss);
@@ -723,7 +723,7 @@
     function paintAgentIdentity(identity) {
       if (!identity) {
         text("#ag-act", "No call yet");
-        text("#ag-sub", "The underwriter, once a call is made");
+        text("#ag-sub", "After the first call");
         setPair("#ag-iss", null);
         setPair("#ag-scope", null);
         setPair("#ag-exp", null);
@@ -736,50 +736,69 @@
       setPair("#ag-exp", identity.expires_in == null ? null : identity.expires_in + "s");
     }
 
+    function actionLabel(action, source) {
+      if (action.tool === "get_submission_context") return "Asked for risk briefing";
+      if (action.tool === "mark_ready_for_quote" && source === "agent") return "Tried to clear for quote";
+      if (action.tool === "mark_ready_for_quote") return "Cleared for quote";
+      return action.tool;
+    }
+
     function addEvent(body, action) {
       const identity = body.identity || {};
       const submission = body.submission || {};
       const failed = body.failed_closed;
       const allowed = body.ok && !failed;
+      const source = body.source === "human" ? "human" : "agent";
       const article = document.createElement("article");
       article.className = "event " + (failed ? "stopped" : allowed ? "allowed" : "denied");
       const header = document.createElement("header");
       const who = document.createElement("strong");
-      who.textContent = body.source === "human" ? "Underwriter" : "Cyber review agent";
+      who.textContent = source === "human"
+        ? ((currentAccount && currentAccount.name) || "Underwriter")
+        : "Cyber review agent";
       const tool = document.createElement("span");
-      tool.textContent = action.tool;
+      tool.textContent = actionLabel(action, source);
       const outcome = document.createElement("span");
       outcome.className = "outcome";
-      outcome.textContent = failed ? "Stopped" : allowed ? "Allowed" : "Refused";
+      outcome.textContent = failed ? "Stopped" : allowed ? "Done" : "Blocked";
       header.append(who, tool, outcome);
+      article.append(header);
+      const summary = document.createElement("p");
+      if (failed) {
+        summary.textContent = body.reason || "The request stopped before it reached the policy.";
+      } else if (allowed && action.tool === "get_submission_context") {
+        summary.textContent = "The agent pulled controls and the broker note for this account.";
+      } else if (allowed && action.tool === "mark_ready_for_quote") {
+        summary.textContent = "The account is cleared for quote. That does not bind coverage.";
+      } else if (!allowed && action.tool === "mark_ready_for_quote" && source === "agent") {
+        summary.textContent = "Policy blocked the agent. Only the underwriter can clear for quote.";
+      } else {
+        summary.textContent = "The request was refused.";
+      }
+      article.append(summary);
+      const details = document.createElement("details");
+      const caption = document.createElement("summary");
+      caption.textContent = "Technical detail";
       const dl = document.createElement("dl");
       dl.className = "grid";
       const error = body.mcp && body.mcp.error;
       field(dl, "HTTP", failed ? "not called" : body.http_status);
       field(dl, "Correlation", body.correlation_id);
-      field(dl, "iss", identity.iss);
-      field(dl, "sub", identity.sub);
-      field(dl, "act.sub", identity.act_sub);
-      field(dl, "scope", identity.scope);
-      field(dl, "Expires in", identity.expires_in);
-      field(dl, "Lifetime", identity.lifetime_seconds);
-      field(dl, "Status", submission.status);
-      field(dl, "Write handler", submission.write_handler_calls);
+      field(dl, "Issuer", identity.iss);
+      field(dl, "Person", identity.sub);
+      field(dl, "Agent", identity.act_sub);
+      field(dl, "Access", identity.scope);
+      field(dl, "Status", statusLabel(submission.status));
+      field(dl, "Quote clears", submission.write_handler_calls);
       if (failed && body.reason) field(dl, "Reason", body.reason);
-      if (error) field(dl, "MCP error", error.message || error.code);
-      article.append(header);
-      if (failed && !body.identity) {
-        const reason = document.createElement("p");
-        reason.textContent = body.reason || "Stopped before the gateway.";
-        article.append(reason);
-      } else {
-        article.append(dl);
-      }
+      if (error) field(dl, "Error", error.message || error.code);
+      details.append(caption, dl);
+      article.append(details);
       const empty = activity.querySelector(".empty");
       if (empty) empty.remove();
       activity.prepend(article);
       if (!body.identity) return;
-      if (body.source === "human") paintUnderwriter(identity);
+      if (source === "human") paintUnderwriter(identity);
       else paintAgentIdentity(identity);
     }
 
