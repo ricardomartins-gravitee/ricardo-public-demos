@@ -241,6 +241,17 @@
       padding-bottom: 0.9rem;
       border-bottom: 1px solid var(--line);
     }
+    .file-tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.85rem;
+    }
+    .briefing {
+      margin: 0.75rem 0 0;
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
     .account {
       margin: 0.15rem 0;
       font-family: "Iowan Old Style", Palatino, Georgia, serif;
@@ -385,13 +396,13 @@
         <span>Cyber · broker referral</span>
         <div><span class="pill" id="queue-status">Needs review</span></div>
       </button>
-      <p class="note" id="queue-hint">Open the referral. Ask the agent for a risk briefing, then you decide whether to clear it for quote. Clearing does not bind coverage.</p>
+      <p class="note" id="queue-hint">Open the referral. The agent already prepares a risk briefing. You decide whether to clear it for quote. Clearing does not bind coverage.</p>
     </aside>
     <main class="file">
       <div class="closed" id="file-closed">
         <p class="kicker">Desk</p>
         <h2 id="closed-title">Open a referral</h2>
-        <p id="closed-copy">Pick Example Harbor Analytics from the referrals list to work the account.</p>
+        <p id="closed-copy">Pick Example Harbor Analytics. The agent will have the risk briefing ready when you open it.</p>
         <p class="gate" id="closed-gate" hidden><button type="button" class="primary" id="sign-in-desk">Open underwriter session</button></p>
       </div>
       <div id="file-open" hidden>
@@ -400,17 +411,23 @@
           <p class="kicker">Account</p>
           <p class="account" id="applicant">Example Harbor Analytics</p>
           <p class="meta" id="file-meta">Cyber referral · CYB-001</p>
+          <p class="briefing" id="briefing">Opening the agent risk briefing…</p>
+          <div class="file-tools">
+            <button type="button" class="primary" id="human-mark">Clear for quote</button>
+            <button type="button" class="secondary" id="agent-mark">Ask agent to clear for quote</button>
+            <button type="button" class="ghost" id="read">Refresh briefing</button>
+          </div>
         </div>
         <div><span class="pill" id="file-status">Needs review</span></div>
       </div>
       <div class="sections">
         <section>
           <h3>Controls</h3>
-          <dl id="controls"><p class="empty">Ask the agent for a risk briefing to load controls.</p></dl>
+          <dl id="controls"><p class="empty">Waiting for the agent briefing…</p></dl>
         </section>
         <section>
           <h3>Broker note</h3>
-          <p class="empty" id="referral">Ask the agent for a risk briefing to load the referral.</p>
+          <p class="empty" id="referral">Waiting for the agent briefing…</p>
         </section>
         <section class="wide">
           <h3>Underwriter notes</h3>
@@ -424,14 +441,14 @@
         <section class="wide">
           <h3>What happened</h3>
           <p class="meta" id="writes">Quote clears —</p>
-          <div id="activity"><p class="empty">Nothing yet. Ask the agent for a briefing, try letting it clear for quote, then clear it yourself.</p></div>
+          <div id="activity"><p class="empty">The agent briefing lands first. Then try asking the agent to clear for quote, and clear it yourself.</p></div>
         </section>
       </div>
       </div>
     </main>
     <aside class="people" id="people" hidden>
-      <h2>On this account</h2>
-      <p class="note">You work the referral. The cyber review agent can help gather risk context. Only you can clear it for quote.</p>
+      <h2>Working this referral</h2>
+      <p class="note">You own the underwriting decision. The agent can brief you. It cannot clear for quote.</p>
       <article class="person">
         <header>
           <span class="mark" id="uw-mark">—</span>
@@ -440,50 +457,27 @@
             <p class="role" id="uw-role">Not signed in</p>
           </div>
         </header>
-        <ul class="can-do">
-          <li>Review the account and leave notes</li>
-          <li>Clear the account for quote <span>(your decision)</span></li>
-        </ul>
-        <div class="actions">
-          <button type="button" class="primary" id="human-mark">Clear for quote</button>
-        </div>
-        <details>
-          <summary>Session details</summary>
-          <dl class="id">
-            <div><dt>Person id</dt><dd id="uw-sub">Not signed in</dd></div>
-            <div><dt>Issuer</dt><dd id="uw-iss">—</dd></div>
-            <div><dt>Access</dt><dd id="uw-scope">—</dd></div>
-            <div><dt>Expires</dt><dd id="uw-exp">—</dd></div>
-          </dl>
-        </details>
       </article>
       <article class="person agent">
         <header>
           <span class="mark">CR</span>
           <div>
             <h3>Cyber review agent</h3>
-            <p class="role">Specialist helper on this referral</p>
+            <p class="role" id="ag-role">Prepares the risk briefing</p>
           </div>
         </header>
-        <ul class="can-do">
-          <li>Pull a risk briefing for you</li>
-          <li>Cannot clear for quote <span>(policy blocks it)</span></li>
-        </ul>
-        <div class="actions">
-          <button type="button" class="primary" id="read">Ask for risk briefing</button>
-          <button type="button" class="secondary" id="agent-mark">Ask agent to clear for quote</button>
-        </div>
-        <details>
-          <summary>Last agent call</summary>
-          <dl class="id">
-            <div><dt>Acting as</dt><dd id="ag-act">No call yet</dd></div>
-            <div><dt>For underwriter</dt><dd id="ag-sub">After the first call</dd></div>
-            <div><dt>Issuer</dt><dd id="ag-iss">—</dd></div>
-            <div><dt>Access</dt><dd id="ag-scope">—</dd></div>
-            <div><dt>Expires</dt><dd id="ag-exp">—</dd></div>
-          </dl>
-        </details>
       </article>
+      <dl class="id" hidden>
+        <div><dt>Person id</dt><dd id="uw-sub">Not signed in</dd></div>
+        <div><dt>Issuer</dt><dd id="uw-iss">—</dd></div>
+        <div><dt>Access</dt><dd id="uw-scope">—</dd></div>
+        <div><dt>Expires</dt><dd id="uw-exp">—</dd></div>
+        <div><dt>Acting as</dt><dd id="ag-act">No call yet</dd></div>
+        <div><dt>For underwriter</dt><dd id="ag-sub">After the first call</dd></div>
+        <div><dt>Issuer</dt><dd id="ag-iss">—</dd></div>
+        <div><dt>Access</dt><dd id="ag-scope">—</dd></div>
+        <div><dt>Expires</dt><dd id="ag-exp">—</dd></div>
+      </dl>
     </aside>
   </div>
   <script>
@@ -495,6 +489,8 @@
     };
     let signedIn = false;
     let proposalOpen = false;
+    let briefingLoaded = false;
+    let briefingLoading = false;
     let currentAccount = null;
 
     function closeAccountMenu() {
@@ -599,17 +595,23 @@
       const referral = document.querySelector("#referral");
       referral.textContent = record.referral_note || "No broker note on this account.";
       referral.classList.remove("empty");
+      text("#briefing", "Agent risk briefing is ready. Review it, then decide whether to clear for quote.");
+      text("#ag-role", "Briefing ready on this referral");
+      briefingLoaded = true;
       paintStatus(record);
     }
 
     function clearFile() {
+      briefingLoaded = false;
       text("#applicant", "Example Harbor Analytics");
       text("#queue-name", "Example Harbor Analytics");
-      document.querySelector("#controls").innerHTML = '<p class="empty">Ask the agent for a risk briefing to load controls.</p>';
+      text("#briefing", "Opening the agent risk briefing…");
+      text("#ag-role", "Prepares the risk briefing");
+      document.querySelector("#controls").innerHTML = '<p class="empty">Waiting for the agent briefing…</p>';
       const referral = document.querySelector("#referral");
-      referral.textContent = "Ask the agent for a risk briefing to load the referral.";
+      referral.textContent = "Waiting for the agent briefing…";
       referral.classList.add("empty");
-      activity.innerHTML = '<p class="empty">Nothing yet. Ask the agent for a briefing, try letting it clear for quote, then clear it yourself.</p>';
+      activity.innerHTML = '<p class="empty">The agent briefing lands first. Then try asking the agent to clear for quote, and clear it yourself.</p>';
       paintAgentIdentity(null);
       clearNotes();
       closeProposal();
@@ -631,8 +633,8 @@
         return;
       }
       text("#closed-title", "Open a referral");
-      text("#closed-copy", "Pick Example Harbor Analytics from the referrals list to work the account.");
-      text("#queue-hint", "Open the referral. Ask the agent for a risk briefing, then you decide whether to clear it for quote. Clearing does not bind coverage.");
+      text("#closed-copy", "Pick Example Harbor Analytics. The agent will have the risk briefing ready when you open it.");
+      text("#queue-hint", "Open the referral. The agent already prepares a risk briefing. You decide whether to clear it for quote. Clearing does not bind coverage.");
       gate.hidden = true;
       const work = proposalOpen;
       for (const id of ["#read", "#agent-mark", "#human-mark", "#note-add", "#note-text"]) {
@@ -666,6 +668,18 @@
       card.setAttribute("aria-pressed", "true");
       paintGate();
       return true;
+    }
+
+    async function openReferral() {
+      if (!openProposal()) return;
+      if (briefingLoaded || briefingLoading) return;
+      briefingLoading = true;
+      text("#briefing", "Opening the agent risk briefing…");
+      try {
+        await post("/api/read-through-agent", readAction);
+      } finally {
+        briefingLoading = false;
+      }
     }
 
     function clearNotes() {
@@ -818,12 +832,13 @@
     }
 
     async function post(path, action) {
-      if (!openProposal()) return;
+      if (!proposalOpen && !openProposal()) return;
       const response = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
       let body = {};
       try { body = await response.json(); } catch (error) { body = {ok: false, failed_closed: true, reason: "The desk could not read the response"}; }
       if (response.status === 401) {
         signedIn = false;
+        briefingLoaded = false;
         paintGate();
         body = {ok: false, failed_closed: true, source: action.actor, reason: body.reason || "Sign in first"};
       }
@@ -863,10 +878,10 @@
     const agentMark = {tool: "mark_ready_for_quote", actor: "agent"};
     const humanMark = {tool: "mark_ready_for_quote", actor: "human"};
 
-    document.querySelector("#open-proposal").onclick = () => openProposal();
+    document.querySelector("#open-proposal").onclick = () => openReferral();
     document.querySelector("#note-form").onsubmit = (event) => {
       event.preventDefault();
-      if (!openProposal()) return;
+      if (!proposalOpen && !openProposal()) return;
       const value = document.querySelector("#note-text").value.trim();
       if (!value) return;
       if (!signedIn || !currentAccount) return;
@@ -890,7 +905,12 @@
       if (await demoSignIn()) return;
       startSignIn();
     };
-    document.querySelector("#read").onclick = () => post("/api/read-through-agent", readAction);
+    document.querySelector("#read").onclick = async () => {
+      if (!proposalOpen && !openProposal()) return;
+      briefingLoaded = false;
+      text("#briefing", "Refreshing the agent risk briefing…");
+      await post("/api/read-through-agent", readAction);
+    };
     document.querySelector("#agent-mark").onclick = () => post("/api/mark-through-agent", agentMark);
     document.querySelector("#human-mark").onclick = () => post("/api/mark-myself", humanMark);
     document.querySelector("#reset").onclick = async () => {
@@ -914,7 +934,7 @@
       if (event.source === parent && LAB.includes(event.origin) && event.data && event.data.type === "gravitee-lab:action") {
         const id = event.data.id;
         if (id === "sign-in") document.querySelector("#sign-in").click();
-        if (id === "read-through-agent") document.querySelector("#read").click();
+        if (id === "read-through-agent") openReferral();
         if (id === "mark-through-agent") document.querySelector("#agent-mark").click();
         if (id === "mark-myself") document.querySelector("#human-mark").click();
         if (id === "reset-demo") document.querySelector("#reset").click();

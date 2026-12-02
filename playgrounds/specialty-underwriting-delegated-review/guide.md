@@ -1,6 +1,6 @@
 # Specialty underwriting delegated review
 
-You are a cyber underwriter. A broker referred **Example Harbor Analytics**. A specialist agent can help gather the risk picture. Only you can clear the account for quote. The gateway enforces that line.
+You are a cyber underwriter. A broker referred **Example Harbor Analytics**. When you open that referral, the cyber review agent has already prepared a risk briefing. Only you can clear the account for quote. The gateway enforces that line.
 
 The account is fixture data. Clearing for quote does not bind coverage.
 
@@ -13,27 +13,25 @@ sequenceDiagram
   participant UW as Underwriter
   participant Agent
   participant Gateway
-  UW->>Agent: Ask for risk briefing
-  Agent->>Gateway: Read tools, as the underwriter
+  UW->>Agent: Open referral
+  Agent->>Gateway: Risk briefing
   Gateway-->>Agent: Allowed
   UW->>Agent: Ask agent to clear for quote
-  Agent->>Gateway: Write tool, as the underwriter
+  Agent->>Gateway: Write tool
   Gateway-->>Agent: Blocked
   UW->>Gateway: Clear for quote yourself
   Gateway-->>UW: Allowed
 ```
 
-## 1. Open the referral and get a briefing
+## 1. Open the referral
 
-Open **Example Harbor Analytics** from Referrals. Then [ask for a risk briefing](action:read-through-agent).
-
-The desk shows MFA and backup controls, plus the broker note. The agent helped. You still own the underwriting decision.
+Open **Example Harbor Analytics** from Referrals. The agent risk briefing loads on its own: controls, broker note, and an activity line that the briefing was pulled.
 
 ## 2. The agent cannot clear for quote
 
 [Ask the agent to clear for quote](action:mark-through-agent).
 
-That is blocked. Status stays **Needs review**. The activity line says the agent was refused. That is the proof: help is allowed, committing the account is not.
+That is blocked. Status stays **Needs review**. Help is allowed. Committing the account is not.
 
 ## 3. You clear for quote
 
@@ -43,16 +41,16 @@ Status becomes **Cleared for quote**. Same decision the agent was denied. You ma
 
 ## 4. Show the blocked decision
 
-In Gamma, open Authorization, then Decisions. Match the correlation id from step 2 and open **Reasons**. The reason names the rule that blocks a delegated agent from marking ready.
+In Gamma, open Authorization, then Decisions. Match the correlation id from step 2 and open **Reasons**.
 
 ## Start again
 
-On the desk, [reset the demo](action:reset-demo). The account returns to **Needs review**. Casey signs in again.
+On the desk, [reset the demo](action:reset-demo). The account returns to **Needs review**. Open the referral again to reload the agent briefing.
 
 ## Offstage checks
 
 - Use **Switch account** and sign in as [Jordan Clerk](account:jordan.clerk@specialty-underwriting.test), then try to clear for quote. Jordan is not a cyber underwriter. The call is refused.
-- Technical session fields stay under **Session details** / **Last agent call** / **Technical detail**. They are not the demo story.
+- **Refresh briefing** re-runs the agent read if you want to show that step again.
 
 ## If something does not work
 
