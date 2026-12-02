@@ -31,7 +31,7 @@ AGENT = os.environ.get("AGENT_URL", "").rstrip("/")
 GATEWAY = os.environ.get("GATEWAY_MCP_URL", "")
 SUBMISSIONS = os.environ.get("SUBMISSIONS_URL", "").rstrip("/")
 CONTROL = os.environ.get("CONTROL_TOKEN", "")
-DECISIONS = os.environ.get("DECISIONS_URL", "http://localhost:8086/environments/DEFAULT/authz/decisions")
+DECISIONS = os.environ.get("DECISIONS_URL", "http://localhost:8086/environments/default/authz/observe/logs")
 ALLOWED = {item.strip() for item in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if item.strip()}
 SCOPES = "openid profile email submission:read submission:mark-ready"
 PAGE = Path(__file__).with_name("page.html").read_text(encoding="utf-8")

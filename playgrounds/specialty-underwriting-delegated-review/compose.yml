@@ -118,7 +118,7 @@ services:
       GATEWAY_MCP_URL: http://apim-gateway:8082/specialty-underwriting/mcp # MCP proxy for the underwriter's own call
       SUBMISSIONS_URL: http://specialty-underwriting-delegated-review-submissions:8000 # Private observation and reset
       CONTROL_TOKEN: *control-token # Private reset and observation
-      DECISIONS_URL: http://localhost:8086/environments/DEFAULT/authz/decisions # Gamma decisions for the correlation id
+      DECISIONS_URL: http://localhost:8086/environments/default/authz/observe/logs # Gamma Authorization decisions for the correlation id
     labels:
       io.gravitee.name: Review page
       io.gravitee.description: Underwriter review of one synthetic cyber submission

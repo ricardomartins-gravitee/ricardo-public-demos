@@ -1285,7 +1285,11 @@
       const record = contextOf(body);
       if (record) paintFile(record);
       if (action) addEvent(body, action);
-      if (body.correlation_id && body.decisions_url) openDecisions(body.decisions_url);
+      // Refreshing the briefing and asking a question stay on the desk.
+      // A quote decision is what Authorization Management records.
+      if (action && action.tool === "mark_ready_for_quote" && body.correlation_id && body.decisions_url) {
+        openDecisions(body.decisions_url);
+      }
     }
 
     async function post(path, action) {

@@ -50,7 +50,7 @@ Status becomes **Cleared for quote**. Same decision the agent was denied. You ma
 
 ## 5. Show the blocked decision
 
-In Gamma, open Authorization, then Decisions. Match the correlation id from step 3 and open **Reasons**.
+In Gamma, open [Decisions](http://localhost:8086/environments/default/authz/observe/logs). Match the correlation id from step 3 and open **Reasons**. Refreshing the briefing stays on the desk.
 
 ## Start again
 
