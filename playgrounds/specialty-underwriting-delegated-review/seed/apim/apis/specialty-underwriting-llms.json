@@ -56,7 +56,7 @@
                   "name": "gemma4:12b",
                   "inputPrice": 1,
                   "outputPrice": 10,
-                  "aliases": ["ollama:gemma4:12b", "gemma"],
+                  "aliases": ["gemma"],
                   "parametersOverride": "{\"reasoning_effort\":\"none\",\"keep_alive\":\"30m\"}"
                 }
               ],
@@ -81,7 +81,7 @@
                   "name": "gemma4:12b",
                   "inputPrice": 0.2,
                   "outputPrice": 2,
-                  "aliases": ["ollama:gemma4:12b", "gemma"],
+                  "aliases": ["gemma"],
                   "parametersOverride": "{\"model\":\"qwen3:1.7b\"}"
                 }
               ],

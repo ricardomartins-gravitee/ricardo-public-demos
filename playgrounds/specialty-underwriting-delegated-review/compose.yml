@@ -85,7 +85,7 @@ services:
       ALLOWED_AUDIENCES: http://localhost:8082/specialty-underwriting/mcp,http://apim-gateway:8082/specialty-underwriting/mcp,specialty-underwriting-mcp # Audiences the delegated token may carry
       GATEWAY_MCP_URL: http://apim-gateway:8082/specialty-underwriting/mcp # MCP proxy the agent calls
       LLM_BASE_URL: http://apim-gateway:8082/specialty-underwriting/llm # LLM proxy for ask questions
-      LLM_MODEL: ollama:gemma4:12b # Provider and model on the LLM proxy
+      LLM_MODEL: gemma4:12b # Model on the Specialty Underwriting LLM proxy
       LLM_TIMEOUT: "90" # Seconds the agent waits for the local model
     labels:
       io.gravitee.name: Review agent
