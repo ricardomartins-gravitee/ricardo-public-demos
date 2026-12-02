@@ -53,8 +53,100 @@
       font-size: 1.45rem;
       font-weight: 600;
     }
-    .top-side { text-align: right; }
-    #who { margin: 0 0 0.35rem; color: var(--muted); }
+    .top-side {
+      position: relative;
+      text-align: right;
+      align-self: center;
+    }
+    .account-menu { position: relative; display: inline-block; text-align: left; }
+    .account-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      max-width: 18rem;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0.22rem 0.55rem 0.22rem 0.22rem;
+      box-shadow: 0 1px 0 rgba(28, 25, 21, 0.04);
+    }
+    .account-chip:hover, .account-chip[aria-expanded="true"] {
+      border-color: #b9b1a3;
+      background: #fff;
+    }
+    .avatar {
+      width: 1.85rem;
+      height: 1.85rem;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--accent);
+      color: #f4faf7;
+      font-size: 0.68rem;
+      font-weight: 700;
+      flex: none;
+    }
+    .avatar.lg { width: 2.6rem; height: 2.6rem; font-size: 0.85rem; }
+    .avatar.muted { background: #9a9286; }
+    .account-meta { min-width: 0; text-align: left; line-height: 1.15; }
+    .account-name {
+      display: block;
+      font-size: 0.86rem;
+      font-weight: 650;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .account-email {
+      display: block;
+      color: var(--muted);
+      font-size: 0.7rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chevron {
+      width: 0.45rem;
+      height: 0.45rem;
+      margin: 0 0.35rem 0 0.1rem;
+      border-right: 1.5px solid var(--muted);
+      border-bottom: 1.5px solid var(--muted);
+      transform: rotate(45deg);
+      flex: none;
+    }
+    .account-panel {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 0.4rem);
+      z-index: 20;
+      width: 17.5rem;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: 0 10px 28px rgba(28, 25, 21, 0.12);
+      padding: 0.55rem;
+    }
+    .account-panel-head {
+      display: flex;
+      gap: 0.65rem;
+      align-items: center;
+      padding: 0.45rem 0.5rem 0.7rem;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 0.35rem;
+    }
+    .account-panel-head strong { display: block; font-size: 0.92rem; }
+    .account-panel-head p { margin: 0.12rem 0 0; color: var(--muted); font-size: 0.75rem; overflow-wrap: anywhere; }
+    .account-panel button[role="menuitem"] {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 0;
+      border-radius: 8px;
+      padding: 0.55rem 0.6rem;
+      color: var(--ink);
+    }
+    .account-panel button[role="menuitem"]:hover { background: #f3efe6; }
     .ghost {
       background: transparent;
       border: 1px solid var(--line);
@@ -254,10 +346,26 @@
       <h1>Underwriting desk</h1>
     </div>
     <div class="top-side">
-      <p id="who">No underwriter on this file.</p>
-      <div class="actions">
-        <button type="button" class="ghost" id="sign-in">Switch account</button>
-        <button type="button" class="ghost" id="reset">Restore file</button>
+      <div class="account-menu" id="account-menu">
+        <button type="button" class="account-chip" id="account-chip" aria-haspopup="menu" aria-expanded="false" aria-controls="account-panel">
+          <span class="avatar muted" id="account-avatar">?</span>
+          <span class="account-meta">
+            <span class="account-name" id="account-name">Not signed in</span>
+            <span class="account-email" id="account-email">Open a session to continue</span>
+          </span>
+          <span class="chevron" aria-hidden="true"></span>
+        </button>
+        <div class="account-panel" id="account-panel" role="menu" hidden>
+          <div class="account-panel-head">
+            <span class="avatar lg muted" id="panel-avatar">?</span>
+            <div>
+              <strong id="panel-name">Not signed in</strong>
+              <p id="panel-email">No underwriter on this file</p>
+            </div>
+          </div>
+          <button type="button" role="menuitem" id="sign-in">Switch account</button>
+          <button type="button" role="menuitem" id="reset">Restore file</button>
+        </div>
       </div>
     </div>
   </header>
@@ -383,9 +491,69 @@
   <script>
     const LAB = ["http://localhost:9000", "http://127.0.0.1:9000"];
     const activity = document.querySelector("#activity");
-    const who = document.querySelector("#who");
+    const KNOWN = {
+      "casey.hale@specialty-underwriting.test": {name: "Casey Hale", email: "casey.hale@specialty-underwriting.test", initials: "CH"},
+      "jordan.clerk@specialty-underwriting.test": {name: "Jordan Clerk", email: "jordan.clerk@specialty-underwriting.test", initials: "JC"},
+    };
     let signedIn = false;
     let proposalOpen = false;
+    let currentAccount = null;
+
+    function closeAccountMenu() {
+      const chip = document.querySelector("#account-chip");
+      const panel = document.querySelector("#account-panel");
+      chip.setAttribute("aria-expanded", "false");
+      panel.hidden = true;
+    }
+
+    function toggleAccountMenu() {
+      const chip = document.querySelector("#account-chip");
+      const panel = document.querySelector("#account-panel");
+      const open = chip.getAttribute("aria-expanded") === "true";
+      chip.setAttribute("aria-expanded", open ? "false" : "true");
+      panel.hidden = open;
+    }
+
+    function personFrom(identity) {
+      if (!identity) return null;
+      const username = identity.username || identity.preferred_username || identity.email || "";
+      const known = KNOWN[username.toLowerCase()];
+      const name = identity.name
+        || (identity.given_name && identity.family_name ? identity.given_name + " " + identity.family_name : "")
+        || (known && known.name)
+        || username
+        || "Underwriter";
+      const email = identity.email || (known && known.email) || username || "";
+      const initials = (known && known.initials)
+        || name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase()
+        || "UW";
+      return {name, email, initials, sub: identity.sub || ""};
+    }
+
+    function paintAccount(identity) {
+      const person = personFrom(identity);
+      currentAccount = person;
+      const avatars = [document.querySelector("#account-avatar"), document.querySelector("#panel-avatar")];
+      if (!person) {
+        text("#account-name", "Not signed in");
+        text("#account-email", "Open a session to continue");
+        text("#panel-name", "Not signed in");
+        text("#panel-email", "No underwriter on this file");
+        for (const node of avatars) {
+          node.textContent = "?";
+          node.classList.add("muted");
+        }
+        return;
+      }
+      text("#account-name", person.name);
+      text("#account-email", person.email || "Signed in");
+      text("#panel-name", person.name);
+      text("#panel-email", person.email || person.sub);
+      for (const node of avatars) {
+        node.textContent = person.initials;
+        node.classList.remove("muted");
+      }
+    }
 
     function text(id, value) {
       document.querySelector(id).textContent = value;
@@ -533,7 +701,9 @@
     }
 
     function paintUnderwriter(identity) {
-      if (!identity) {
+      const person = personFrom(identity);
+      paintAccount(identity);
+      if (!identity || !person) {
         text("#uw-role", "Not signed in");
         text("#uw-mark", "—");
         text("#uw-sub", "Not signed in");
@@ -542,8 +712,8 @@
         setPair("#uw-exp", null);
         return;
       }
-      text("#uw-role", "Signed in");
-      text("#uw-mark", "UW");
+      text("#uw-role", person.name);
+      text("#uw-mark", person.initials);
       setPair("#uw-sub", identity.sub);
       setPair("#uw-iss", identity.iss);
       setPair("#uw-scope", identity.scope);
@@ -645,14 +815,11 @@
       paintStatus(body.submission);
       signedIn = Boolean(body.signed_in);
       if (!signedIn) {
-        who.textContent = "No underwriter on this file.";
         paintUnderwriter(null);
         closeProposal();
         return false;
       }
-      const identity = body.identity || {};
-      who.textContent = "Signed in · sub " + (identity.sub || "");
-      paintUnderwriter(identity);
+      paintUnderwriter(body.identity || {});
       paintGate();
       return true;
     }
@@ -683,12 +850,11 @@
       if (!openProposal()) return;
       const value = document.querySelector("#note-text").value.trim();
       if (!value) return;
-      const author = document.querySelector("#uw-sub").textContent;
-      if (!signedIn || author === "Not signed in") return;
+      if (!signedIn || !currentAccount) return;
       const item = document.createElement("article");
       item.className = "note-item";
       const by = document.createElement("strong");
-      by.textContent = author;
+      by.textContent = currentAccount.name;
       const note = document.createElement("p");
       note.textContent = value;
       item.append(by, note);
@@ -696,7 +862,11 @@
       document.querySelector("#notes-empty").hidden = true;
       document.querySelector("#note-text").value = "";
     };
-    document.querySelector("#sign-in").onclick = () => startSignIn();
+    document.querySelector("#account-chip").onclick = () => toggleAccountMenu();
+    document.querySelector("#sign-in").onclick = () => {
+      closeAccountMenu();
+      startSignIn();
+    };
     document.querySelector("#sign-in-desk").onclick = async () => {
       if (await demoSignIn()) return;
       startSignIn();
@@ -705,6 +875,7 @@
     document.querySelector("#agent-mark").onclick = () => post("/api/mark-through-agent", agentMark);
     document.querySelector("#human-mark").onclick = () => post("/api/mark-myself", humanMark);
     document.querySelector("#reset").onclick = async () => {
+      closeAccountMenu();
       const response = await fetch("/api/reset", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
       const body = await response.json();
       signedIn = false;
@@ -713,6 +884,12 @@
       paintGate();
       await demoSignIn();
     };
+    addEventListener("click", (event) => {
+      if (!document.querySelector("#account-menu").contains(event.target)) closeAccountMenu();
+    });
+    addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeAccountMenu();
+    });
     addEventListener("message", (event) => {
       if (event.origin === location.origin && event.data && event.data.type === "specialty-underwriting:signed-in") refresh();
       if (event.source === parent && LAB.includes(event.origin) && event.data && event.data.type === "gravitee-lab:action") {

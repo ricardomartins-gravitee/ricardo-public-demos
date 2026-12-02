@@ -35,4 +35,8 @@ def claims(token, now=None):
     }
     if isinstance(iat, int):
         summary["lifetime_seconds"] = exp - iat
+    for key in ("username", "preferred_username", "email", "name", "given_name", "family_name"):
+        value = body.get(key)
+        if isinstance(value, str) and value.strip():
+            summary[key] = value.strip()
     return summary

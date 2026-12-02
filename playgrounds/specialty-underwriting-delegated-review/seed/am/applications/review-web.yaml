@@ -35,3 +35,7 @@ oauth:
   tokenCustomClaims:
     - claimName: username
       claimValue: "{#context.attributes['user']['username']}"
+    - claimName: email
+      claimValue: "{#context.attributes['user']['email']}"
+    - claimName: name
+      claimValue: "{#context.attributes['user']['firstname']} {#context.attributes['user']['lastname']}"
