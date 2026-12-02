@@ -322,12 +322,29 @@
       color: var(--accent);
       font-size: 0.72rem;
     }
-    .doc.flash, .finding.flash {
+    .doc.flash, .finding.flash, .doc.selected {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
-      background: #f4faf7;
+      background: #e7f3ec;
+    }
+    .doc {
+      cursor: pointer;
+      border-radius: 6px;
+      padding: 0.55rem 0.45rem;
+      margin: 0 -0.45rem;
     }
     .doc-findings { margin: 0.3rem 0 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .doc-open {
+      margin: 0 0 0.75rem;
+      padding: 0.65rem 0.75rem;
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      background: #e7f3ec;
+    }
+    .doc-open[hidden] { display: none; }
+    .doc-open .kicker { margin: 0 0 0.25rem; }
+    .doc-open strong { display: block; font-size: 1rem; }
+    .doc-open p { margin: 0.35rem 0 0; color: var(--muted); }
     .ask-form { display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.55rem; }
     .ask-suggestions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
     .ask-suggestions button {
@@ -548,6 +565,12 @@
         </section>
         <section class="wide" id="section-documents">
           <h3>Documents in the pack</h3>
+          <div class="doc-open" id="doc-open" hidden>
+            <p class="kicker">Selected document</p>
+            <strong id="doc-open-name">—</strong>
+            <p id="doc-open-summary"></p>
+            <div class="doc-findings" id="doc-open-findings"></div>
+          </div>
           <div id="documents"><p class="empty">Waiting for the agent briefing…</p></div>
         </section>
         <section class="wide">
@@ -632,7 +655,9 @@
     let briefingLoading = false;
     let currentAccount = null;
     let packDocuments = {};
+    let findingIndexByDoc = {};
     let asking = false;
+    let selectedDocId = null;
 
     function closeAccountMenu() {
       const chip = document.querySelector("#account-chip");
@@ -729,15 +754,58 @@
       void node.offsetWidth;
       node.classList.add("flash");
       node.scrollIntoView({behavior: "smooth", block: "center"});
-      setTimeout(() => node.classList.remove("flash"), 1600);
+      setTimeout(() => node.classList.remove("flash"), 2200);
+    }
+
+    function openDocument(id, scroll = true) {
+      const item = packDocuments[id];
+      const panel = document.querySelector("#doc-open");
+      if (!item) {
+        panel.hidden = true;
+        return;
+      }
+      selectedDocId = id;
+      panel.hidden = false;
+      text("#doc-open-name", item.name || id);
+      text("#doc-open-summary", item.summary || "");
+      const links = document.querySelector("#doc-open-findings");
+      links.replaceChildren();
+      for (const finding of findingIndexByDoc[id] || []) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Finding · " + finding.title;
+        button.onclick = (event) => {
+          event.stopPropagation();
+          jumpToFinding(finding.index);
+        };
+        links.append(button);
+      }
+      for (const node of document.querySelectorAll(".doc.selected")) node.classList.remove("selected");
+      const target = document.getElementById("doc-" + id);
+      if (target) target.classList.add("selected");
+      if (scroll) {
+        flash(panel);
+        if (target) flash(target);
+      }
     }
 
     function jumpToDocument(id) {
-      flash(document.querySelector('#doc-' + CSS.escape(id)));
+      const section = document.querySelector("#section-documents");
+      if (section) section.scrollIntoView({behavior: "smooth", block: "start"});
+      openDocument(id, true);
     }
 
     function jumpToFinding(index) {
-      flash(document.querySelector('#finding-' + index));
+      const section = document.querySelector("#section-analysis");
+      if (section) section.scrollIntoView({behavior: "smooth", block: "start"});
+      flash(document.getElementById("finding-" + index));
+    }
+
+    function jumpToSection(id) {
+      const node = document.getElementById(id);
+      if (!node) return;
+      node.scrollIntoView({behavior: "smooth", block: "start"});
+      flash(node);
     }
 
     function paintFile(record) {
@@ -770,12 +838,14 @@
       for (const [name, value] of quoteRows) addFact(quote, name, value);
 
       packDocuments = {};
-      const citedBy = {};
+      findingIndexByDoc = {};
+      selectedDocId = null;
+      document.querySelector("#doc-open").hidden = true;
       const report = record.agent_analysis || {};
       (report.findings || []).forEach((item, index) => {
         for (const source of item.sources || []) {
-          if (!citedBy[source]) citedBy[source] = [];
-          citedBy[source].push({index, title: item.title || ("Finding " + (index + 1))});
+          if (!findingIndexByDoc[source]) findingIndexByDoc[source] = [];
+          findingIndexByDoc[source].push({index, title: item.title || ("Finding " + (index + 1))});
         }
       });
 
@@ -786,6 +856,15 @@
         const article = document.createElement("article");
         article.className = "doc";
         article.id = "doc-" + item.id;
+        article.tabIndex = 0;
+        article.setAttribute("role", "button");
+        article.onclick = () => openDocument(item.id, true);
+        article.onkeydown = (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            openDocument(item.id, true);
+          }
+        };
         const kind = document.createElement("div");
         kind.className = "kind";
         kind.textContent = (item.kind || "Document") + (item.dated ? " · " + item.dated : "");
@@ -795,7 +874,7 @@
         const summary = document.createElement("p");
         summary.textContent = item.summary || "";
         body.append(title, summary);
-        const linked = citedBy[item.id] || [];
+        const linked = findingIndexByDoc[item.id] || [];
         if (linked.length) {
           const links = document.createElement("div");
           links.className = "doc-findings";
@@ -803,7 +882,10 @@
             const button = document.createElement("button");
             button.type = "button";
             button.textContent = "Finding · " + finding.title;
-            button.onclick = () => jumpToFinding(finding.index);
+            button.onclick = (event) => {
+              event.stopPropagation();
+              jumpToFinding(finding.index);
+            };
             links.append(button);
           }
           body.append(links);
@@ -843,7 +925,7 @@
           const doc = packDocuments[source];
           const button = document.createElement("button");
           button.type = "button";
-          button.textContent = doc ? doc.name : source;
+          button.textContent = "Source · " + (doc ? doc.name : source);
           button.onclick = () => jumpToDocument(source);
           sources.append(button);
         }
@@ -1041,17 +1123,32 @@
       return action.tool;
     }
 
-    function appendAskTurn(question, body) {
+    function beginAskTurn(question) {
       const thread = document.querySelector("#ask-thread");
       const empty = thread.querySelector(".empty");
       if (empty) empty.remove();
+      const pending = document.createElement("article");
+      pending.className = "ask-turn";
+      pending.id = "ask-pending";
+      pending.innerHTML = '<div class="who">Cyber review agent</div>';
+      const wait = document.createElement("p");
+      wait.textContent = "Reading the pack and asking the local model… The first answer can take a minute while Gemma loads.";
+      pending.append(wait);
       const q = document.createElement("article");
       q.className = "ask-turn";
       q.innerHTML = '<div class="who">You</div>';
       const qp = document.createElement("p");
       qp.textContent = question;
       q.append(qp);
+      thread.prepend(pending);
       thread.prepend(q);
+      jumpToSection("section-ask");
+      return pending;
+    }
+
+    function finishAskTurn(pending, body) {
+      if (pending && pending.parentNode) pending.remove();
+      const thread = document.querySelector("#ask-thread");
       const a = document.createElement("article");
       a.className = "ask-turn";
       a.innerHTML = '<div class="who">Cyber review agent</div>';
@@ -1068,12 +1165,13 @@
       for (const item of answer.cited_documents || []) {
         const button = document.createElement("button");
         button.type = "button";
-        button.textContent = item.name || item.id;
+        button.textContent = "Source · " + (item.name || item.id);
         button.onclick = () => jumpToDocument(item.id);
         cites.append(button);
       }
       if (cites.children.length) a.append(cites);
       thread.prepend(a);
+      flash(a);
     }
 
     async function askQuestion(question) {
@@ -1081,11 +1179,14 @@
       if (!proposalOpen && !openProposal()) return;
       if (!briefingLoaded) {
         text("#briefing", "Open the briefing before you ask.");
+        jumpToSection("section-analysis");
         return;
       }
       asking = true;
       paintGate();
       text("#ag-role", "Answering from the pack…");
+      text("#briefing", "Asking the local model about this pack…");
+      const pending = beginAskTurn(question);
       try {
         const response = await fetch("/api/ask", {
           method: "POST",
@@ -1100,8 +1201,11 @@
           body = {ok: false, failed_closed: true, source: "agent", reason: body.reason || "Sign in first"};
         }
         show(body, {tool: "ask_submission", actor: "agent"});
-        appendAskTurn(question, body);
+        finishAskTurn(pending, body);
         text("#ag-role", body.ok ? "Answered from the pack" : "Could not answer");
+        text("#briefing", body.ok
+          ? "Agent risk briefing is ready from the documents in the pack. Jump to Analysis, Documents, Quote, or Ask."
+          : (body.reason || "The local model could not answer. Check Ollama is running, then try again."));
       } finally {
         asking = false;
         paintGate();
@@ -1258,6 +1362,13 @@
     };
     for (const button of document.querySelectorAll("#ask-suggestions button")) {
       button.onclick = () => askQuestion(button.getAttribute("data-ask") || button.textContent);
+    }
+    for (const link of document.querySelectorAll(".file-nav a")) {
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        const href = link.getAttribute("href") || "";
+        if (href.startsWith("#")) jumpToSection(href.slice(1));
+      });
     }
     document.querySelector("#account-chip").onclick = () => toggleAccountMenu();
     document.querySelector("#sign-in").onclick = () => {
