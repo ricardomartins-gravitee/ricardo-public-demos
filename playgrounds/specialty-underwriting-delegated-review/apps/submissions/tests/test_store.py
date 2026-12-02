@@ -14,6 +14,9 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(second["status"], "IN_REVIEW")
         self.assertEqual(second["write_handler_calls"], 0)
         self.assertEqual(second["line_of_business"], "CYBER")
+        self.assertTrue(second["documents"])
+        self.assertTrue(second["agent_analysis"]["findings"])
+        self.assertEqual(second["quote_basis"]["requested_limit_usd"], "5,000,000")
 
     def test_read_does_not_enter_the_write_handler(self):
         store.read_context("CYB-001")

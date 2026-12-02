@@ -25,7 +25,12 @@ sequenceDiagram
 
 ## 1. Open the referral
 
-Open **Example Harbor Analytics** from Referrals. The agent risk briefing loads on its own: controls, broker note, and an activity line that the briefing was pulled.
+Open **Example Harbor Analytics** from Referrals. The agent risk briefing loads on its own. You should see:
+
+- **Agent analysis** — what the cyber review agent found in the pack
+- **Documents in the pack** — application, broker email, SOC 2 extract, prior terms
+- **Quote basis** — requested limit, retention, effective date, expiring premium
+- **Controls** and the broker note
 
 ## 2. The agent cannot clear for quote
 

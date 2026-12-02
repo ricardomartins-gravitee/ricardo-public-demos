@@ -24,11 +24,86 @@ def _fixture():
         "attributes": {
             "mfa_coverage_band": "partial",
             "backup_status": "immutable-daily",
+            "edrvendor": "CrowdStrike",
+            "employee_count_band": "250-500",
+            "revenue_band_usd": "40m-60m",
         },
         "referral_note": (
             "Broker referral for cyber. Remote access still has only partial MFA. "
             "Please confirm controls before the account is cleared for quote."
         ),
+        "documents": [
+            {
+                "name": "Harbor Analytics cyber application.pdf",
+                "kind": "Application",
+                "dated": "2026-11-12",
+                "summary": "Signed application for primary cyber. Named insured Example Harbor Analytics Ltd.",
+            },
+            {
+                "name": "Broker submission email.eml",
+                "kind": "Broker pack",
+                "dated": "2026-11-14",
+                "summary": "Cover note from Northbridge Specialty. Flags partial MFA on vendor VPN.",
+            },
+            {
+                "name": "SOC 2 Type II extract.pdf",
+                "kind": "Control evidence",
+                "dated": "2026-09-30",
+                "summary": "Excerpt only. Immutable backups confirmed. MFA exception on legacy remote access.",
+            },
+            {
+                "name": "Prior cyber declarations.pdf",
+                "kind": "Prior terms",
+                "dated": "2025-12-01",
+                "summary": "Expiring limit 5m, retention 50k, no ransomware sublimit on expiring form.",
+            },
+        ],
+        "agent_analysis": {
+            "headline": "Briefing from the cyber review agent",
+            "summary": (
+                "I reviewed the broker pack and control evidence for Harbor Analytics. "
+                "The account can move to quote after you accept the MFA gap, or you can "
+                "hold for remediation. I cannot clear the account for quote myself."
+            ),
+            "findings": [
+                {
+                    "title": "MFA gap on remote access",
+                    "severity": "high",
+                    "detail": (
+                        "Vendor VPN and two admin jump hosts still allow password-only access. "
+                        "Matches the broker note and the SOC 2 exception list."
+                    ),
+                },
+                {
+                    "title": "Backups look strong",
+                    "severity": "positive",
+                    "detail": (
+                        "Daily immutable backups are in place and tested quarterly. "
+                        "No open findings on restore drills in the extract."
+                    ),
+                },
+                {
+                    "title": "EDR coverage is current",
+                    "severity": "positive",
+                    "detail": "CrowdStrike is deployed on endpoints and servers named in the application.",
+                },
+            ],
+            "recommendation": (
+                "If you clear for quote, carry a subjectivities note for MFA on all remote access "
+                "within 30 days. Otherwise leave Needs review until the broker confirms remediation."
+            ),
+        },
+        "quote_basis": {
+            "product": "Primary cyber liability",
+            "requested_limit_usd": "5,000,000",
+            "requested_retention_usd": "50,000",
+            "effective_date": "2026-12-15",
+            "expiring_premium_usd": "84,000",
+            "rating_notes": (
+                "Indicative only. Built from the application revenue band, prior terms, "
+                "and the agent control findings. Not a binder."
+            ),
+        },
         # Ownership label for the screen only. Authorization does not read it.
         "sponsor": {"label": "demo metadata", "name": "Example Desk"},
     }
@@ -51,6 +126,12 @@ def snapshot(submission_id):
     body = {key: value for key, value in row.items()}
     body["attributes"] = dict(row["attributes"])
     body["sponsor"] = dict(row["sponsor"])
+    body["documents"] = [dict(item) for item in row["documents"]]
+    body["agent_analysis"] = {
+        **row["agent_analysis"],
+        "findings": [dict(item) for item in row["agent_analysis"]["findings"]],
+    }
+    body["quote_basis"] = dict(row["quote_basis"])
     body["write_handler_calls"] = _WRITES
     return body
 

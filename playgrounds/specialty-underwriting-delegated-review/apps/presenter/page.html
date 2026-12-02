@@ -252,6 +252,45 @@
       color: var(--muted);
       font-size: 0.86rem;
     }
+    .analysis-summary { margin: 0 0 0.65rem; }
+    .finding {
+      border-top: 1px solid var(--line);
+      padding: 0.45rem 0;
+    }
+    .finding header {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      align-items: baseline;
+    }
+    .finding strong { font-size: 0.92rem; }
+    .finding p { margin: 0.25rem 0 0; color: var(--muted); }
+    .severity {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--review);
+    }
+    .severity.positive { color: var(--ready); }
+    .severity.high { color: var(--denied); }
+    .doc {
+      display: grid;
+      grid-template-columns: 7rem minmax(0, 1fr);
+      gap: 0.2rem 0.75rem;
+      padding: 0.45rem 0;
+      border-top: 1px solid var(--line);
+    }
+    .doc:first-of-type { border-top: 0; padding-top: 0; }
+    .doc .kind { color: var(--muted); font-size: 0.75rem; }
+    .doc strong { display: block; }
+    .doc p { margin: 0.15rem 0 0; color: var(--muted); }
+    .recommend {
+      margin: 0.55rem 0 0;
+      padding: 0.55rem 0.65rem;
+      background: #efe8d8;
+      border-radius: 6px;
+    }
     .account {
       margin: 0.15rem 0;
       font-family: "Iowan Old Style", Palatino, Georgia, serif;
@@ -421,11 +460,23 @@
         <div><span class="pill" id="file-status">Needs review</span></div>
       </div>
       <div class="sections">
+        <section class="wide">
+          <h3>Agent analysis</h3>
+          <div id="analysis"><p class="empty">Waiting for the agent briefing…</p></div>
+        </section>
         <section>
           <h3>Controls</h3>
           <dl id="controls"><p class="empty">Waiting for the agent briefing…</p></dl>
         </section>
         <section>
+          <h3>Quote basis</h3>
+          <dl id="quote-basis"><p class="empty">Waiting for the agent briefing…</p></dl>
+        </section>
+        <section class="wide">
+          <h3>Documents in the pack</h3>
+          <div id="documents"><p class="empty">Waiting for the agent briefing…</p></div>
+        </section>
+        <section class="wide">
           <h3>Broker note</h3>
           <p class="empty" id="referral">Waiting for the agent briefing…</p>
         </section>
@@ -571,6 +622,17 @@
       text("#writes", writes == null ? "Quote clears —" : "Quote clears " + writes);
     }
 
+    function addFact(target, name, value) {
+      const row = document.createElement("div");
+      row.className = "fact";
+      const dt = document.createElement("dt");
+      const dd = document.createElement("dd");
+      dt.textContent = name;
+      dd.textContent = value || "—";
+      row.append(dt, dd);
+      target.append(row);
+    }
+
     function paintFile(record) {
       if (!record) return;
       text("#applicant", record.applicant || "Example Harbor Analytics");
@@ -578,24 +640,87 @@
       const attributes = record.attributes || {};
       const controls = document.querySelector("#controls");
       controls.replaceChildren();
-      const rows = [
+      const controlRows = [
         ["MFA coverage", attributes.mfa_coverage_band],
         ["Backups", attributes.backup_status],
+        ["EDR", attributes.edrvendor],
+        ["Employees", attributes.employee_count_band],
+        ["Revenue", attributes.revenue_band_usd],
       ];
-      for (const [name, value] of rows) {
-        const row = document.createElement("div");
-        row.className = "fact";
-        const dt = document.createElement("dt");
-        const dd = document.createElement("dd");
-        dt.textContent = name;
-        dd.textContent = value || "—";
-        row.append(dt, dd);
-        controls.append(row);
+      for (const [name, value] of controlRows) addFact(controls, name, value);
+
+      const quote = document.querySelector("#quote-basis");
+      quote.replaceChildren();
+      const basis = record.quote_basis || {};
+      const quoteRows = [
+        ["Product", basis.product],
+        ["Requested limit", basis.requested_limit_usd],
+        ["Retention", basis.requested_retention_usd],
+        ["Effective", basis.effective_date],
+        ["Expiring premium", basis.expiring_premium_usd],
+        ["Rating notes", basis.rating_notes],
+      ];
+      for (const [name, value] of quoteRows) addFact(quote, name, value);
+
+      const docs = document.querySelector("#documents");
+      docs.replaceChildren();
+      for (const item of record.documents || []) {
+        const article = document.createElement("article");
+        article.className = "doc";
+        const kind = document.createElement("div");
+        kind.className = "kind";
+        kind.textContent = (item.kind || "Document") + (item.dated ? " · " + item.dated : "");
+        const body = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = item.name || "Untitled document";
+        const summary = document.createElement("p");
+        summary.textContent = item.summary || "";
+        body.append(title, summary);
+        article.append(kind, body);
+        docs.append(article);
       }
+      if (!(record.documents || []).length) {
+        docs.innerHTML = '<p class="empty">No documents in the pack.</p>';
+      }
+
+      const analysis = document.querySelector("#analysis");
+      analysis.replaceChildren();
+      const report = record.agent_analysis || {};
+      if (report.summary) {
+        const summary = document.createElement("p");
+        summary.className = "analysis-summary";
+        summary.textContent = report.summary;
+        analysis.append(summary);
+      }
+      for (const item of report.findings || []) {
+        const finding = document.createElement("article");
+        finding.className = "finding";
+        const header = document.createElement("header");
+        const title = document.createElement("strong");
+        title.textContent = item.title || "Finding";
+        const severity = document.createElement("span");
+        severity.className = "severity " + (item.severity || "");
+        severity.textContent = item.severity || "note";
+        header.append(title, severity);
+        const detail = document.createElement("p");
+        detail.textContent = item.detail || "";
+        finding.append(header, detail);
+        analysis.append(finding);
+      }
+      if (report.recommendation) {
+        const recommend = document.createElement("p");
+        recommend.className = "recommend";
+        recommend.textContent = report.recommendation;
+        analysis.append(recommend);
+      }
+      if (!analysis.children.length) {
+        analysis.innerHTML = '<p class="empty">No agent analysis on this account.</p>';
+      }
+
       const referral = document.querySelector("#referral");
       referral.textContent = record.referral_note || "No broker note on this account.";
       referral.classList.remove("empty");
-      text("#briefing", "Agent risk briefing is ready. Review it, then decide whether to clear for quote.");
+      text("#briefing", "Agent risk briefing is ready from the documents in the pack. Review the analysis and quote basis, then decide.");
       text("#ag-role", "Briefing ready on this referral");
       briefingLoaded = true;
       paintStatus(record);
@@ -608,6 +733,9 @@
       text("#briefing", "Opening the agent risk briefing…");
       text("#ag-role", "Prepares the risk briefing");
       document.querySelector("#controls").innerHTML = '<p class="empty">Waiting for the agent briefing…</p>';
+      document.querySelector("#quote-basis").innerHTML = '<p class="empty">Waiting for the agent briefing…</p>';
+      document.querySelector("#documents").innerHTML = '<p class="empty">Waiting for the agent briefing…</p>';
+      document.querySelector("#analysis").innerHTML = '<p class="empty">Waiting for the agent briefing…</p>';
       const referral = document.querySelector("#referral");
       referral.textContent = "Waiting for the agent briefing…";
       referral.classList.add("empty");
@@ -781,7 +909,7 @@
       if (failed) {
         summary.textContent = body.reason || "The request stopped before it reached the policy.";
       } else if (allowed && action.tool === "get_submission_context") {
-        summary.textContent = "The agent pulled controls and the broker note for this account.";
+        summary.textContent = "The agent reviewed the pack and posted its analysis, documents, and quote basis.";
       } else if (allowed && action.tool === "mark_ready_for_quote") {
         summary.textContent = "The account is cleared for quote. That does not bind coverage.";
       } else if (!allowed && action.tool === "mark_ready_for_quote" && source === "agent") {
