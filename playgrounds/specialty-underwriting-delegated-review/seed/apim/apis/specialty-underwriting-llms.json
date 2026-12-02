@@ -20,6 +20,7 @@
             "overrideAccess": false
           }
         ],
+        "pathMappings": [],
         "entrypoints": [
           {
             "type": "llm-proxy",
@@ -28,7 +29,8 @@
               "enforceUsage": true
             }
           }
-        ]
+        ],
+        "servers": []
       }
     ],
     "endpointGroups": [
@@ -38,57 +40,59 @@
         "loadBalancer": {
           "type": "ROUND_ROBIN"
         },
-        "sharedConfiguration": "{\"http\":{\"version\":\"HTTP_1_1\",\"keepAlive\":true,\"keepAliveTimeout\":30000,\"connectTimeout\":3000,\"pipelining\":false,\"readTimeout\":120000,\"useCompression\":true,\"propagateClientHost\":false,\"idleTimeout\":0,\"followRedirects\":false,\"maxConcurrentConnections\":20},\"proxy\":{\"enabled\":false,\"useSystemProxy\":false},\"ssl\":{\"hostnameVerifier\":true,\"trustAll\":false}}",
+        "sharedConfiguration": "{\"proxy\":{\"useSystemProxy\":false,\"enabled\":false},\"http\":{\"keepAliveTimeout\":30000,\"keepAlive\":true,\"propagateClientHost\":false,\"followRedirects\":false,\"readTimeout\":30000,\"idleTimeout\":0,\"connectTimeout\":3000,\"useCompression\":true,\"maxConcurrentConnections\":20,\"version\":\"HTTP_1_1\",\"pipelining\":false},\"ssl\":{\"hostnameVerifier\":true,\"trustAll\":false}}",
         "endpoints": [
           {
-            "name": "gemma",
+            "name": "ollama default endpoint",
             "type": "llm-proxy",
             "weight": 1,
             "inheritConfiguration": true,
-            "secondary": false,
-            "tenants": [],
-            "services": {},
             "configuration": {
-              "provider": "OPEN_AI_COMPATIBLE",
-              "target": "${OLLAMA_URL}/v1",
               "models": [
                 {
+                  "outputPrice": 10,
                   "name": "gemma4:12b",
                   "inputPrice": 1,
-                  "outputPrice": 10,
                   "aliases": ["gemma"],
                   "parametersOverride": "{\"reasoning_effort\":\"none\",\"keep_alive\":\"30m\"}"
                 }
               ],
+              "provider": "OPEN_AI_COMPATIBLE",
+              "target": "${OLLAMA_URL}/v1",
               "authentication": {
                 "type": "NONE"
               }
-            }
+            },
+            "sharedConfigurationOverride": "{\"http\":{\"version\":\"HTTP_1_1\",\"keepAlive\":true,\"keepAliveTimeout\":30000,\"connectTimeout\":3000,\"pipelining\":false,\"readTimeout\":120000,\"useCompression\":true,\"propagateClientHost\":false,\"idleTimeout\":0,\"followRedirects\":false,\"maxConcurrentConnections\":20},\"proxy\":{\"enabled\":false,\"useSystemProxy\":false},\"ssl\":{\"hostnameVerifier\":true,\"trustAll\":false}}",
+            "services": {},
+            "secondary": false,
+            "tenants": []
           },
           {
-            "name": "qwen failover",
+            "name": "qwen3 1.7b failover",
             "type": "llm-proxy",
             "weight": 1,
             "inheritConfiguration": true,
-            "secondary": true,
-            "tenants": [],
-            "services": {},
             "configuration": {
-              "provider": "OPEN_AI_COMPATIBLE",
-              "target": "${OLLAMA_URL}/v1",
               "models": [
                 {
+                  "outputPrice": 2,
                   "name": "gemma4:12b",
                   "inputPrice": 0.2,
-                  "outputPrice": 2,
                   "aliases": ["gemma"],
                   "parametersOverride": "{\"model\":\"qwen3:1.7b\"}"
                 }
               ],
+              "provider": "OPEN_AI_COMPATIBLE",
+              "target": "${OLLAMA_URL}/v1",
               "authentication": {
                 "type": "NONE"
               }
-            }
+            },
+            "sharedConfigurationOverride": "{\"http\":{\"version\":\"HTTP_1_1\",\"keepAlive\":true,\"keepAliveTimeout\":30000,\"connectTimeout\":3000,\"pipelining\":false,\"readTimeout\":120000,\"useCompression\":true,\"propagateClientHost\":false,\"idleTimeout\":0,\"followRedirects\":false,\"maxConcurrentConnections\":20},\"proxy\":{\"enabled\":false,\"useSystemProxy\":false},\"ssl\":{\"hostnameVerifier\":true,\"trustAll\":false}}",
+            "services": {},
+            "secondary": true,
+            "tenants": []
           }
         ],
         "services": {}
@@ -128,11 +132,30 @@
         "entrypointConnect": [],
         "interact": [],
         "tags": []
+      },
+      {
+        "enabled": true,
+        "selectors": [
+          {
+            "type": "HTTP",
+            "path": "/models",
+            "pathOperator": "EQUALS",
+            "methods": ["GET"]
+          }
+        ],
+        "request": [],
+        "response": [],
+        "subscribe": [],
+        "publish": [],
+        "entrypointConnect": [],
+        "interact": [],
+        "tags": []
       }
     ],
     "resources": [],
     "properties": [],
-    "responseTemplates": {}
+    "responseTemplates": {},
+    "allowMultiJwtOauth2Subscriptions": false
   },
   "plans": [
     {

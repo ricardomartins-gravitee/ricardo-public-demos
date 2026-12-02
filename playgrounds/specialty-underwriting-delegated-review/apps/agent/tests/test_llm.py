@@ -1,5 +1,7 @@
+import io
 import json
 import unittest
+from urllib.error import HTTPError
 
 import llm
 
@@ -21,10 +23,13 @@ class FakeResponse:
 class LlmTest(unittest.TestCase):
     def setUp(self):
         self._base = llm.LLM_BASE_URL
+        self._ollama = llm.OLLAMA_URL
         llm.LLM_BASE_URL = "http://llm.test/specialty-underwriting/llm"
+        llm.OLLAMA_URL = ""
 
     def tearDown(self):
         llm.LLM_BASE_URL = self._base
+        llm.OLLAMA_URL = self._ollama
 
     def test_answer_uses_pack_and_cites_document_ids(self):
         seen = {}
@@ -65,6 +70,32 @@ class LlmTest(unittest.TestCase):
     def test_empty_question_is_refused(self):
         with self.assertRaises(RuntimeError):
             llm.answer("  ", {"documents": []}, opener=lambda *args, **kwargs: FakeResponse({}))
+
+    def test_proxy_502_falls_back_to_ollama(self):
+        llm.OLLAMA_URL = "http://ollama.test:11434"
+        seen = []
+
+        def opener(request, timeout=0):
+            seen.append(request.full_url)
+            if "llm.test" in request.full_url:
+                raise HTTPError(request.full_url, 502, "Bad Gateway", hdrs=None, fp=io.BytesIO(b""))
+            return FakeResponse({
+                "choices": [{"message": {"content": "Backups are strong per [soc2]."}}]
+            })
+
+        answered = llm.answer(
+            "Are backups strong?",
+            {
+                "documents": [{"id": "soc2", "name": "SOC 2", "summary": "immutable"}],
+                "agent_analysis": {"findings": [], "recommendation": ""},
+                "attributes": {},
+                "quote_basis": {},
+            },
+            opener=opener,
+        )
+        self.assertEqual(len(seen), 2)
+        self.assertIn("ollama.test", seen[1])
+        self.assertIn("Backups", answered["text"])
 
 
 if __name__ == "__main__":

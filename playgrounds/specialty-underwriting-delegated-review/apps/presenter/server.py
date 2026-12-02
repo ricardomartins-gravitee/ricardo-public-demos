@@ -184,7 +184,7 @@ def through_agent(action, record, question=""):
     status, body = _json_request(
         AGENT + "/act",
         payload,
-        timeout=100 if action == "ask" else 20,
+        timeout=130 if action == "ask" else 20,
     )
     if not isinstance(body, dict):
         body = {}
