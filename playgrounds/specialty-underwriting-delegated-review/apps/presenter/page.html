@@ -120,6 +120,9 @@
     }
     .note-item { padding: 0.4rem 0; border-top: 1px solid var(--line); }
     .note-item p { margin: 0.15rem 0 0; }
+    .file-card[disabled] { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
+    .gate { margin: 0.85rem 0 0; }
+    .note-form[hidden], .actions [disabled] { opacity: 0.55; }
     .file-card strong { display: block; font-size: 1rem; }
     .file-card span, .meta { color: var(--muted); font-size: 0.85rem; }
     .pill {
@@ -252,24 +255,28 @@
     </div>
     <div class="top-side">
       <p id="who">No underwriter on this file.</p>
-      <button type="button" class="ghost" id="reset">Restore file</button>
+      <div class="actions">
+        <button type="button" class="primary" id="sign-in">Sign in</button>
+        <button type="button" class="ghost" id="reset">Restore file</button>
+      </div>
     </div>
   </header>
   <div class="bench">
     <aside class="queue">
       <h2>Queue</h2>
-      <button type="button" class="file-card" id="open-proposal">
+      <button type="button" class="file-card" id="open-proposal" disabled aria-disabled="true">
         <strong>CYB-001</strong>
         <span id="queue-name">Account not retrieved</span>
         <div><span class="pill" id="queue-status">Status unknown</span></div>
       </button>
-      <p class="note">Open this proposal. The account, the referral, your notes, and the people on it are one file. Marking it ready does not quote or bind coverage.</p>
+      <p class="note" id="queue-hint">Sign in before you open a proposal. The account, the referral, your notes, and the people on it are one file. Marking it ready does not quote or bind coverage.</p>
     </aside>
     <main class="file">
       <div class="closed" id="file-closed">
-        <p class="kicker">Queue</p>
-        <h2>Open a proposal</h2>
-        <p>An underwriter starts from the queue. CYB-001 is the cyber proposal in review. Open it to work the file in one place.</p>
+        <p class="kicker">Desk</p>
+        <h2 id="closed-title">Sign in</h2>
+        <p id="closed-copy">An underwriter signs in first. Then the queue opens. CYB-001 is the cyber proposal in review.</p>
+        <p class="gate" id="closed-gate"><button type="button" class="primary" id="sign-in-desk">Sign in to open the queue</button></p>
       </div>
       <div id="file-open" hidden>
       <div class="file-head">
@@ -294,8 +301,8 @@
           <p class="empty" id="notes-empty">No note on this proposal yet.</p>
           <div id="notes"></div>
           <form class="note-form" id="note-form">
-            <textarea id="note-text" placeholder="What you want on this file"></textarea>
-            <button type="submit" class="secondary">Add note</button>
+            <textarea id="note-text" placeholder="What you want on this file" required></textarea>
+            <button type="submit" class="secondary" id="note-add">Add note</button>
           </form>
         </section>
         <section class="wide">
@@ -334,7 +341,6 @@
           <div><dt>Expires</dt><dd id="uw-exp">—</dd></div>
         </dl>
         <div class="actions">
-          <button type="button" class="primary" id="sign-in">Sign in</button>
           <button type="button" class="secondary" id="human-mark">Mark ready for quote</button>
         </div>
       </article>
@@ -378,6 +384,8 @@
     const LAB = ["http://localhost:9000", "http://127.0.0.1:9000"];
     const activity = document.querySelector("#activity");
     const who = document.querySelector("#who");
+    let signedIn = false;
+    let proposalOpen = false;
 
     function text(id, value) {
       document.querySelector(id).textContent = value;
@@ -438,21 +446,74 @@
       activity.innerHTML = '<p class="empty">No call yet. The agent reads the file. The underwriter marks it ready. The gateway decides each one.</p>';
       paintAgentIdentity(null);
       clearNotes();
+      closeProposal();
+    }
+
+    function paintGate() {
+      const card = document.querySelector("#open-proposal");
+      const gate = document.querySelector("#closed-gate");
+      const signIn = document.querySelector("#sign-in");
+      card.disabled = !signedIn;
+      card.setAttribute("aria-disabled", signedIn ? "false" : "true");
+      if (!signedIn) {
+        text("#closed-title", "Sign in");
+        text("#closed-copy", "An underwriter signs in first. Then the queue opens. CYB-001 is the cyber proposal in review.");
+        text("#queue-hint", "Sign in before you open a proposal. The account, the referral, your notes, and the people on it are one file. Marking it ready does not quote or bind coverage.");
+        gate.hidden = false;
+        signIn.hidden = false;
+        for (const id of ["#read", "#agent-mark", "#human-mark", "#note-add", "#note-text"]) {
+          document.querySelector(id).disabled = true;
+        }
+        return;
+      }
+      text("#closed-title", "Open a proposal");
+      text("#closed-copy", "You are signed in. Open CYB-001 from the queue to work that file in one place.");
+      text("#queue-hint", "Open this proposal. The account, the referral, your notes, and the people on it are one file. Marking it ready does not quote or bind coverage.");
+      gate.hidden = true;
+      signIn.hidden = true;
+      const work = proposalOpen;
+      for (const id of ["#read", "#agent-mark", "#human-mark", "#note-add", "#note-text"]) {
+        document.querySelector(id).disabled = !work;
+      }
+    }
+
+    function closeProposal() {
+      proposalOpen = false;
+      document.querySelector("#file-closed").hidden = false;
+      document.querySelector("#file-open").hidden = true;
+      document.querySelector("#people").hidden = true;
+      const card = document.querySelector("#open-proposal");
+      card.classList.remove("selected");
+      card.setAttribute("aria-pressed", "false");
+      paintGate();
     }
 
     function openProposal() {
+      if (!signedIn) {
+        closeProposal();
+        text("#closed-copy", "Sign in first. An underwriter who is not signed in cannot open a proposal, retrieve the file, or leave a note.");
+        return false;
+      }
+      proposalOpen = true;
       document.querySelector("#file-closed").hidden = true;
       document.querySelector("#file-open").hidden = false;
       document.querySelector("#people").hidden = false;
       const card = document.querySelector("#open-proposal");
       card.classList.add("selected");
       card.setAttribute("aria-pressed", "true");
+      paintGate();
+      return true;
     }
 
     function clearNotes() {
       document.querySelector("#notes").replaceChildren();
       document.querySelector("#notes-empty").hidden = false;
       document.querySelector("#note-text").value = "";
+    }
+
+    async function startSignIn() {
+      const body = await (await fetch("/api/sign-in/start", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"})).json();
+      window.open(body.authorize_url, "specialty-underwriting-sign-in", "popup,width=480,height=720");
     }
 
     function field(dl, name, value) {
@@ -571,25 +632,32 @@
     }
 
     async function post(path, action) {
-      openProposal();
+      if (!openProposal()) return;
       const response = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
       let body = {};
       try { body = await response.json(); } catch (error) { body = {ok: false, failed_closed: true, reason: "The desk could not read the response"}; }
-      if (response.status === 401) body = {ok: false, failed_closed: true, source: action.actor, reason: body.reason || "Sign in first"};
+      if (response.status === 401) {
+        signedIn = false;
+        paintGate();
+        body = {ok: false, failed_closed: true, source: action.actor, reason: body.reason || "Sign in first"};
+      }
       show(body, action);
     }
 
     async function refresh() {
       const body = await (await fetch("/api/desk")).json();
       paintStatus(body.submission);
-      if (!body.signed_in) {
+      signedIn = Boolean(body.signed_in);
+      if (!signedIn) {
         who.textContent = "No underwriter on this file.";
         paintUnderwriter(null);
+        closeProposal();
         return;
       }
       const identity = body.identity || {};
       who.textContent = "Signed in · sub " + (identity.sub || "");
       paintUnderwriter(identity);
+      paintGate();
     }
 
     const readAction = {tool: "get_submission_context", actor: "agent"};
@@ -599,10 +667,11 @@
     document.querySelector("#open-proposal").onclick = () => openProposal();
     document.querySelector("#note-form").onsubmit = (event) => {
       event.preventDefault();
-      openProposal();
+      if (!openProposal()) return;
       const value = document.querySelector("#note-text").value.trim();
       if (!value) return;
       const author = document.querySelector("#uw-sub").textContent;
+      if (!signedIn || author === "Not signed in") return;
       const item = document.createElement("article");
       item.className = "note-item";
       const by = document.createElement("strong");
@@ -614,17 +683,15 @@
       document.querySelector("#notes-empty").hidden = true;
       document.querySelector("#note-text").value = "";
     };
-    document.querySelector("#sign-in").onclick = async () => {
-      openProposal();
-      const body = await (await fetch("/api/sign-in/start", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"})).json();
-      window.open(body.authorize_url, "specialty-underwriting-sign-in", "popup,width=480,height=720");
-    };
+    document.querySelector("#sign-in").onclick = () => startSignIn();
+    document.querySelector("#sign-in-desk").onclick = () => startSignIn();
     document.querySelector("#read").onclick = () => post("/api/read-through-agent", readAction);
     document.querySelector("#agent-mark").onclick = () => post("/api/mark-through-agent", agentMark);
     document.querySelector("#human-mark").onclick = () => post("/api/mark-myself", humanMark);
     document.querySelector("#reset").onclick = async () => {
       const response = await fetch("/api/reset", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
       const body = await response.json();
+      signedIn = false;
       clearFile();
       paintStatus(body.submission);
       refresh();
