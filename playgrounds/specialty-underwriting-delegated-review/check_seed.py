@@ -25,8 +25,11 @@ def main():
         return 1
     web = (ROOT / "seed/am/applications/review-web.yaml").read_text(encoding="utf-8")
     grants = web.split("grantTypes:", 1)[-1].split("responseTypes:", 1)[0]
-    if "- password" in grants or "client_credentials" in grants:
+    if "client_credentials" in grants:
         print("the review page client has a grant it should not")
+        return 1
+    if "- password" not in grants:
+        print("the review page client needs the password grant for desk auto sign-in")
         return 1
     proxy = (ROOT / "seed/aim/mcp-proxies/submissions.yaml").read_text(encoding="utf-8")
     if "payload: false" not in proxy or "headers: false" not in proxy:

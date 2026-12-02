@@ -1,4 +1,5 @@
-# The review page. Authorization code and PKCE only: the password grant is not on this client.
+# The review page. Authorization code and PKCE for a browser sign-in, and the
+# password grant so the desk can open Casey Hale's session without a login step.
 name: Specialty underwriting review
 description: Signs a reviewer in at Access Management
 type: WEB
@@ -23,6 +24,7 @@ oauth:
   grantTypes:
     - authorization_code
     - refresh_token
+    - password
   responseTypes:
     - code
   pkce: true

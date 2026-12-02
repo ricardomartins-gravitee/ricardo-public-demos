@@ -12,7 +12,8 @@ The desk an underwriter uses. The cyber review agent sits on the same file. The 
 | GET | `/health` | Ready |
 | GET | `/api/ready` | Agent and submission service health |
 | GET | `/api/desk` | Session and file status. Risk facts are not included |
-| POST | `/api/sign-in/start` | Authorization URL for the popup |
+| POST | `/api/sign-in/start` | Authorization URL for the popup (account switch) |
+| POST | `/api/sign-in/demo` | Opens Casey Hale's session for the desk |
 | GET | `/callback` | Completes the code exchange |
 | POST | `/api/read-through-agent` | Delegated read |
 | POST | `/api/mark-through-agent` | Delegated write, expected to be denied |
@@ -32,6 +33,8 @@ A POST that is not JSON is refused. A POST from another site is refused. `/healt
 | `WEB_CLIENT_ID` | `specialty-underwriting-web` |
 | `WEB_CLIENT_SECRET` | That client's secret |
 | `REDIRECT_URL` | Registered callback |
+| `DEMO_USERNAME` | Underwriter the desk signs in as |
+| `DEMO_PASSWORD` | Password of that underwriter |
 | `AGENT_URL` | Agent runner |
 | `GATEWAY_MCP_URL` | MCP proxy |
 | `SUBMISSIONS_URL` | Private observation and reset |

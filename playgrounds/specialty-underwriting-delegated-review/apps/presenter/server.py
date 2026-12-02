@@ -25,6 +25,8 @@ TOKEN_URL = os.environ.get("TOKEN_URL", "")
 CLIENT_ID = os.environ.get("WEB_CLIENT_ID", "")
 CLIENT_SECRET = os.environ.get("WEB_CLIENT_SECRET", "")
 REDIRECT = os.environ.get("REDIRECT_URL", "http://localhost:8170/callback")
+DEMO_USERNAME = os.environ.get("DEMO_USERNAME", "casey.hale@specialty-underwriting.test")
+DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "")
 AGENT = os.environ.get("AGENT_URL", "").rstrip("/")
 GATEWAY = os.environ.get("GATEWAY_MCP_URL", "")
 SUBMISSIONS = os.environ.get("SUBMISSIONS_URL", "").rstrip("/")
@@ -107,6 +109,13 @@ def authorize_url():
     return f"{ISSUER}/oauth/authorize?{query}"
 
 
+def _open_session(token):
+    summary = identity.claims(token)
+    session = secrets.token_urlsafe(32)
+    SESSIONS[session] = {"token": token, "summary": summary}
+    return session, summary
+
+
 def exchange_code(code, state):
     verifier = PENDING.pop(state, None)
     if not verifier or not code:
@@ -120,10 +129,23 @@ def exchange_code(code, state):
     token = body.get("access_token") if status == 200 else None
     if not token:
         raise identity.Closed("sign-in was refused")
-    summary = identity.claims(token)
-    session = secrets.token_urlsafe(32)
-    SESSIONS[session] = {"token": token, "summary": summary}
+    session, _ = _open_session(token)
     return session
+
+
+def demo_sign_in():
+    if not DEMO_PASSWORD:
+        raise identity.Closed("demo sign-in is not configured")
+    status, body = _form_token({
+        "grant_type": "password",
+        "username": DEMO_USERNAME,
+        "password": DEMO_PASSWORD,
+        "scope": SCOPES,
+    })
+    token = body.get("access_token") if status == 200 else None
+    if not token:
+        raise identity.Closed("demo sign-in was refused")
+    return _open_session(token)
 
 
 def session_from(header):
@@ -227,6 +249,27 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/api/sign-in/start":
                 self._json(200, {"authorize_url": authorize_url()})
+                return
+            if path == "/api/sign-in/demo":
+                session, summary = demo_sign_in()
+                log("signed-in-demo")
+                status, observed = _json_request(
+                    SUBMISSIONS + "/demo/observation", headers={"X-Demo-Control": CONTROL}, method="GET")
+                body = {
+                    "ok": True,
+                    "signed_in": True,
+                    "identity": summary,
+                    "submission": observed if status == 200 and isinstance(observed, dict) else None,
+                }
+                raw = json.dumps(body).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Set-Cookie", f"sudr_session={session}; HttpOnly; SameSite=Lax; Path=/")
+                self._frame()
+                self.end_headers()
+                self.wfile.write(raw)
                 return
             if path == "/api/reset":
                 reset_demo()
@@ -340,7 +383,8 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     required = {
         "AM_PUBLIC_ISSUER": ISSUER, "TOKEN_URL": TOKEN_URL, "WEB_CLIENT_ID": CLIENT_ID,
-        "WEB_CLIENT_SECRET": CLIENT_SECRET, "AGENT_URL": AGENT, "GATEWAY_MCP_URL": GATEWAY,
+        "WEB_CLIENT_SECRET": CLIENT_SECRET, "DEMO_PASSWORD": DEMO_PASSWORD,
+        "AGENT_URL": AGENT, "GATEWAY_MCP_URL": GATEWAY,
         "SUBMISSIONS_URL": SUBMISSIONS, "CONTROL_TOKEN": CONTROL,
     }
     missing = [name for name, value in required.items() if not value]

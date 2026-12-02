@@ -105,6 +105,8 @@ services:
       WEB_CLIENT_ID: specialty-underwriting-web # Review page client
       WEB_CLIENT_SECRET: *web-secret # Secret of the review page client
       REDIRECT_URL: http://localhost:8170/callback # Where Access Management sends the browser back
+      DEMO_USERNAME: casey.hale@specialty-underwriting.test # Underwriter the desk signs in as
+      DEMO_PASSWORD: *demo-password # Password of that underwriter
       AGENT_URL: http://specialty-underwriting-delegated-review-agent:8000 # Agent runner
       GATEWAY_MCP_URL: http://apim-gateway:8082/specialty-underwriting/mcp # MCP proxy for the underwriter's own call
       SUBMISSIONS_URL: http://specialty-underwriting-delegated-review-submissions:8000 # Private observation and reset

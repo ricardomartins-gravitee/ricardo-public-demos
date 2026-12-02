@@ -19,6 +19,7 @@ def jwt(exp):
 
 class Upstream(BaseHTTPRequestHandler):
     calls = []
+    token_body = None
 
     def log_message(self, fmt, *args):
         return
@@ -32,6 +33,16 @@ class Upstream(BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers.get("Content-Length", "0") or "0")
         raw = self.rfile.read(length)
+        content_type = self.headers.get("Content-Type", "")
+        if "application/x-www-form-urlencoded" in content_type:
+            type(self).calls.append({
+                "path": self.path,
+                "authorization": self.headers.get("Authorization"),
+                "form": raw.decode(),
+            })
+            out = type(self).token_body or {"access_token": jwt(int(time.time()) + 600)}
+            self._send(200, json.dumps(out).encode())
+            return
         type(self).calls.append({
             "path": self.path,
             "authorization": self.headers.get("Authorization"),
@@ -79,6 +90,8 @@ class RouteTest(unittest.TestCase):
         server.GATEWAY = host + "/mcp"
         server.SUBMISSIONS = host
         server.CONTROL = "test-control"
+        server.DEMO_USERNAME = "casey.hale@specialty-underwriting.test"
+        server.DEMO_PASSWORD = "demo-password"
         server.ALLOWED = {"127.0.0.1", "localhost"}
         cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
         threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
@@ -91,7 +104,16 @@ class RouteTest(unittest.TestCase):
 
     def setUp(self):
         Upstream.calls = []
+        Upstream.token_body = None
         server.SESSIONS.clear()
+
+    def test_demo_sign_in_opens_casey_session(self):
+        status, body = post(self.base, "/api/sign-in/demo")
+        self.assertEqual(status, 200)
+        self.assertTrue(body["signed_in"])
+        self.assertEqual(body["identity"]["sub"], "human-1")
+        self.assertTrue(any("grant_type=password" in (item.get("form") or "") for item in Upstream.calls))
+        self.assertTrue(server.SESSIONS)
 
     def test_desk_reports_file_status_without_a_tool_call(self):
         with urllib.request.urlopen(self.base + "/api/desk") as response:

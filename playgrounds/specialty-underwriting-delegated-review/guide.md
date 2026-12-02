@@ -4,7 +4,7 @@ A signed-in underwriter asks a hosted agent to read one synthetic cyber submissi
 
 The record is fixture data. Marking it ready does not quote, bind, or issue coverage. The issuer of every token is this lab's Access Management domain. Nothing here is a customer submission.
 
-Sign in as [Casey Hale](account:casey.hale@specialty-underwriting.test). The underwriting desk is http://localhost:8170. The cyber review agent sits on the file with the underwriter. Gamma is http://localhost:8086. Access Management is http://localhost:8081, in its own window.
+The underwriting desk is http://localhost:8170. It opens [Casey Hale](account:casey.hale@specialty-underwriting.test)'s underwriter session itself. The cyber review agent sits on the file with the underwriter. Gamma is http://localhost:8086. Access Management is http://localhost:8081, in its own window.
 
 Before the clock, open http://localhost:8170/api/ready and confirm it says the agent and the submission service are up. Leave the submission at `IN_REVIEW`.
 
@@ -24,7 +24,7 @@ sequenceDiagram
 
 ## 1. Read the submission through the agent
 
-[Sign in](action:sign-in) first. An underwriter who is not signed in cannot open a proposal, retrieve the file, or leave a note. Then open CYB-001 from the queue. That proposal is one file: the account, the referral, notes, and the people on it. Then [read the context through the agent](action:read-through-agent). The agent is the colleague on the file. The underwriter is the other.
+Open CYB-001 from the queue. That proposal is one file: the account, the referral, notes, and the people on it. The desk already has Casey's session. Then [read the context through the agent](action:read-through-agent). The agent is the colleague on the file. The underwriter is the other.
 
 The page shows `CYB-001`, line `CYBER`, status `IN_REVIEW`, and the exchange it actually received: `iss`, the underwriter's `sub`, and `act.sub` of `cyber-review-agent`. Those two subjects are different. The write handler count stays 0.
 
@@ -54,7 +54,7 @@ The page also sends that Gamma address to the Lab UI when a call carries a corre
 
 ## Start again
 
-On the desk, [reset the demo](action:reset-demo). The submission returns to `IN_REVIEW` and the write count returns to 0. Sign in again: the access token lasts 10 minutes, and reset drops the page session.
+On the desk, [reset the demo](action:reset-demo). The submission returns to `IN_REVIEW` and the write count returns to 0. The desk opens Casey's session again. The access token lasts 10 minutes.
 
 Re-seed puts the domain, the agent, the proxy, and both policies back as the files say. It does not clear platform logs, and it does not remove a Gamma link that already points at another working domain.
 
@@ -62,7 +62,7 @@ Re-seed puts the domain, the agent, the proxy, and both policies back as the fil
 
 These are outside the four minutes.
 
-- Sign in as [Jordan Clerk](account:jordan.clerk@specialty-underwriting.test) and mark ready yourself. Jordan is not in **cyber-underwriters**. The gateway refuses the call and the status does not change.
+- Use **Switch account** and sign in as [Jordan Clerk](account:jordan.clerk@specialty-underwriting.test), then mark ready yourself. Jordan is not in **cyber-underwriters**. The gateway refuses the call and the status does not change.
 - An expired underwriter token is refused by the page before it calls the gateway. An expired or widened delegated token is refused by the agent before it calls the gateway. Neither path retries with the raw underwriter token.
 - The sponsor line on the record is demo metadata. The policies do not read it.
 

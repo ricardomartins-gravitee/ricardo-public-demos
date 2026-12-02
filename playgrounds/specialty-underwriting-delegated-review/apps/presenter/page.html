@@ -256,7 +256,7 @@
     <div class="top-side">
       <p id="who">No underwriter on this file.</p>
       <div class="actions">
-        <button type="button" class="primary" id="sign-in">Sign in</button>
+        <button type="button" class="ghost" id="sign-in">Switch account</button>
         <button type="button" class="ghost" id="reset">Restore file</button>
       </div>
     </div>
@@ -269,14 +269,14 @@
         <span id="queue-name">Account not retrieved</span>
         <div><span class="pill" id="queue-status">Status unknown</span></div>
       </button>
-      <p class="note" id="queue-hint">Sign in before you open a proposal. The account, the referral, your notes, and the people on it are one file. Marking it ready does not quote or bind coverage.</p>
+      <p class="note" id="queue-hint">Open this proposal. The account, the referral, your notes, and the people on it are one file. Marking it ready does not quote or bind coverage.</p>
     </aside>
     <main class="file">
       <div class="closed" id="file-closed">
         <p class="kicker">Desk</p>
-        <h2 id="closed-title">Sign in</h2>
-        <p id="closed-copy">An underwriter signs in first. Then the queue opens. CYB-001 is the cyber proposal in review.</p>
-        <p class="gate" id="closed-gate"><button type="button" class="primary" id="sign-in-desk">Sign in to open the queue</button></p>
+        <h2 id="closed-title">Open a proposal</h2>
+        <p id="closed-copy">Open CYB-001 from the queue to work that file in one place.</p>
+        <p class="gate" id="closed-gate" hidden><button type="button" class="primary" id="sign-in-desk">Open underwriter session</button></p>
       </div>
       <div id="file-open" hidden>
       <div class="file-head">
@@ -452,25 +452,22 @@
     function paintGate() {
       const card = document.querySelector("#open-proposal");
       const gate = document.querySelector("#closed-gate");
-      const signIn = document.querySelector("#sign-in");
       card.disabled = !signedIn;
       card.setAttribute("aria-disabled", signedIn ? "false" : "true");
       if (!signedIn) {
-        text("#closed-title", "Sign in");
-        text("#closed-copy", "An underwriter signs in first. Then the queue opens. CYB-001 is the cyber proposal in review.");
-        text("#queue-hint", "Sign in before you open a proposal. The account, the referral, your notes, and the people on it are one file. Marking it ready does not quote or bind coverage.");
+        text("#closed-title", "Opening session");
+        text("#closed-copy", "The desk opens Casey Hale's underwriter session. Then open CYB-001 from the queue.");
+        text("#queue-hint", "The underwriter session opens with the desk. Then open this proposal. Marking it ready does not quote or bind coverage.");
         gate.hidden = false;
-        signIn.hidden = false;
         for (const id of ["#read", "#agent-mark", "#human-mark", "#note-add", "#note-text"]) {
           document.querySelector(id).disabled = true;
         }
         return;
       }
       text("#closed-title", "Open a proposal");
-      text("#closed-copy", "You are signed in. Open CYB-001 from the queue to work that file in one place.");
+      text("#closed-copy", "Open CYB-001 from the queue to work that file in one place.");
       text("#queue-hint", "Open this proposal. The account, the referral, your notes, and the people on it are one file. Marking it ready does not quote or bind coverage.");
       gate.hidden = true;
-      signIn.hidden = true;
       const work = proposalOpen;
       for (const id of ["#read", "#agent-mark", "#human-mark", "#note-add", "#note-text"]) {
         document.querySelector(id).disabled = !work;
@@ -491,7 +488,7 @@
     function openProposal() {
       if (!signedIn) {
         closeProposal();
-        text("#closed-copy", "Sign in first. An underwriter who is not signed in cannot open a proposal, retrieve the file, or leave a note.");
+        text("#closed-copy", "The underwriter session is still opening. Wait a moment, or use Open underwriter session.");
         return false;
       }
       proposalOpen = true;
@@ -644,19 +641,35 @@
       show(body, action);
     }
 
-    async function refresh() {
-      const body = await (await fetch("/api/desk")).json();
+    function applySession(body) {
       paintStatus(body.submission);
       signedIn = Boolean(body.signed_in);
       if (!signedIn) {
         who.textContent = "No underwriter on this file.";
         paintUnderwriter(null);
         closeProposal();
-        return;
+        return false;
       }
       const identity = body.identity || {};
       who.textContent = "Signed in · sub " + (identity.sub || "");
       paintUnderwriter(identity);
+      paintGate();
+      return true;
+    }
+
+    async function demoSignIn() {
+      const response = await fetch("/api/sign-in/demo", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+      let body = {};
+      try { body = await response.json(); } catch (error) { body = {}; }
+      if (!response.ok || !body.signed_in) return false;
+      return applySession(body);
+    }
+
+    async function refresh() {
+      const body = await (await fetch("/api/desk")).json();
+      if (applySession(body)) return;
+      paintGate();
+      if (await demoSignIn()) return;
       paintGate();
     }
 
@@ -684,7 +697,10 @@
       document.querySelector("#note-text").value = "";
     };
     document.querySelector("#sign-in").onclick = () => startSignIn();
-    document.querySelector("#sign-in-desk").onclick = () => startSignIn();
+    document.querySelector("#sign-in-desk").onclick = async () => {
+      if (await demoSignIn()) return;
+      startSignIn();
+    };
     document.querySelector("#read").onclick = () => post("/api/read-through-agent", readAction);
     document.querySelector("#agent-mark").onclick = () => post("/api/mark-through-agent", agentMark);
     document.querySelector("#human-mark").onclick = () => post("/api/mark-myself", humanMark);
@@ -694,7 +710,8 @@
       signedIn = false;
       clearFile();
       paintStatus(body.submission);
-      refresh();
+      paintGate();
+      await demoSignIn();
     };
     addEventListener("message", (event) => {
       if (event.origin === location.origin && event.data && event.data.type === "specialty-underwriting:signed-in") refresh();
