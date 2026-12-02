@@ -1,0 +1,156 @@
+{
+  "api": {
+    "definitionVersion": "V4",
+    "type": "LLM_PROXY",
+    "name": "Specialty Underwriting LLMs",
+    "apiVersion": "1.0",
+    "description": "Local models for the cyber review agent on the underwriting desk. Calls go to Ollama on this machine.",
+    "state": "STARTED",
+    "lifecycleState": "PUBLISHED",
+    "visibility": "PRIVATE",
+    "labels": ["llm-proxy", "specialty-underwriting"],
+    "tags": [],
+    "categories": [],
+    "listeners": [
+      {
+        "type": "HTTP",
+        "paths": [
+          {
+            "path": "/specialty-underwriting/llm/",
+            "overrideAccess": false
+          }
+        ],
+        "entrypoints": [
+          {
+            "type": "llm-proxy",
+            "qos": "NONE",
+            "configuration": {
+              "enforceUsage": true
+            }
+          }
+        ]
+      }
+    ],
+    "endpointGroups": [
+      {
+        "name": "ollama",
+        "type": "llm-proxy",
+        "loadBalancer": {
+          "type": "ROUND_ROBIN"
+        },
+        "sharedConfiguration": "{\"http\":{\"version\":\"HTTP_1_1\",\"keepAlive\":true,\"keepAliveTimeout\":30000,\"connectTimeout\":3000,\"pipelining\":false,\"readTimeout\":120000,\"useCompression\":true,\"propagateClientHost\":false,\"idleTimeout\":0,\"followRedirects\":false,\"maxConcurrentConnections\":20},\"proxy\":{\"enabled\":false,\"useSystemProxy\":false},\"ssl\":{\"hostnameVerifier\":true,\"trustAll\":false}}",
+        "endpoints": [
+          {
+            "name": "gemma",
+            "type": "llm-proxy",
+            "weight": 1,
+            "inheritConfiguration": true,
+            "secondary": false,
+            "tenants": [],
+            "services": {},
+            "configuration": {
+              "provider": "OPEN_AI_COMPATIBLE",
+              "target": "${OLLAMA_URL}/v1",
+              "models": [
+                {
+                  "name": "gemma4:12b",
+                  "inputPrice": 1,
+                  "outputPrice": 10,
+                  "parametersOverride": "{\"reasoning_effort\":\"none\",\"keep_alive\":\"30m\"}"
+                }
+              ],
+              "authentication": {
+                "type": "NONE"
+              }
+            }
+          },
+          {
+            "name": "qwen failover",
+            "type": "llm-proxy",
+            "weight": 1,
+            "inheritConfiguration": true,
+            "secondary": true,
+            "tenants": [],
+            "services": {},
+            "configuration": {
+              "provider": "OPEN_AI_COMPATIBLE",
+              "target": "${OLLAMA_URL}/v1",
+              "models": [
+                {
+                  "name": "gemma4:12b",
+                  "inputPrice": 0.2,
+                  "outputPrice": 2,
+                  "parametersOverride": "{\"model\":\"qwen3:1.7b\"}"
+                }
+              ],
+              "authentication": {
+                "type": "NONE"
+              }
+            }
+          }
+        ],
+        "services": {}
+      }
+    ],
+    "failover": {
+      "enabled": true,
+      "maxRetries": 1,
+      "slowCallDuration": 180000,
+      "openStateDuration": 10000,
+      "maxFailures": 5,
+      "perSubscription": false,
+      "forceNextEndpointOnFailure": true
+    },
+    "analytics": {
+      "enabled": true
+    },
+    "flowExecution": {
+      "mode": "DEFAULT",
+      "matchRequired": false
+    },
+    "flows": [
+      {
+        "enabled": true,
+        "selectors": [
+          {
+            "type": "HTTP",
+            "path": "/chat/completions",
+            "pathOperator": "EQUALS",
+            "methods": ["POST"]
+          }
+        ],
+        "request": [],
+        "response": [],
+        "subscribe": [],
+        "publish": [],
+        "entrypointConnect": [],
+        "interact": [],
+        "tags": []
+      }
+    ],
+    "resources": [],
+    "properties": [],
+    "responseTemplates": {}
+  },
+  "plans": [
+    {
+      "definitionVersion": "V4",
+      "flows": [],
+      "name": "Open",
+      "description": "Keyless plan for the cyber review agent",
+      "security": {
+        "type": "KEY_LESS",
+        "configuration": {}
+      },
+      "mode": "STANDARD",
+      "characteristics": [],
+      "commentRequired": false,
+      "excludedGroups": [],
+      "order": 1,
+      "status": "PUBLISHED",
+      "tags": [],
+      "type": "API",
+      "validation": "MANUAL"
+    }
+  ]
+}

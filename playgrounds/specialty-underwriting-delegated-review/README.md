@@ -6,11 +6,18 @@ A reviewer signs in, a hosted agent reads one synthetic cyber submission with a 
 
 API Management and Access Management 4.13 or later, with Gamma's agent catalog, the MCP proxy, and Authorization Management. The license features the playground names are `gamma-aim-module` and `apim-mcp-proxy-reactor`.
 
-No model, Ollama, or external issuer. Every token is from the domain `specialty-underwriting` on this lab.
+Ollama on this machine, with `gemma4:12b` (and `qwen3:1.7b` for failover). The cyber review agent asks that model through the LLM proxy when you ask a question on the desk. Every token is from the domain `specialty-underwriting` on this lab.
 
 ## Start
 
-Start it from its page in the Lab UI. The first start builds three images and seeds the domain, the agent, the proxy, and the policies. The underwriting desk is http://localhost:8170. The cyber review agent is on the file with the underwriter. Gamma is http://localhost:8086. Access Management is http://localhost:8081.
+Install Ollama from [ollama.com/download](https://ollama.com/download), then:
+
+```bash
+ollama pull gemma4:12b
+ollama pull qwen3:1.7b
+```
+
+Start it from its page in the Lab UI. The first start builds three images and seeds the domain, the agent, the MCP proxy, the LLM proxy, and the policies. The underwriting desk is http://localhost:8170. The cyber review agent is on the file with the underwriter. Gamma is http://localhost:8086. Access Management is http://localhost:8081. If Ollama runs somewhere else, set `OLLAMA_URL`.
 
 `/api/ready` answers when the agent and the submission service are up.
 

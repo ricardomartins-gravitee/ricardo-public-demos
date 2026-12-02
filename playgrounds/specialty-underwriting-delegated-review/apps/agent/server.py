@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 import exchange
+import llm
 import mcp
 
 PORT = int(os.environ.get("HTTP_PORT", "8000"))
@@ -19,7 +20,7 @@ ACTOR = os.environ.get("EXPECTED_ACTOR", "cyber-review-agent")
 RESOURCE = os.environ.get("RESOURCE_URL", "")
 AUDIENCES = [item.strip() for item in os.environ.get("ALLOWED_AUDIENCES", "").split(",") if item.strip()]
 GATEWAY = os.environ.get("GATEWAY_MCP_URL", "")
-TOOLS = {"read": "get_submission_context", "mark-ready": "mark_ready_for_quote"}
+TOOLS = {"read": "get_submission_context", "mark-ready": "mark_ready_for_quote", "ask": "get_submission_context"}
 
 
 def log(step):
@@ -63,7 +64,15 @@ def delegated_token(subject_token, actor):
     return body["access_token"]
 
 
-def perform(action, subject_token, expected_sub, submission_id):
+def _context(body):
+    result = body.get("result") if isinstance(body, dict) else None
+    if not isinstance(result, dict):
+        return None
+    content = result.get("structuredContent")
+    return content if isinstance(content, dict) else None
+
+
+def perform(action, subject_token, expected_sub, submission_id, question=""):
     tool = TOOLS.get(action)
     if tool is None:
         raise exchange.Closed("unknown action")
@@ -71,12 +80,14 @@ def perform(action, subject_token, expected_sub, submission_id):
         raise exchange.Closed("submission is missing")
     if not subject_token:
         raise exchange.Closed("subject token is missing")
+    if action == "ask" and not str(question or "").strip():
+        raise exchange.Closed("Ask with a question.")
     # The subject token is exchanged and then dropped. It is never sent to the gateway.
     access = delegated_token(subject_token, actor_token())
     summary = exchange.assess(access, expected_sub, ACTOR, AUDIENCES)
     result = mcp.call_tool(GATEWAY, access, tool, submission_id)
     error = result.body.get("error") if isinstance(result.body, dict) else None
-    return {
+    outcome = {
         "ok": result.status == 200 and not error,
         "failed_closed": False,
         "called_gateway": True,
@@ -85,6 +96,16 @@ def perform(action, subject_token, expected_sub, submission_id):
         "correlation_id": result.correlation_id,
         "identity": summary,
     }
+    if action != "ask" or not outcome["ok"]:
+        return outcome
+    record = _context(result.body)
+    if record is None:
+        raise exchange.Closed("submission context is missing")
+    try:
+        outcome["answer"] = llm.answer(question, record)
+    except RuntimeError as failed:
+        raise exchange.Closed(str(failed)) from None
+    return outcome
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -116,7 +137,13 @@ class Handler(BaseHTTPRequestHandler):
             self._json(400, {"message": "Bad Request"})
             return
         try:
-            outcome = perform(body.get("action"), body.get("subject_token"), body.get("expected_sub"), body.get("submission_id"))
+            outcome = perform(
+                body.get("action"),
+                body.get("subject_token"),
+                body.get("expected_sub"),
+                body.get("submission_id"),
+                body.get("question") or "",
+            )
             log(body.get("action") or "act")
             self._json(200, outcome)
         except exchange.Closed as closed:

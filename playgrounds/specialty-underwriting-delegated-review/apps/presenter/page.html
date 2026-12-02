@@ -291,6 +291,72 @@
       background: #efe8d8;
       border-radius: 6px;
     }
+    .file-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin: 0.85rem 0 0;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: var(--paper);
+      padding: 0.45rem 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .file-nav a {
+      color: var(--muted);
+      text-decoration: none;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0.22rem 0.65rem;
+      background: #fff;
+      font-size: 0.78rem;
+    }
+    .file-nav a:hover { color: var(--ink); border-color: #b9b1a3; }
+    .sources { margin: 0.35rem 0 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .sources button, .doc-findings button {
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0.12rem 0.5rem;
+      color: var(--accent);
+      font-size: 0.72rem;
+    }
+    .doc.flash, .finding.flash {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      background: #f4faf7;
+    }
+    .doc-findings { margin: 0.3rem 0 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .ask-form { display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.55rem; }
+    .ask-suggestions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .ask-suggestions button {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0.28rem 0.65rem;
+      color: var(--ink);
+      text-align: left;
+    }
+    .ask-suggestions button:hover { border-color: #b9b1a3; }
+    .ask-thread { display: flex; flex-direction: column; gap: 0.55rem; margin-top: 0.55rem; }
+    .ask-turn {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0.55rem 0.65rem;
+      background: #fff;
+    }
+    .ask-turn .who { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+    .ask-turn p { margin: 0.25rem 0 0; }
+    .ask-turn .cites { margin: 0.4rem 0 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .ask-turn .cites button {
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0.12rem 0.5rem;
+      color: var(--accent);
+      font-size: 0.72rem;
+    }
     .account {
       margin: 0.15rem 0;
       font-family: "Iowan Old Style", Palatino, Georgia, serif;
@@ -459,8 +525,16 @@
         </div>
         <div><span class="pill" id="file-status">Needs review</span></div>
       </div>
+      <nav class="file-nav" aria-label="Account sections">
+        <a href="#section-analysis">Analysis</a>
+        <a href="#section-documents">Documents</a>
+        <a href="#section-quote">Quote</a>
+        <a href="#section-ask">Ask</a>
+        <a href="#section-notes">Notes</a>
+        <a href="#section-activity">Activity</a>
+      </nav>
       <div class="sections">
-        <section class="wide">
+        <section class="wide" id="section-analysis">
           <h3>Agent analysis</h3>
           <div id="analysis"><p class="empty">Waiting for the agent briefing…</p></div>
         </section>
@@ -468,11 +542,11 @@
           <h3>Controls</h3>
           <dl id="controls"><p class="empty">Waiting for the agent briefing…</p></dl>
         </section>
-        <section>
+        <section id="section-quote">
           <h3>Quote basis</h3>
           <dl id="quote-basis"><p class="empty">Waiting for the agent briefing…</p></dl>
         </section>
-        <section class="wide">
+        <section class="wide" id="section-documents">
           <h3>Documents in the pack</h3>
           <div id="documents"><p class="empty">Waiting for the agent briefing…</p></div>
         </section>
@@ -480,7 +554,21 @@
           <h3>Broker note</h3>
           <p class="empty" id="referral">Waiting for the agent briefing…</p>
         </section>
-        <section class="wide">
+        <section class="wide" id="section-ask">
+          <h3>Ask the cyber review agent</h3>
+          <p class="meta">Questions use your local model through the LLM proxy, grounded in this pack.</p>
+          <div class="ask-suggestions" id="ask-suggestions">
+            <button type="button" data-ask="What documents support the MFA finding?">What documents support the MFA finding?</button>
+            <button type="button" data-ask="Summarize the quote basis against the prior terms.">Summarize the quote basis against the prior terms.</button>
+            <button type="button" data-ask="Are backups strong enough to offset the MFA gap?">Are backups strong enough to offset the MFA gap?</button>
+          </div>
+          <form class="ask-form" id="ask-form">
+            <textarea id="ask-text" placeholder="Ask about controls, documents, or quote terms" required></textarea>
+            <button type="submit" class="secondary" id="ask-send">Ask</button>
+          </form>
+          <div class="ask-thread" id="ask-thread"><p class="empty">Ask a question once the briefing is ready.</p></div>
+        </section>
+        <section class="wide" id="section-notes">
           <h3>Underwriter notes</h3>
           <p class="empty" id="notes-empty">No note on this account yet.</p>
           <div id="notes"></div>
@@ -489,7 +577,7 @@
             <button type="submit" class="secondary" id="note-add">Add note</button>
           </form>
         </section>
-        <section class="wide">
+        <section class="wide" id="section-activity">
           <h3>What happened</h3>
           <p class="meta" id="writes">Quote clears —</p>
           <div id="activity"><p class="empty">The agent briefing lands first. Then try asking the agent to clear for quote, and clear it yourself.</p></div>
@@ -543,6 +631,8 @@
     let briefingLoaded = false;
     let briefingLoading = false;
     let currentAccount = null;
+    let packDocuments = {};
+    let asking = false;
 
     function closeAccountMenu() {
       const chip = document.querySelector("#account-chip");
@@ -633,6 +723,23 @@
       target.append(row);
     }
 
+    function flash(node) {
+      if (!node) return;
+      node.classList.remove("flash");
+      void node.offsetWidth;
+      node.classList.add("flash");
+      node.scrollIntoView({behavior: "smooth", block: "center"});
+      setTimeout(() => node.classList.remove("flash"), 1600);
+    }
+
+    function jumpToDocument(id) {
+      flash(document.querySelector('#doc-' + CSS.escape(id)));
+    }
+
+    function jumpToFinding(index) {
+      flash(document.querySelector('#finding-' + index));
+    }
+
     function paintFile(record) {
       if (!record) return;
       text("#applicant", record.applicant || "Example Harbor Analytics");
@@ -662,11 +769,23 @@
       ];
       for (const [name, value] of quoteRows) addFact(quote, name, value);
 
+      packDocuments = {};
+      const citedBy = {};
+      const report = record.agent_analysis || {};
+      (report.findings || []).forEach((item, index) => {
+        for (const source of item.sources || []) {
+          if (!citedBy[source]) citedBy[source] = [];
+          citedBy[source].push({index, title: item.title || ("Finding " + (index + 1))});
+        }
+      });
+
       const docs = document.querySelector("#documents");
       docs.replaceChildren();
       for (const item of record.documents || []) {
+        packDocuments[item.id] = item;
         const article = document.createElement("article");
         article.className = "doc";
+        article.id = "doc-" + item.id;
         const kind = document.createElement("div");
         kind.className = "kind";
         kind.textContent = (item.kind || "Document") + (item.dated ? " · " + item.dated : "");
@@ -676,6 +795,19 @@
         const summary = document.createElement("p");
         summary.textContent = item.summary || "";
         body.append(title, summary);
+        const linked = citedBy[item.id] || [];
+        if (linked.length) {
+          const links = document.createElement("div");
+          links.className = "doc-findings";
+          for (const finding of linked) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = "Finding · " + finding.title;
+            button.onclick = () => jumpToFinding(finding.index);
+            links.append(button);
+          }
+          body.append(links);
+        }
         article.append(kind, body);
         docs.append(article);
       }
@@ -685,16 +817,16 @@
 
       const analysis = document.querySelector("#analysis");
       analysis.replaceChildren();
-      const report = record.agent_analysis || {};
       if (report.summary) {
         const summary = document.createElement("p");
         summary.className = "analysis-summary";
         summary.textContent = report.summary;
         analysis.append(summary);
       }
-      for (const item of report.findings || []) {
+      (report.findings || []).forEach((item, index) => {
         const finding = document.createElement("article");
         finding.className = "finding";
+        finding.id = "finding-" + index;
         const header = document.createElement("header");
         const title = document.createElement("strong");
         title.textContent = item.title || "Finding";
@@ -705,8 +837,19 @@
         const detail = document.createElement("p");
         detail.textContent = item.detail || "";
         finding.append(header, detail);
+        const sources = document.createElement("div");
+        sources.className = "sources";
+        for (const source of item.sources || []) {
+          const doc = packDocuments[source];
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = doc ? doc.name : source;
+          button.onclick = () => jumpToDocument(source);
+          sources.append(button);
+        }
+        if (sources.children.length) finding.append(sources);
         analysis.append(finding);
-      }
+      });
       if (report.recommendation) {
         const recommend = document.createElement("p");
         recommend.className = "recommend";
@@ -720,14 +863,21 @@
       const referral = document.querySelector("#referral");
       referral.textContent = record.referral_note || "No broker note on this account.";
       referral.classList.remove("empty");
-      text("#briefing", "Agent risk briefing is ready from the documents in the pack. Review the analysis and quote basis, then decide.");
-      text("#ag-role", "Briefing ready on this referral");
+      text("#briefing", "Agent risk briefing is ready from the documents in the pack. Jump to Analysis, Documents, Quote, or Ask.");
+      text("#ag-role", "Briefing ready · ask with the local model");
       briefingLoaded = true;
       paintStatus(record);
+      paintGate();
+    }
+
+    function clearAsk() {
+      document.querySelector("#ask-thread").innerHTML = '<p class="empty">Ask a question once the briefing is ready.</p>';
+      document.querySelector("#ask-text").value = "";
     }
 
     function clearFile() {
       briefingLoaded = false;
+      packDocuments = {};
       text("#applicant", "Example Harbor Analytics");
       text("#queue-name", "Example Harbor Analytics");
       text("#briefing", "Opening the agent risk briefing…");
@@ -742,6 +892,7 @@
       activity.innerHTML = '<p class="empty">The agent briefing lands first. Then try asking the agent to clear for quote, and clear it yourself.</p>';
       paintAgentIdentity(null);
       clearNotes();
+      clearAsk();
       closeProposal();
     }
 
@@ -755,9 +906,10 @@
         text("#closed-copy", "The desk opens Casey Hale's session. Then open the Harbor Analytics referral.");
         text("#queue-hint", "Open the referral after your session is ready. Clearing for quote does not bind coverage.");
         gate.hidden = false;
-        for (const id of ["#read", "#agent-mark", "#human-mark", "#note-add", "#note-text"]) {
+        for (const id of ["#read", "#agent-mark", "#human-mark", "#note-add", "#note-text", "#ask-send", "#ask-text"]) {
           document.querySelector(id).disabled = true;
         }
+        for (const button of document.querySelectorAll("#ask-suggestions button")) button.disabled = true;
         return;
       }
       text("#closed-title", "Open a referral");
@@ -765,8 +917,11 @@
       text("#queue-hint", "Open the referral. The agent already prepares a risk briefing. You decide whether to clear it for quote. Clearing does not bind coverage.");
       gate.hidden = true;
       const work = proposalOpen;
-      for (const id of ["#read", "#agent-mark", "#human-mark", "#note-add", "#note-text"]) {
-        document.querySelector(id).disabled = !work;
+      for (const id of ["#read", "#agent-mark", "#human-mark", "#note-add", "#note-text", "#ask-send", "#ask-text"]) {
+        document.querySelector(id).disabled = !work || (id.startsWith("#ask") && !briefingLoaded);
+      }
+      for (const button of document.querySelectorAll("#ask-suggestions button")) {
+        button.disabled = !work || !briefingLoaded || asking;
       }
     }
 
@@ -879,10 +1034,78 @@
     }
 
     function actionLabel(action, source) {
+      if (action.tool === "ask_submission") return "Answered a question";
       if (action.tool === "get_submission_context") return "Asked for risk briefing";
       if (action.tool === "mark_ready_for_quote" && source === "agent") return "Tried to clear for quote";
       if (action.tool === "mark_ready_for_quote") return "Cleared for quote";
       return action.tool;
+    }
+
+    function appendAskTurn(question, body) {
+      const thread = document.querySelector("#ask-thread");
+      const empty = thread.querySelector(".empty");
+      if (empty) empty.remove();
+      const q = document.createElement("article");
+      q.className = "ask-turn";
+      q.innerHTML = '<div class="who">You</div>';
+      const qp = document.createElement("p");
+      qp.textContent = question;
+      q.append(qp);
+      thread.prepend(q);
+      const a = document.createElement("article");
+      a.className = "ask-turn";
+      a.innerHTML = '<div class="who">Cyber review agent</div>';
+      const answer = body.answer || {};
+      const ap = document.createElement("p");
+      if (body.failed_closed || !body.ok) {
+        ap.textContent = body.reason || "The agent could not answer.";
+      } else {
+        ap.textContent = answer.text || "No answer.";
+      }
+      a.append(ap);
+      const cites = document.createElement("div");
+      cites.className = "cites";
+      for (const item of answer.cited_documents || []) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = item.name || item.id;
+        button.onclick = () => jumpToDocument(item.id);
+        cites.append(button);
+      }
+      if (cites.children.length) a.append(cites);
+      thread.prepend(a);
+    }
+
+    async function askQuestion(question) {
+      if (!question || asking) return;
+      if (!proposalOpen && !openProposal()) return;
+      if (!briefingLoaded) {
+        text("#briefing", "Open the briefing before you ask.");
+        return;
+      }
+      asking = true;
+      paintGate();
+      text("#ag-role", "Answering from the pack…");
+      try {
+        const response = await fetch("/api/ask", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({question}),
+        });
+        let body = {};
+        try { body = await response.json(); } catch (error) { body = {ok: false, failed_closed: true, reason: "The desk could not read the response"}; }
+        if (response.status === 401) {
+          signedIn = false;
+          paintGate();
+          body = {ok: false, failed_closed: true, source: "agent", reason: body.reason || "Sign in first"};
+        }
+        show(body, {tool: "ask_submission", actor: "agent"});
+        appendAskTurn(question, body);
+        text("#ag-role", body.ok ? "Answered from the pack" : "Could not answer");
+      } finally {
+        asking = false;
+        paintGate();
+      }
     }
 
     function addEvent(body, action) {
@@ -908,6 +1131,8 @@
       const summary = document.createElement("p");
       if (failed) {
         summary.textContent = body.reason || "The request stopped before it reached the policy.";
+      } else if (allowed && action.tool === "ask_submission") {
+        summary.textContent = "The agent answered from the pack using the local model.";
       } else if (allowed && action.tool === "get_submission_context") {
         summary.textContent = "The agent reviewed the pack and posted its analysis, documents, and quote basis.";
       } else if (allowed && action.tool === "mark_ready_for_quote") {
@@ -1024,6 +1249,16 @@
       document.querySelector("#notes-empty").hidden = true;
       document.querySelector("#note-text").value = "";
     };
+    document.querySelector("#ask-form").onsubmit = async (event) => {
+      event.preventDefault();
+      const value = document.querySelector("#ask-text").value.trim();
+      if (!value) return;
+      document.querySelector("#ask-text").value = "";
+      await askQuestion(value);
+    };
+    for (const button of document.querySelectorAll("#ask-suggestions button")) {
+      button.onclick = () => askQuestion(button.getAttribute("data-ask") || button.textContent);
+    }
     document.querySelector("#account-chip").onclick = () => toggleAccountMenu();
     document.querySelector("#sign-in").onclick = () => {
       closeAccountMenu();

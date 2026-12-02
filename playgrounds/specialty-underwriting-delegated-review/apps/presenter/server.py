@@ -52,13 +52,13 @@ def _host(header):
     return text.split(":", 1)[0]
 
 
-def _json_request(url, payload=None, headers=None, method=None):
+def _json_request(url, payload=None, headers=None, method=None, timeout=20):
     data = None if payload is None else json.dumps(payload).encode()
     request = Request(url, data=data, headers=headers or {}, method=method)
     if payload is not None:
         request.add_header("Content-Type", "application/json")
     try:
-        with urlopen(request, timeout=20) as response:
+        with urlopen(request, timeout=timeout) as response:
             raw = response.read()
             return response.status, json.loads(raw.decode() or "{}")
     except HTTPError as error:
@@ -67,7 +67,7 @@ def _json_request(url, payload=None, headers=None, method=None):
         except json.JSONDecodeError:
             body = {"message": "Unreadable response"}
         return error.code, body
-    except (URLError, json.JSONDecodeError):
+    except (URLError, json.JSONDecodeError, TimeoutError):
         return 0, {"message": "Unreachable"}
 
 
@@ -171,19 +171,30 @@ def outcome(status, body, correlation, summary, source):
     }
 
 
-def through_agent(action, record):
-    status, body = _json_request(AGENT + "/act", {
+def through_agent(action, record, question=""):
+    payload = {
         "action": action,
         "subject_token": record["token"],
         "expected_sub": record["summary"]["sub"],
         "submission_id": "CYB-001",
-    })
+    }
+    if question:
+        payload["question"] = question
+    # Ask waits on the local model. Other actions stay on the short timeout.
+    status, body = _json_request(
+        AGENT + "/act",
+        payload,
+        timeout=100 if action == "ask" else 20,
+    )
     if not isinstance(body, dict):
         body = {}
     if body.get("failed_closed"):
         return {"ok": False, "failed_closed": True, "called_gateway": False, "source": "agent", "reason": body.get("reason")}
     identity_summary = body.get("identity") or record["summary"]
-    return outcome(body.get("http_status") or status, body.get("mcp") or {}, body.get("correlation_id"), identity_summary, "agent")
+    result = outcome(body.get("http_status") or status, body.get("mcp") or {}, body.get("correlation_id"), identity_summary, "agent")
+    if body.get("answer"):
+        result["answer"] = body["answer"]
+    return result
 
 
 def as_human(record):
@@ -293,6 +304,11 @@ class Handler(BaseHTTPRequestHandler):
                 log("read-through-agent")
                 self._json(200, through_agent("read", record))
                 return
+            if path == "/api/ask":
+                question = (getattr(self, "_body", {}) or {}).get("question") or ""
+                log("ask")
+                self._json(200, through_agent("ask", record, question=question))
+                return
             if path == "/api/mark-through-agent":
                 log("mark-through-agent")
                 self._json(200, through_agent("mark-ready", record))
@@ -351,8 +367,12 @@ class Handler(BaseHTTPRequestHandler):
     def _json_post(self):
         if "application/json" in self.headers.get("Content-Type", ""):
             length = int(self.headers.get("Content-Length", "0") or "0")
-            if length:
-                self.rfile.read(length)
+            raw = self.rfile.read(length) if length else b""
+            try:
+                body = json.loads(raw.decode() or "{}")
+            except (UnicodeError, json.JSONDecodeError):
+                body = {}
+            self._body = body if isinstance(body, dict) else {}
             return True
         self._json(415, {"message": "Unsupported Media Type"})
         return False

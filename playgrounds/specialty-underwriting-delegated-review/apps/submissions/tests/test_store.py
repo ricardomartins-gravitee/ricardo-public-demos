@@ -17,6 +17,10 @@ class StoreTest(unittest.TestCase):
         self.assertTrue(second["documents"])
         self.assertTrue(second["agent_analysis"]["findings"])
         self.assertEqual(second["quote_basis"]["requested_limit_usd"], "5,000,000")
+        finding = second["agent_analysis"]["findings"][0]
+        self.assertTrue(finding["sources"])
+        doc_ids = {item["id"] for item in second["documents"]}
+        self.assertTrue(set(finding["sources"]) <= doc_ids)
 
     def test_read_does_not_enter_the_write_handler(self):
         store.read_context("CYB-001")

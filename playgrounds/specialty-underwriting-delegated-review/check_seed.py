@@ -38,6 +38,10 @@ def main():
     if "mcp-acl" in proxy:
         print("a tool list filter is not part of this proof")
         return 1
+    llms = (ROOT / "seed/apim/apis/specialty-underwriting-llms.json").read_text(encoding="utf-8")
+    if "/specialty-underwriting/llm/" not in llms or "${OLLAMA_URL}/v1" not in llms:
+        print("the LLM proxy for local models is missing")
+        return 1
     print("seed contract ok")
     return 0
 

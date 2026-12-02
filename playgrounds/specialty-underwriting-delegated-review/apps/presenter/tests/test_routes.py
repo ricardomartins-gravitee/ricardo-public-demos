@@ -43,12 +43,23 @@ class Upstream(BaseHTTPRequestHandler):
             out = type(self).token_body or {"access_token": jwt(int(time.time()) + 600)}
             self._send(200, json.dumps(out).encode())
             return
+        body = json.loads(raw.decode() or "{}")
         type(self).calls.append({
             "path": self.path,
             "authorization": self.headers.get("Authorization"),
-            "body": json.loads(raw.decode() or "{}"),
+            "body": body,
         })
-        if self.path == "/act":
+        if self.path == "/act" and body.get("action") == "ask":
+            out = {
+                "ok": True, "failed_closed": False, "called_gateway": True, "http_status": 200,
+                "correlation_id": "req-ask",
+                "identity": {"iss": "http://am.example/specialty-underwriting", "sub": "human-1",
+                             "act_sub": "cyber-review-agent", "scope": "submission:read", "expires_in": 500},
+                "mcp": {"result": {"structuredContent": {"submission_id": "CYB-001"}}},
+                "answer": {"text": "MFA rests on [broker].", "cited_documents": [{"id": "broker", "name": "Broker email"}],
+                           "model": "ollama:gemma4:12b"},
+            }
+        elif self.path == "/act":
             out = {"ok": False, "failed_closed": False, "called_gateway": True, "http_status": 403,
                    "correlation_id": "req-agent", "identity": {"iss": "http://am.example/specialty-underwriting",
                    "sub": "human-1", "act_sub": "cyber-review-agent", "scope": "submission:read", "expires_in": 500},
@@ -65,8 +76,9 @@ class Upstream(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
 
-def post(base, path, headers=None):
-    req = urllib.request.Request(base + path, data=b"{}", headers={"Content-Type": "application/json", **(headers or {})}, method="POST")
+def post(base, path, headers=None, payload=None):
+    raw = b"{}" if payload is None else json.dumps(payload).encode()
+    req = urllib.request.Request(base + path, data=raw, headers={"Content-Type": "application/json", **(headers or {})}, method="POST")
     try:
         with urllib.request.urlopen(req) as response:
             return response.status, json.loads(response.read().decode())
@@ -155,6 +167,16 @@ class RouteTest(unittest.TestCase):
         body = post(self.base, "/api/mark-myself", {"Cookie": "sudr_session=session"})[1]
         self.assertTrue(body["failed_closed"])
         self.assertFalse(any(item["path"] == "/mcp" for item in Upstream.calls))
+
+    def test_ask_forwards_the_question_to_the_agent(self):
+        server.SESSIONS["session"] = {"token": jwt(int(time.time()) + 600), "summary": server.identity.claims(jwt(int(time.time()) + 600))}
+        status, body = post(self.base, "/api/ask", {"Cookie": "sudr_session=session"}, {"question": "What supports MFA?"})
+        self.assertEqual(status, 200)
+        self.assertTrue(body["ok"])
+        self.assertEqual(body["answer"]["text"], "MFA rests on [broker].")
+        ask_calls = [item for item in Upstream.calls if item["path"] == "/act" and item["body"].get("action") == "ask"]
+        self.assertEqual(len(ask_calls), 1)
+        self.assertEqual(ask_calls[0]["body"]["question"], "What supports MFA?")
 
 
 if __name__ == "__main__":

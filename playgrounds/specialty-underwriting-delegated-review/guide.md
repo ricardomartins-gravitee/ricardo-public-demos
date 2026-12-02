@@ -27,26 +27,30 @@ sequenceDiagram
 
 Open **Example Harbor Analytics** from Referrals. The agent risk briefing loads on its own. You should see:
 
-- **Agent analysis** — what the cyber review agent found in the pack
+- **Agent analysis** — findings with links into the documents they cite
 - **Documents in the pack** — application, broker email, SOC 2 extract, prior terms
 - **Quote basis** — requested limit, retention, effective date, expiring premium
-- **Controls** and the broker note
+- Jump links for **Analysis**, **Documents**, **Quote**, and **Ask**
 
-## 2. The agent cannot clear for quote
+## 2. Ask a question on the pack
+
+In **Ask the cyber review agent**, send one of the suggested questions, or type your own. The agent reads the pack with a delegated token, then answers through the local model on Ollama. Answers that rest on a document link back into the pack.
+
+## 3. The agent cannot clear for quote
 
 [Ask the agent to clear for quote](action:mark-through-agent).
 
 That is blocked. Status stays **Needs review**. Help is allowed. Committing the account is not.
 
-## 3. You clear for quote
+## 4. You clear for quote
 
 [Clear for quote](action:mark-myself).
 
 Status becomes **Cleared for quote**. Same decision the agent was denied. You made it.
 
-## 4. Show the blocked decision
+## 5. Show the blocked decision
 
-In Gamma, open Authorization, then Decisions. Match the correlation id from step 2 and open **Reasons**.
+In Gamma, open Authorization, then Decisions. Match the correlation id from step 3 and open **Reasons**.
 
 ## Start again
 

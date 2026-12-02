@@ -34,24 +34,28 @@ def _fixture():
         ),
         "documents": [
             {
+                "id": "app",
                 "name": "Harbor Analytics cyber application.pdf",
                 "kind": "Application",
                 "dated": "2026-11-12",
                 "summary": "Signed application for primary cyber. Named insured Example Harbor Analytics Ltd.",
             },
             {
+                "id": "broker",
                 "name": "Broker submission email.eml",
                 "kind": "Broker pack",
                 "dated": "2026-11-14",
                 "summary": "Cover note from Northbridge Specialty. Flags partial MFA on vendor VPN.",
             },
             {
+                "id": "soc2",
                 "name": "SOC 2 Type II extract.pdf",
                 "kind": "Control evidence",
                 "dated": "2026-09-30",
                 "summary": "Excerpt only. Immutable backups confirmed. MFA exception on legacy remote access.",
             },
             {
+                "id": "prior",
                 "name": "Prior cyber declarations.pdf",
                 "kind": "Prior terms",
                 "dated": "2025-12-01",
@@ -69,6 +73,7 @@ def _fixture():
                 {
                     "title": "MFA gap on remote access",
                     "severity": "high",
+                    "sources": ["broker", "soc2"],
                     "detail": (
                         "Vendor VPN and two admin jump hosts still allow password-only access. "
                         "Matches the broker note and the SOC 2 exception list."
@@ -77,6 +82,7 @@ def _fixture():
                 {
                     "title": "Backups look strong",
                     "severity": "positive",
+                    "sources": ["soc2"],
                     "detail": (
                         "Daily immutable backups are in place and tested quarterly. "
                         "No open findings on restore drills in the extract."
@@ -85,7 +91,17 @@ def _fixture():
                 {
                     "title": "EDR coverage is current",
                     "severity": "positive",
+                    "sources": ["app"],
                     "detail": "CrowdStrike is deployed on endpoints and servers named in the application.",
+                },
+                {
+                    "title": "Quote terms follow the expiring form",
+                    "severity": "note",
+                    "sources": ["prior", "app"],
+                    "detail": (
+                        "Requested limit and retention match prior declarations. "
+                        "Application revenue band supports the same structure."
+                    ),
                 },
             ],
             "recommendation": (

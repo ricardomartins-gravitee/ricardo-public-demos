@@ -25,6 +25,10 @@ x-gravitee:
     license:
       gamma-aim-module: The submission server in the agent catalog
       apim-mcp-proxy-reactor: The MCP proxy that enforces each tool call
+    host:
+      - name: Ollama with gemma4:12b
+        check: http://localhost:11434/api/tags
+        help: Install Ollama (ollama.com/download), then run `ollama pull gemma4:12b` and `ollama pull qwen3:1.7b`; the containers must be able to reach it (Troubleshooting, Ollama)
   consoles: [specialty-underwriting-delegated-review-presenter, gamma-ui]
   accounts:
     - for: "Review page: Casey Hale (cyber underwriter)"
@@ -80,6 +84,9 @@ services:
       RESOURCE_URL: http://apim-gateway:8082/specialty-underwriting/mcp # Resource indicator on the exchange
       ALLOWED_AUDIENCES: http://localhost:8082/specialty-underwriting/mcp,http://apim-gateway:8082/specialty-underwriting/mcp,specialty-underwriting-mcp # Audiences the delegated token may carry
       GATEWAY_MCP_URL: http://apim-gateway:8082/specialty-underwriting/mcp # MCP proxy the agent calls
+      LLM_BASE_URL: http://apim-gateway:8082/specialty-underwriting/llm # LLM proxy for ask questions
+      LLM_MODEL: ollama:gemma4:12b # Provider and model on the LLM proxy
+      LLM_TIMEOUT: "90" # Seconds the agent waits for the local model
     labels:
       io.gravitee.name: Review agent
       io.gravitee.description: Exchanges a delegated token and calls the gateway
@@ -164,9 +171,14 @@ services:
       SUBMISSIONS_ORIGIN: http://specialty-underwriting-delegated-review-submissions:8000 # Submission service as the gateway and the seed reach it
       PUBLIC_MCP_URL: http://localhost:8082/specialty-underwriting/mcp # MCP proxy as the browser reaches it
       INTERNAL_MCP_URL: http://apim-gateway:8082/specialty-underwriting/mcp # MCP proxy as a container reaches it
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434} # Ollama, as the gateway reaches it
     labels:
       io.gravitee.name: Playground seed
       io.gravitee.description: Creates the domain, the agent, the MCP proxy and the authorization policies
       io.gravitee.group: API Management
       io.gravitee.role: seed
     networks: [internal]
+
+  apim-gateway:
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # Ollama on this machine, also on Linux
