@@ -1,4 +1,4 @@
-"""Ask the local model through the LLM proxy. Same shape as ACME Hotels."""
+"""Ask the local model through the Gravitee LLM proxy. Same shape as ACME Hotels."""
 
 import json
 import os
@@ -7,7 +7,6 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "").rstrip("/")
-OLLAMA_URL = os.environ.get("OLLAMA_URL", "").rstrip("/")
 LLM_MODEL = os.environ.get("LLM_MODEL", "gemma4:12b")
 LLM_TIMEOUT = int(os.environ.get("LLM_TIMEOUT", "120"))
 THINKING = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
@@ -53,35 +52,11 @@ def _brief(record):
     )
 
 
-def _endpoints():
-    """Prefer the LLM proxy. If Ollama is set, keep it as a direct fallback for a 502."""
-    found = []
-    if LLM_BASE_URL:
-        found.append(LLM_BASE_URL)
-    if OLLAMA_URL:
-        direct = OLLAMA_URL.rstrip("/") + "/v1"
-        if direct not in found:
-            found.append(direct)
-    return found
-
-
-def _complete(url, payload, opener):
-    request = Request(
-        url.rstrip("/") + "/chat/completions",
-        data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
-        method="POST",
-    )
-    with opener(request, timeout=LLM_TIMEOUT) as response:
-        return model_text(json.loads(response.read().decode() or "{}"))
-
-
 def answer(question, record, opener=urlopen):
     """Answer from the pack only. Cite document ids when a finding rests on them."""
     if not question or not str(question).strip():
         raise RuntimeError("Ask with a question.")
-    endpoints = _endpoints()
-    if not endpoints:
+    if not LLM_BASE_URL:
         raise RuntimeError("LLM_BASE_URL is not set")
     if not isinstance(record, dict):
         raise RuntimeError("submission context is missing")
@@ -109,34 +84,22 @@ def answer(question, record, opener=urlopen):
             },
         ],
     }
-    errors = []
-    text = ""
-    used = endpoints[0]
-    for url in endpoints:
-        used = url
-        try:
-            text = _complete(url, payload, opener)
-            if text:
-                break
-            errors.append(f"{url}: empty answer")
-        except HTTPError as error:
-            detail = error.read().decode(errors="replace")
-            errors.append(f"{url}: {error.code} {detail[:160]}")
-            if error.code in (502, 503, 504) and url != endpoints[-1]:
-                continue
-            raise RuntimeError(
-                "The model refused the question (" + str(error.code) + "): "
-                + (detail[:200] or "; ".join(errors))
-            ) from None
-        except (URLError, json.JSONDecodeError, TimeoutError) as error:
-            errors.append(f"{url}: {error}")
-            if url != endpoints[-1]:
-                continue
-            raise RuntimeError(
-                "The model could not be reached: " + ("; ".join(errors) or str(error))
-            ) from None
+    request = Request(
+        LLM_BASE_URL + "/chat/completions",
+        data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        method="POST",
+    )
+    try:
+        with opener(request, timeout=LLM_TIMEOUT) as response:
+            text = model_text(json.loads(response.read().decode() or "{}"))
+    except HTTPError as error:
+        detail = error.read().decode(errors="replace")
+        raise RuntimeError(f"The model refused the question ({error.code}): {detail[:200]}") from None
+    except (URLError, json.JSONDecodeError, TimeoutError) as error:
+        raise RuntimeError(f"The model could not be reached: {error}") from None
     if not text:
-        raise RuntimeError("The model returned no answer" + (": " + "; ".join(errors) if errors else ""))
+        raise RuntimeError("The model returned no answer")
     cited = []
     for item in record.get("documents") or []:
         doc_id = item.get("id") or ""
@@ -145,4 +108,4 @@ def answer(question, record, opener=urlopen):
             cited.append({"id": doc_id, "name": name})
         elif name and name in text:
             cited.append({"id": doc_id, "name": name})
-    return {"text": text, "cited_documents": cited, "model": LLM_MODEL, "endpoint": used}
+    return {"text": text, "cited_documents": cited, "model": LLM_MODEL}

@@ -84,12 +84,9 @@ services:
       RESOURCE_URL: http://apim-gateway:8082/specialty-underwriting/mcp # Resource indicator on the exchange
       ALLOWED_AUDIENCES: http://localhost:8082/specialty-underwriting/mcp,http://apim-gateway:8082/specialty-underwriting/mcp,specialty-underwriting-mcp # Audiences the delegated token may carry
       GATEWAY_MCP_URL: http://apim-gateway:8082/specialty-underwriting/mcp # MCP proxy the agent calls
-      LLM_BASE_URL: http://apim-gateway:8082/specialty-underwriting/llm # LLM proxy for ask questions
+      LLM_BASE_URL: http://apim-gateway:8082/specialty-underwriting/llm # Gravitee LLM proxy for ask questions
       LLM_MODEL: gemma4:12b # Model on the Specialty Underwriting LLM proxy
-      LLM_TIMEOUT: "120" # Seconds the agent waits for the local model
-      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434} # Direct Ollama fallback if the LLM proxy returns 502
-    extra_hosts:
-      - "host.docker.internal:host-gateway" # Ollama on this machine, also on Linux
+      LLM_TIMEOUT: "120" # Seconds the agent waits for the LLM proxy
     labels:
       io.gravitee.name: Review agent
       io.gravitee.description: Exchanges a delegated token and calls the gateway
