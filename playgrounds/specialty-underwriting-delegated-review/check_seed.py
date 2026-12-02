@@ -39,8 +39,15 @@ def main():
         print("a tool list filter is not part of this proof")
         return 1
     llms = (ROOT / "seed/apim/apis/specialty-underwriting-llms.json").read_text(encoding="utf-8")
-    if "/specialty-underwriting/llm/" not in llms or "${OLLAMA_URL}/v1" not in llms:
+    if "/specialty-underwriting-llm/" not in llms or "${OLLAMA_URL}/v1" not in llms:
         print("the LLM proxy for local models is missing")
+        return 1
+    if '"aliases"' in llms:
+        print("LLM proxy aliases are not part of this ACME-shaped seed")
+        return 1
+    compose = (ROOT / "compose.yml").read_text(encoding="utf-8")
+    if "specialty-underwriting-llm" not in compose or "OLLAMA_URL" not in compose:
+        print("the agent must call the Gravitee LLM proxy, with Ollama only as the proxy target")
         return 1
     print("seed contract ok")
     return 0

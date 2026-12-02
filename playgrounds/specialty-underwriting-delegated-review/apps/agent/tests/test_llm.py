@@ -21,7 +21,7 @@ class FakeResponse:
 class LlmTest(unittest.TestCase):
     def setUp(self):
         self._base = llm.LLM_BASE_URL
-        llm.LLM_BASE_URL = "http://llm.test/specialty-underwriting/llm"
+        llm.LLM_BASE_URL = "http://llm.test/specialty-underwriting-llm"
 
     def tearDown(self):
         llm.LLM_BASE_URL = self._base
@@ -58,7 +58,7 @@ class LlmTest(unittest.TestCase):
         }
         answered = llm.answer("What supports the MFA finding?", record, opener=opener)
         self.assertIn("/chat/completions", seen["url"])
-        self.assertIn("specialty-underwriting/llm", seen["url"])
+        self.assertIn("specialty-underwriting-llm", seen["url"])
         self.assertIn("Underwriter question", seen["body"]["messages"][1]["content"])
         self.assertIn("MFA gap", answered["text"])
         self.assertEqual({item["id"] for item in answered["cited_documents"]}, {"broker", "soc2"})

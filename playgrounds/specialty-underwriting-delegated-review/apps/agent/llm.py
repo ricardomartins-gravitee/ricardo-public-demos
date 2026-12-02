@@ -7,7 +7,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "").rstrip("/")
-LLM_MODEL = os.environ.get("LLM_MODEL", "gemma4:12b")
+LLM_MODEL = os.environ.get("LLM_MODEL", "ollama:gemma4:12b")
 LLM_TIMEOUT = int(os.environ.get("LLM_TIMEOUT", "120"))
 THINKING = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 

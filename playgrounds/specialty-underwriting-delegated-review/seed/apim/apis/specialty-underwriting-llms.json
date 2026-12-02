@@ -2,21 +2,12 @@
   "api": {
     "definitionVersion": "V4",
     "type": "LLM_PROXY",
-    "name": "Specialty Underwriting LLMs",
-    "apiVersion": "1.0",
-    "description": "Local models for the cyber review agent on the underwriting desk. Calls go to Ollama on this machine.",
-    "state": "STARTED",
-    "lifecycleState": "PUBLISHED",
-    "visibility": "PRIVATE",
-    "labels": ["llm-proxy", "specialty-underwriting"],
-    "tags": [],
-    "categories": [],
     "listeners": [
       {
         "type": "HTTP",
         "paths": [
           {
-            "path": "/specialty-underwriting/llm/",
+            "path": "/specialty-underwriting-llm/",
             "overrideAccess": false
           }
         ],
@@ -50,10 +41,19 @@
             "configuration": {
               "models": [
                 {
+                  "outputPrice": 1,
+                  "name": "qwen3:0.6b",
+                  "inputPrice": 0.1
+                },
+                {
+                  "outputPrice": 2,
+                  "name": "qwen3:1.7b",
+                  "inputPrice": 0.2
+                },
+                {
                   "outputPrice": 10,
                   "name": "gemma4:12b",
                   "inputPrice": 1,
-                  "aliases": ["gemma"],
                   "parametersOverride": "{\"reasoning_effort\":\"none\",\"keep_alive\":\"30m\"}"
                 }
               ],
@@ -79,7 +79,6 @@
                   "outputPrice": 2,
                   "name": "gemma4:12b",
                   "inputPrice": 0.2,
-                  "aliases": ["gemma"],
                   "parametersOverride": "{\"model\":\"qwen3:1.7b\"}"
                 }
               ],
@@ -108,7 +107,24 @@
       "forceNextEndpointOnFailure": true
     },
     "analytics": {
-      "enabled": true
+      "enabled": true,
+      "logging": {
+        "content": {
+          "headers": true,
+          "messageHeaders": false,
+          "payload": true,
+          "messagePayload": false,
+          "messageMetadata": false
+        },
+        "phase": {
+          "request": true,
+          "response": true
+        },
+        "mode": {
+          "endpoint": true,
+          "entrypoint": true
+        }
+      }
     },
     "flowExecution": {
       "mode": "DEFAULT",
@@ -152,17 +168,26 @@
         "tags": []
       }
     ],
-    "resources": [],
-    "properties": [],
+    "allowMultiJwtOauth2Subscriptions": false,
+    "name": "Specialty Underwriting LLMs",
+    "description": "Local models for the cyber review agent, through the Gravitee LLM proxy to Ollama on this machine",
+    "apiVersion": "1.0",
+    "state": "STARTED",
+    "visibility": "PRIVATE",
+    "labels": ["llm-proxy", "specialty-underwriting"],
+    "lifecycleState": "PUBLISHED",
+    "tags": [],
+    "categories": [],
     "responseTemplates": {},
-    "allowMultiJwtOauth2Subscriptions": false
+    "resources": [],
+    "properties": []
   },
   "plans": [
     {
       "definitionVersion": "V4",
       "flows": [],
       "name": "Open",
-      "description": "Keyless plan for the cyber review agent",
+      "description": "Default unsecured plan",
       "security": {
         "type": "KEY_LESS",
         "configuration": {}

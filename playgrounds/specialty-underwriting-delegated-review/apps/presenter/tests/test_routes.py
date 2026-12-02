@@ -57,7 +57,7 @@ class Upstream(BaseHTTPRequestHandler):
                              "act_sub": "cyber-review-agent", "scope": "submission:read", "expires_in": 500},
                 "mcp": {"result": {"structuredContent": {"submission_id": "CYB-001"}}},
                 "answer": {"text": "MFA rests on [broker].", "cited_documents": [{"id": "broker", "name": "Broker email"}],
-                           "model": "gemma4:12b"},
+                           "model": "ollama:gemma4:12b"},
             }
         elif self.path == "/act":
             out = {"ok": False, "failed_closed": False, "called_gateway": True, "http_status": 403,
