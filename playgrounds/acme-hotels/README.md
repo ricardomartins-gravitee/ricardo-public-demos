@@ -49,7 +49,7 @@ Every port binds `127.0.0.1`. The agent's card is behind the gateway's A2A proxy
 | 8086 | Gamma, http://localhost:8086 | `admin` / `admin` |
 | 8081 | Access Management console, http://localhost:8081 | `admin` / `adminadmin` |
 
-The add-ons the playground brings come from Gravitee public. They have their own ports and logins: [AI Agent Inspector](https://github.com/gravitee-io-labs/gravitee-lab-public-catalog/blob/main/addons/ai-agent-inspector/README.md) (9002), [RedisInsight](https://github.com/gravitee-io-labs/gravitee-lab-public-catalog/blob/main/addons/redisinsight/README.md) (5540) and [MCPJam Inspector](https://github.com/gravitee-io-labs/gravitee-lab-public-catalog/blob/main/addons/mcpjam-inspector/README.md) (6274).
+The inspector is this catalog's own add-on, on port 9002. RedisInsight (5540) and MCPJam Inspector (6274) come from Gravitee public.
 
 ## Logins and secrets
 

@@ -68,7 +68,7 @@ x-acme-hotels-plus-healthcheck: &healthcheck
   retries: 20
 
 include:
-  - ../../../gravitee/addons/ai-agent-inspector/compose.yml # The website shows its live diagram of the agent's calls
+  - ../../addons/ai-agent-inspector/compose.yml # This catalog's inspector, with the names and icons in apps/inspector/agents.json
   - ../../../gravitee/addons/mcpjam-inspector/compose.yml # Lists the agent's tools
   - ../../../gravitee/addons/redisinsight/compose.yml # Shows the semantic cache
 
@@ -332,11 +332,9 @@ services:
     networks:
       - internal
 
-  agent-inspector:
-    # The icon files are mounted. The image starts itself: replacing its command would hide this playground's own pages
+  ricardo-public-demos-agent-inspector:
     volumes:
-      - ./apps/inspector/start.sh:/acme-hotels-plus-inspector.sh:ro
-      - ./apps/inspector/agents.js:/acme-hotels-plus-agents.js:ro # Icons for the concierge, the booking desk and the loyalty desk
+      - ./apps/inspector/agents.json:/opt/agent-inspector-agents/agents.json:ro # Concierge, booking desk, loyalty desk
 
   apim-gateway:
     extra_hosts:
