@@ -4,7 +4,7 @@
 # A control names a step as its seed file does, and a policy by its name; the console labels a step by its policy and shows
 # the file's description. A name that matches nothing stops the seed. The other steps of a flow stay on in both modes.
 
-pii:                                # lesson 2: an IBAN reaches the model in clear
+pii:                                # lesson 2: the classifier step starts off; the IBAN is masked by seed/aim/guardrails
   api: ACME Bank LLM
   flow: Prompt
   steps:

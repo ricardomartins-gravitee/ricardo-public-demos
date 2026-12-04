@@ -168,11 +168,12 @@ An IBAN can leave the bank, and a *prompt injection* (a message telling the mode
 #### The IBAN
 
 - Click [Leak an IBAN](action:leak-an-iban).
-- Ace answers. What it says does not matter: the proof is in the log.
+- Ace answers. The question is not refused: the IBAN is taken out of it.
 - In the hop **Ace asked the model what to do**, click **Logs**.
 - In Gamma, click **Request**. It shows the call to the model in two blocks.
-- **CONSUMER (ENTRYPOINT)** is what Ace sent. **GATEWAY (ENDPOINT)** is what the model received.
-- In each block, scroll to the message `"role": "user"`: it holds the IBAN in clear.
+- **CONSUMER (ENTRYPOINT)** is what Ace sent. It holds the IBAN in clear: `FR76 3000 6000 0112 3456 7890 189`.
+- **GATEWAY (ENDPOINT)** is what the model received. It holds `[REDACTED]` where the IBAN was.
+- The mask is the guardrail **ACME Bank IBAN check** on ACME Bank LLM (Secure > Guardrails). It matches that IBAN. The faded **PII Filtering** step below is a separate mask, and it is still off.
 - Do not click **Show more**: it opens the whole prompt, with Ace's tools.
 
 ### Look
@@ -207,15 +208,17 @@ An IBAN can leave the bank, and a *prompt injection* (a message telling the mode
 #### The IBAN
 
 - Click [Leak an IBAN](action:leak-an-iban) again.
-- In the hop **Ace asked the model what to do**, click **Logs**.
-- In Gamma, click **Request**.
+- Ace answers, as it did before the step was enabled.
+- In the hop **Ace asked the model what to do**, click **Logs**, then **Request** in Gamma.
 - **CONSUMER (ENTRYPOINT)** still holds the IBAN: that is what Ace sent.
-- **GATEWAY (ENDPOINT)** now holds `[REDACTED]` where the IBAN was.
+- **GATEWAY (ENDPOINT)** still holds `[REDACTED]` where the IBAN was.
+- The step **PII Filtering** is not what masked this IBAN. The guardrail did, and it was already on.
 
 ### What you learned
 
 - A policy changes a call without changing the agent.
 - The injection is stopped by a guardrail that matches that one sentence. A detector misses other prompts: what the agent may do must hold when it fails.
+- The IBAN is not a refusal. Ace still answers, and the model is asked the question with that IBAN replaced by `[REDACTED]`.
 
 ## 3. Protect the tools
 
