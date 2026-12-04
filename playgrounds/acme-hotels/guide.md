@@ -200,7 +200,7 @@ In the **Gamma Console** tab, open **Agent Management** and these sections:
 - **Workspaces**: **ACME Hotels Desk** serves the same three local models as an inline Ollama endpoint (`OPEN_AI_COMPATIBLE`), with a budget of $5 a day for the front desk. AIM 6 no longer attaches a workspace to a catalog provider. The agents still call **ACME Hotels LLMs**; they do not call this workspace.
 - **Dashboards**: **🏨 ACME Hotels agents**, requests and cost of the LLM, MCP and A2A calls.
 - **Agent Identity**: the OAuth clients of lesson 4, now linked from each catalog agent. **Concierge**, **Booking desk** and **Loyalty desk** are **Hosted Agent**. The same three are **Agents** in the AM console, domain `acme-hotels`, each **HOSTED_DELEGATED**. The cards under **Catalog**, **Agents** show the address and the skills; open one to see its linked client.
-- **Secure**, **Guardrails**: **ACME Hotels prompt check** is a reusable request Guardrail on **ACME Hotels LLMs**. Lesson 11 uses it. Lesson 3's inline Prompt Guard Rails policy is still on that proxy too.
+- **Secure**, **Guardrails**: **ACME Hotels prompt check** is a reusable request Guardrail on **ACME Hotels LLMs**, and **ACME Hotels answer check** is the same rule on the response. Lesson 11 uses them. Lesson 3's inline Prompt Guard Rails policy is still on that proxy too.
 - **Govern**: human approval is on for the **ACME Hotels Desk** studio. The approval rule **Special requests on a booking wait for the front desk** holds `ask_booking_desk` on that path. Lesson 10 uses it.
 
 ## 8. Ask the loyalty desk in AWS
@@ -271,7 +271,7 @@ On 4.14 a studio can switch human approval on. An approval rule then parks match
 
 ## 11. Block a pasted secret with a Guardrail
 
-Lesson 3's Prompt Guard Rails policy scores the prompt with a small model. On 4.14, **Secure > Guardrails** adds a reusable sequence in front of the LLM proxy. This playground's Guardrail uses a rule: any message that looks like an AWS access key is blocked before the hotels models.
+Lesson 3's Prompt Guard Rails policy scores the prompt with a small model. On 4.14, **Secure > Guardrails** adds a reusable sequence on the LLM proxy. This playground attaches the same rule twice: a request Guardrail blocks a message that looks like an AWS access key before the hotels models, and a response Guardrail blocks an answer that contains that shape.
 
 ### Try
 
@@ -289,9 +289,9 @@ The status is `400`. The same call without that key shape is allowed (it reaches
 
 ### Look
 
-- In the **Gamma Console** tab, open **Agent Management**, **Secure**, **Guardrails**. **ACME Hotels prompt check** is Deployed, API type LLM proxy, phase Request, with one guardrail policy **Block AWS access keys** (`guardrail-llm-rule`).
-- Open **ACME Hotels LLMs**, **Design**, **Guardrails**. The request phase lists that Guardrail. Response is empty.
-- The proxy's own flow still has the Prompt Guard Rails, PII, token limit and cache steps of lessons 1–3. The Guardrail runs before those request policies.
+- In the **Gamma Console** tab, open **Agent Management**, **Secure**, **Guardrails**. **ACME Hotels prompt check** is Deployed, API type LLM proxy, phase Request, with one guardrail policy **Block AWS access keys** (`guardrail-llm-rule`). **ACME Hotels answer check** is Deployed on phase Response, with **Block AWS access keys in answers**.
+- Open **ACME Hotels LLMs**, **Design**, **Guardrails**. The request phase lists the prompt check. The response phase lists the answer check.
+- The proxy's own flow still has the Prompt Guard Rails, PII, token limit and cache steps of lessons 1–3. The request Guardrail runs before those request policies. The response Guardrail runs on the model's answer. The shell call above is the one you can force; the lessons' questions do not make the model emit that key shape.
 
 ## 12. Pause the booking desk (kill switch)
 
