@@ -18,7 +18,7 @@ x-gravitee:
 services:
   ricardo-public-demos-agent-inspector:
     build: https://github.com/gravitee-io-labs/Gravitee-AI-Agent-Workshop.git#8ccb3f1f0e67450200c90fea46d3fd04373f41b7:agent-live-graph   # Pinned to an upstream commit, so the image does not change unannounced
-    image: ghcr.io/gravitee-io-labs/gravitee-lab-public-catalog/agent-inspector-agent-inspector:latest
+    image: ghcr.io/ricardomartins-gravitee/ricardo-public-demos/ai-agent-inspector-ricardo-public-demos-agent-inspector:latest
     pull_policy: ${AGENT_INSPECTOR_PULL_POLICY:-never}   # build: build it here at each start; never: build it here once; always: pull it, build it here if it cannot be pulled
     container_name: gio-ricardo-public-demos-agent-inspector
     restart: unless-stopped
