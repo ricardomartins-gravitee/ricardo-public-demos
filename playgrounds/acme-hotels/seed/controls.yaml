@@ -1,0 +1,4 @@
+# Protections the lessons switch. SEED_PROTECTIONS / ACME_HOTELS_PLUS_PROTECTIONS is off by default so the desks work;
+# set it to on and Re-seed to pause the booking desk's access to the hotels API (lesson 12).
+kill-switch:                        # lesson 12: the booking desk keeps calling the hotels API until this subscription is paused
+  subscription: {application: ACME Hotels Booking Desk, api: ACME Hotels API, plan: AI Agent}

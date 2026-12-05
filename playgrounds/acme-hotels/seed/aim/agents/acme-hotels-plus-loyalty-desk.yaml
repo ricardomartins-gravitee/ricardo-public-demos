@@ -1,6 +1,15 @@
-# The loyalty desk, registered from its card. It runs as a Bedrock AgentCore runtime
+# The loyalty desk, registered from its card. It runs as a Bedrock AgentCore runtime. On 4.14 admin sponsors it,
+# and its identity is the client id of ACME Hotels Access Management. Its booking calls use the same AI Agent plan
+# as the booking desk.
 entityId: acme-hotels-plus-loyalty-desk
 source: ACME Hotels
 url: ${LOYALTY_CARD_URL}
 metadata:
   riskClassification: limited
+sponsor:
+  user: admin
+identity:
+  provider: ACME Hotels Access Management
+  clientId: acme-hotels-loyalty-desk
+access:
+  - {api: ACME Hotels API, plan: AI Agent}

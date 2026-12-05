@@ -9,9 +9,11 @@ catalog:
     - acme-hotels-api-mcp-server
     - acme-hotels-booking-desk
   models:
-    - acme-hotels-plus-gemma4-12b
-    - acme-hotels-plus-qwen3-1-7b
-    - acme-hotels-plus-qwen3-0-6b
+    # Import by catalog display name: the failover twin also uses queryName gemma4:12b
+    - ACME Hotels Gemma 4 12B
+    - ACME Hotels Qwen3 1.7B
+    - ACME Hotels Qwen3 0.6B
+
   agents:
     - acme-hotels-plus-concierge
     - acme-hotels-plus-booking-desk

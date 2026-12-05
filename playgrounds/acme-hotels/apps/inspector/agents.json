@@ -1,0 +1,5 @@
+[
+  {"match": "/hotel-agent", "id": "concierge", "name": "Concierge", "icon": "ph-user-circle", "color": "#1d4ed8"},
+  {"match": "/booking-desk", "id": "booking", "name": "Booking desk", "icon": "ph-bed", "color": "#0f766e"},
+  {"match": "/loyalty-desk", "id": "loyalty", "name": "Loyalty desk", "icon": "ph-gift", "color": "#b45309"}
+]

@@ -11,7 +11,7 @@ Start Gravitee public's ACME Hotels or this playground, and turn the other off f
 | Need | Details |
 |---|---|
 | An Enterprise license | It must include the AI features of API Management (the LLM, A2A and MCP tool server proxies, semantic caching, PII filtering and the AI models), Gamma Agent Management (the module, the MCP studio and the MCP tools endpoint), Gamma Authorization Management (the module, the policy engine and its AuthZEN endpoint), and the TCP reporter of the AI Agent Inspector. Add it from the **CE** chip of the Lab UI's Containers page. To get one, see [What needs a license](https://github.com/gravitee-io-labs/gravitee-lab/blob/main/docs/installation.md#what-needs-a-license). |
-| API Management and Access Management 4.13 or later | Agent Management is seeded from 4.13. The playground's page checks the versions before you start. |
+| API Management and Access Management 4.14 or later | Agent identity, studio human approval and approval rules need 4.14. The playground's page checks the versions before you start. |
 | Ollama on your machine, with `gemma4:12b` | See [Start it](#start-it). ACME Hotels on Windows is untested; the Ollama setup for it is not verified. |
 | Internet access | The first start builds the apps from GitHub, with their packages from PyPI, and downloads the plugin `gravitee-policy-interrupt` from download.gravitee.io. The gateway downloads its AI models (129 MB) from huggingface.co the first time it deploys the LLM proxy. Without that access the seed, a one-time job that creates the playground's sample APIs and guest, ends with a timeout. |
 | 10 GB of memory for Docker | |
@@ -49,7 +49,7 @@ Every port binds `127.0.0.1`. The agent's card is behind the gateway's A2A proxy
 | 8086 | Gamma, http://localhost:8086 | `admin` / `admin` |
 | 8081 | Access Management console, http://localhost:8081 | `admin` / `adminadmin` |
 
-The add-ons the playground brings come from Gravitee public. They have their own ports and logins: [AI Agent Inspector](https://github.com/gravitee-io-labs/gravitee-lab-public-catalog/blob/main/addons/ai-agent-inspector/README.md) (9002), [RedisInsight](https://github.com/gravitee-io-labs/gravitee-lab-public-catalog/blob/main/addons/redisinsight/README.md) (5540) and [MCPJam Inspector](https://github.com/gravitee-io-labs/gravitee-lab-public-catalog/blob/main/addons/mcpjam-inspector/README.md) (6274).
+The inspector is this catalog's own add-on, on port 9002. RedisInsight (5540) and MCPJam Inspector (6274) come from Gravitee public.
 
 ## Logins and secrets
 
@@ -77,6 +77,7 @@ Set them from the key button of the playground in the Lab UI. Compose reads a se
 |---|---|---|
 | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_PULL_POLICY` | `build` | `build` builds the apps and the seed here at each start, `always` pulls the published images and builds them here if a pull is refused |
 | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_GATEWAY_READY_TIMEOUT` | `300` | Seconds the seed waits for the gateway to serve each API |
+| `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_PROTECTIONS` | `off` | `off`: desks run. `on`: Re-seed pauses the booking desk's subscription to the hotels API (lesson 12) |
 | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_APIM_PASSWORD` | `admin` | Password of user `admin` in API Management, which the seed signs in with. Set it if you changed that password in the console |
 | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_AM_PASSWORD` | `adminadmin` | Password of user `admin` in Access Management, which the seed signs in with. Set it if you changed that password in the console |
 | `OLLAMA_URL` | `http://host.docker.internal:11434` | Where Ollama listens, as the containers reach it |
@@ -104,6 +105,9 @@ The demo secrets and passwords are settings too: they are in [Logins and secrets
 | 7 Walk the Agent Management catalog | Shows the agents, the local models, the tools, the prompts and resources, the studio, the workspace and the dashboard |
 | 8 Ask the loyalty desk in AWS | The concierge calls the loyalty desk through the gateway. A signed-in guest gets the offer on a booking. A guest who is not signed in gets the program |
 | 9 Govern the tool, the model and the agent | The studio refuses the loyalty tool without a token, the LLM proxy refuses a model that is not local, and a desk refuses a token the concierge exchanged for itself |
+| 10 Hold a special request on a booking | On the studio path, `ask_booking_desk` waits in Govern until a person at the front desk approves |
+| 11 Block a pasted secret with a Guardrail | A Secure > Guardrails rule on ACME Hotels LLMs blocks an AWS-key-shaped string before the model |
+| 12 Pause the booking desk | With protections on, Re-seed pauses the booking desk's subscription to the hotels API |
 
 The lessons are in [`guide.md`](guide.md). The Lab UI shows it next to the running consoles.
 

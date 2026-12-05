@@ -1,0 +1,15 @@
+# Secure > Guardrails: a reusable request sequence on ACME Hotels LLMs (before the proxy's own policies).
+# Lesson 3 still has the inline Prompt Guard Rails policy; this Guardrail adds a deterministic rule for pasted secrets.
+name: ACME Hotels prompt check
+description: Blocks credential-shaped strings before the hotels models
+phase: REQUEST
+apiTypes: [llm-proxy]
+policies:
+  - name: Block AWS access keys
+    policy: guardrail-llm-rule
+    enabled: true
+    configuration:
+      pattern: "AKIA[0-9A-Z]{16}"
+      action: BLOCK
+proxies:
+  - ACME Hotels LLMs

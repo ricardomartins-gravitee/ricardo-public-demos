@@ -13,14 +13,14 @@ x-gravitee:
   name: "🏨 ACME Hotels"
   category: AI
   description: Exposure, security and governance of the ACME Hotels concierge, its booking desk and a loyalty desk that runs as an AWS agent
-  tags: [AI Agents, LLM Proxy, MCP, A2A, Guard Rails, Authorization, Agent Management]
+  tags: [AI Agents, LLM Proxy, MCP, A2A, Guard Rails, Authorization, Agent Management, Human Approval]
   source: https://github.com/gravitee-io-labs/Gravitee-AI-Agent-Workshop
-  duration: 55 min
+  duration: 75 min
   first_start: 12 min
   requires:
     images:
-      APIM_VERSION: "4.13"
-      AM_VERSION: "4.13"
+      APIM_VERSION: "4.14"
+      AM_VERSION: "4.14"
     plugins:
       apim: [gravitee-policy-interrupt]
     license:
@@ -40,11 +40,11 @@ x-gravitee:
         check: https://huggingface.co
         help: The gateway downloads its AI models (129 MB) from huggingface.co when it first deploys the LLM proxy. Without access the seed ends with a timeout
   tested:
-    - APIM_VERSION: "4.13.6"
+    - APIM_VERSION: "4.14.0"
       APIM_REGISTRY: graviteeio
-      APIM_GATEWAY_VERSION: "4.13.6-debian"
+      APIM_GATEWAY_VERSION: "4.14.0-debian"
       APIM_GATEWAY_REGISTRY: graviteeio
-      AM_VERSION: "4.13.7"
+      AM_VERSION: "4.14.0"
       AM_REGISTRY: graviteeio
   consoles: [acme-hotels-plus-web, gamma-ui, apim-management-ui]
   accounts:
@@ -68,7 +68,7 @@ x-acme-hotels-plus-healthcheck: &healthcheck
   retries: 20
 
 include:
-  - ../../../gravitee/addons/ai-agent-inspector/compose.yml # The website shows its live diagram of the agent's calls
+  - ../../addons/ai-agent-inspector/compose.yml # This catalog's inspector, with the names and icons in apps/inspector/agents.json
   - ../../../gravitee/addons/mcpjam-inspector/compose.yml # Lists the agent's tools
   - ../../../gravitee/addons/redisinsight/compose.yml # Shows the semantic cache
 
@@ -321,6 +321,7 @@ services:
       GEMINI_API_KEY: ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_GEMINI_API_KEY:-} # Optional Google AI Studio key. Empty skips the Gemini provider
       OPENAI_API_KEY: ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_OPENAI_API_KEY:-} # Optional OpenAI key. Empty skips the OpenAI provider
       ANTHROPIC_API_KEY: ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_ANTHROPIC_API_KEY:-} # Optional Anthropic key. Empty skips the Anthropic provider
+      SEED_PROTECTIONS: ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_PROTECTIONS:-off} # off: desks run; on: Re-seed pauses the booking desk's API subscription (lesson 12). Save & apply, then Re-seed
       DEMO_PASSWORD: *demo-password
       AGENT_CLIENT_SECRET: *agent-client-secret
       MCP_RESOURCE_SECRET: *mcp-resource-secret
@@ -331,11 +332,9 @@ services:
     networks:
       - internal
 
-  agent-inspector:
-    # The icon files are mounted. The image starts itself: replacing its command would hide this playground's own pages
+  ricardo-public-demos-agent-inspector:
     volumes:
-      - ./apps/inspector/start.sh:/acme-hotels-plus-inspector.sh:ro
-      - ./apps/inspector/agents.js:/acme-hotels-plus-agents.js:ro # Icons for the concierge, the booking desk and the loyalty desk
+      - ./apps/inspector/agents.json:/opt/agent-inspector-agents/agents.json:ro # Concierge, booking desk, loyalty desk
 
   apim-gateway:
     extra_hosts:

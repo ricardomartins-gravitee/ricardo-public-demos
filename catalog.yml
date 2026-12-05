@@ -5,7 +5,7 @@ x-gravitee-catalog:
   name: "Ricardo's public demos"
   description: "Demos for Gravitee Lab"
   version: 0.1.0
-  lab: 7   # For older Gravitee Labs: written by catalog.py. Shared policy groups need this level.
+  lab: 12   # For older Gravitee Labs: written by catalog.py. Shared policy groups need this level.
   shared_settings: [OLLAMA_URL] # Ollama on this machine, read by the playgrounds that call it
   license: "UNLICENSED"
   images: ghcr.io/ricardomartins-gravitee/ricardo-public-demos

@@ -1,0 +1,15 @@
+# Secure > Guardrails: the same key-shape rule on the model's answer, after the proxy's own response policies.
+# Lesson 11. The request Guardrail is acme-hotels-plus-prompt-check.yaml.
+name: ACME Hotels answer check
+description: Blocks credential-shaped strings in the hotels models' answers
+phase: RESPONSE
+apiTypes: [llm-proxy]
+policies:
+  - name: Block AWS access keys in answers
+    policy: guardrail-llm-rule
+    enabled: true
+    configuration:
+      pattern: "AKIA[0-9A-Z]{16}"
+      action: BLOCK
+proxies:
+  - ACME Hotels LLMs

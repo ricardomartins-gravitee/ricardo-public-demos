@@ -5,6 +5,6 @@ status: DEPLOYED
 type: MODEL
 policy: |
   @id("The desks call the local models")
-  permit (principal, action == Action::"invoke", resource == Model::"acme-hotels-plus-gemma4-12b");
-  permit (principal, action == Action::"invoke", resource == Model::"acme-hotels-plus-qwen3-1-7b");
-  permit (principal, action == Action::"invoke", resource == Model::"acme-hotels-plus-qwen3-0-6b");
+  permit (principal, action == Action::"invoke", resource == Model::"gemma4-12b");
+  permit (principal, action == Action::"invoke", resource == Model::"qwen3-1.7b");
+  permit (principal, action == Action::"invoke", resource == Model::"qwen3-0.6b");
