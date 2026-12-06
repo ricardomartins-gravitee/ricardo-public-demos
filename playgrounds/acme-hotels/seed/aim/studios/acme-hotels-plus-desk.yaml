@@ -2,7 +2,7 @@
 # On 4.14 human approval is a studio switch: matching approval rules (seed/aim/governance) hold tools/call here.
 # The built-in authorization check runs before that hold. Listing tools stays open.
 name: ACME Hotels Desk
-description: Hotel search, hotel details, the booking desk and the loyalty desk, as one MCP server
+description: Hotel search, hotel details, a guest's hotel lookup, the booking desk and the loyalty desk, as one MCP server
 contextPath: /acme-hotels-plus/desk
 supportedProtocolVersions: ["2025-03-26", "2025-06-18", "2025-11-25"]
 fga: true
@@ -21,5 +21,6 @@ tools:
   - {server: ACME Hotels API MCP Server, tool: searchHotels}
   - {server: ACME Hotels API MCP Server, tool: getHotelById}
   - {server: ACME Hotels API MCP Server, tool: getHotelReviews}
+  - {workflow: look_up_hotel}
   - {server: acme-hotels-booking-desk, tool: ask_booking_desk}
   - {server: acme-hotels-booking-desk, tool: ask_loyalty_desk}

@@ -63,6 +63,11 @@ schema: |
     resource: [MCPTool],
     context: { agent?: AgentIdentity }
   };
+  action "look_up_hotel" appliesTo {
+    principal: [User, AgentIdentity],
+    resource: [MCPTool],
+    context: {}
+  };
   action "acme-hotels-booking-desk.ask_booking_desk" appliesTo {
     principal: [User, AgentIdentity],
     resource: [MCPTool],

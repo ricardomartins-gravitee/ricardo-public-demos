@@ -1,0 +1,38 @@
+# One MCP tool that the gateway runs as two calls to the hotels API: search a city, then read the hotel
+# the guest named. What Gamma's "Import Arazzo specification" makes. <api:NAME> stands for the id of that
+# API of API Management. The public plan is keyless, and hotel search is not on the booking flow.
+name: look_up_hotel
+description: Searches a city, then reads the hotel the guest named
+sources:
+  - {source: hotels_api, api: ACME Hotels API}
+
+arazzo: |
+  arazzo: 1.1.0
+  info:
+    title: Look up a hotel
+    version: 1.0.0
+  sourceDescriptions:
+    - name: hotels_api
+      url: apim://api/<api:ACME Hotels API>
+      type: openapi
+  workflows:
+    - workflowId: look_up_a_hotel
+      inputs:
+        type: object
+        required: [city, hotelId]
+        properties:
+          city: {type: string, description: City to search, such as Paris}
+          hotelId: {type: string, description: Hotel id, as searchHotels returns it}
+      steps:
+        - stepId: search
+          operationId: searchHotels
+          parameters:
+            - {name: city, in: query, value: $inputs.city}
+          successCriteria:
+            - condition: $statusCode == 200
+        - stepId: hotel
+          operationId: getHotelById
+          parameters:
+            - {name: hotel_id, in: path, value: $inputs.hotelId}
+          successCriteria:
+            - condition: $statusCode == 200
