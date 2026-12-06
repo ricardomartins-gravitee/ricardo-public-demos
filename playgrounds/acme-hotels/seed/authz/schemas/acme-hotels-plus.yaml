@@ -63,6 +63,11 @@ schema: |
     resource: [MCPTool],
     context: { agent?: AgentIdentity }
   };
+  action "search_hotels" appliesTo {
+    principal: [User, AgentIdentity],
+    resource: [MCPTool],
+    context: {}
+  };
   action "look_up_hotel" appliesTo {
     principal: [User, AgentIdentity],
     resource: [MCPTool],

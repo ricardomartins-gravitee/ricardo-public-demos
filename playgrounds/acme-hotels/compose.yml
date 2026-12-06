@@ -156,11 +156,11 @@ services:
       AGENT_SERVER_PORT: "8001" # The port it listens on
       AGENT_NAME: ACME Hotels Booking Desk # The name on its agent card
       AGENT_DESCRIPTION: Searches hotels and reads a stay. The concierge asks it, through the gateway. # The description on its agent card
-      SYSTEM_PROMPT: "You are the ACME Hotels booking desk. Search hotels with searchHotels. Read one hotel with getHotelById. Read reviews with getHotelReviews. When the guest names a city and a hotel id, call look_up_hotel with that city and hotelId: it searches the city, then reads that hotel. When the guest asks to see their bookings, call listBookings. Never invent a hotel, a price, a rating, or a booking. Reply with what the tool returned." # It searches, looks up one hotel, and lists bookings
+      SYSTEM_PROMPT: "You are the ACME Hotels booking desk. Search hotels with searchHotels. Search the hotels REST API with search_hotels and a city. Read one hotel with getHotelById. Read reviews with getHotelReviews. When the guest names a city and a hotel id, call look_up_hotel with that city and hotelId: it searches the city, then reads that hotel. When the guest asks to see their bookings, call listBookings. Never invent a hotel, a price, a rating, or a booking. Reply with what the tool returned." # It searches, looks up one hotel, and lists bookings
       LLM_BASE_URL: http://apim-gateway:8082/llm-proxy # The LLM proxy
       LLM_MODEL: ollama:gemma4:12b # Provider and model on the LLM proxy
       LLM_TEMPERATURE: "0.3"
-      MCP_HTTP_URLS: http://apim-gateway:8082/hotels-mcp/mcp,http://apim-gateway:8082/acme-hotels-plus/desk # The hotels' tools, then the studio that publishes look_up_hotel
+      MCP_HTTP_URLS: http://apim-gateway:8082/hotels-mcp/mcp,http://apim-gateway:8082/acme-hotels-plus/desk # The hotels' tools, then the studio that publishes search_hotels and look_up_hotel
       AM_TOKEN_URL: http://am-gateway:8092/acme-hotels/oauth/token # Token endpoint of the Access Management domain
       AM_CLIENT_ID: acme-hotels-booking-desk # Its application. It exchanges the guest's token when it lists bookings
       AM_CLIENT_SECRET: *agent-client-secret # RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_AGENT_CLIENT_SECRET
