@@ -43,6 +43,26 @@ schema: |
     resource: [MCPTool],
     context: { agent?: AgentIdentity }
   };
+  action "acme-hotels-api-mcp-server.getbookingbyid" appliesTo {
+    principal: [User, AgentIdentity],
+    resource: [MCPTool],
+    context: { agent?: AgentIdentity }
+  };
+  action "acme-hotels-api-mcp-server.createbooking" appliesTo {
+    principal: [User, AgentIdentity],
+    resource: [MCPTool],
+    context: { agent?: AgentIdentity }
+  };
+  action "acme-hotels-api-mcp-server.updatebooking" appliesTo {
+    principal: [User, AgentIdentity],
+    resource: [MCPTool],
+    context: { agent?: AgentIdentity }
+  };
+  action "acme-hotels-api-mcp-server.cancelbooking" appliesTo {
+    principal: [User, AgentIdentity],
+    resource: [MCPTool],
+    context: { agent?: AgentIdentity }
+  };
   action "acme-hotels-booking-desk.ask_booking_desk" appliesTo {
     principal: [User, AgentIdentity],
     resource: [MCPTool],
