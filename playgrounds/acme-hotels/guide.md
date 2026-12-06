@@ -229,7 +229,7 @@ Lesson 4 decides a booking. The same engine decides a tool on the studio, a mode
 ### Try
 
 - In **MCPJam**, add a second server. Name it `desk`. The URL is `http://apim-gateway:8082/acme-hotels-plus/desk`. Connect, open **Tools**, and run `searchHotels` with `city` `Paris`. The hotels come back.
-- Run `ask_loyalty_desk` with `question` `What offer does John get?`. Leave the token empty. The call is refused.
+- Run `ask_loyalty_desk` with `question` `What offer does John get?`. The call is refused. The plan is open, so a token does not give the caller a different name.
 - In a terminal, ask the LLM proxy for a model the agents do not use:
 
 ```bash
@@ -244,7 +244,7 @@ The status is `403`. The same call with `"model":"ollama:gemma4:12b"` is the pat
 
 In the **Gamma Console** tab, open **Authorization**, then **Policy Management**.
 
-- **MCPs** lists three policies. **Hotel search is open** permits search, the hotel, its reviews, and `ask_booking_desk`. **The loyalty tool needs a guest** permits `ask_loyalty_desk` only for a caller who sent a token. **Booking tools need a desk** permits `listBookings` and the other booking tools when the actor is the booking desk or the loyalty desk. The desks do not call the studio for those tools. They call **ACME Hotels API**, which is the check in lesson 4. Open **Policy Simulator** under **Testing** to try **Booking tools need a desk** with the booking desk as the actor.
+- **MCPs** lists three policies. **Hotel search is open** permits search, the hotel, its reviews, and `ask_booking_desk`. **The loyalty tool needs a guest** forbids `ask_loyalty_desk` for the user with no id that this open plan sends, with or without a token. **Booking tools need a desk** permits `listBookings` and the other booking tools when the actor is the booking desk or the loyalty desk. The desks do not call the studio for those tools. They call **ACME Hotels API**, which is the check in lesson 4. Open **Policy Simulator** under **Testing** to try **Booking tools need a desk** with the booking desk as the actor.
 - **AI Models** lists **The desks call the local models**. It permits Gemma, Qwen 1.7B and Qwen 0.6B. The `403` above is a model name that policy does not permit. The agents send `ollama:gemma4:12b`, which is Gemma.
 - **A2A Agents** lists three policies. **Anyone may ask the concierge** is the website. **A guest may ask the desks** is the desk process, which forwards the guest's token. **The concierge does not call a desk as itself** forbids a token whose actor is the concierge. The concierge process does not exchange, so the chat never sends that token. The simulator is where that forbid is the answer.
 - **APIs** still lists **A guest views a booking they own**, from lesson 4.
@@ -266,7 +266,7 @@ On 4.14 a studio can switch human approval on. An approval rule then parks match
 ### Look
 
 - **Secure**, **MCP Proxies**, **ACME Hotels Desk**: human approval is on. 4.14 keeps that as a studio switch; the hold window is in a platform flow, not in the seed file.
-- **Govern**, **Approval rules**: **Special requests on a booking wait for the front desk** matches tool `ask_booking_desk`, with approver `admin` and five minutes to decide. `searchHotels` and `ask_loyalty_desk` are not in that rule, so they still return at once on the studio (loyalty still needs a guest token, as in lesson 9).
+- **Govern**, **Approval rules**: **Special requests on a booking wait for the front desk** matches tool `ask_booking_desk`, with approver `admin` and five minutes to decide. `searchHotels` and `ask_loyalty_desk` are not in that rule. Search returns at once. Loyalty is refused before that hold, as in lesson 9.
 - Authorization still runs first on the studio. Human approval is the second gate, only for the booking-desk tool.
 
 ## 11. Block a pasted secret with a Guardrail
@@ -314,7 +314,7 @@ A control can pause an agent's subscription. While it is paused, the booking des
 - **The concierge does not answer.**
   It reasons with `gemma4:12b`, on your machine, through Ollama. Is Ollama running? `ollama list` must show `gemma4:12b` and `qwen3:1.7b`. The first answer takes longer while Gemma loads. After that, Ollama keeps it for 30 minutes, and the calls do not wait for a reasoning trace. If Gemma cannot answer, the proxy tries `qwen3:1.7b` once. A search also waits for the booking desk. A `403` that names the local models means the call asked for a model other than Gemma or Qwen.
 - **Lesson 9 refuses search on the studio.**
-  The tool name the studio sends has to match the policy. Re-seed, then run `searchHotels` again. `ask_loyalty_desk` without a token is supposed to be refused.
+  The studio's check names each tool by its catalog id. Re-seed, then run `searchHotels` again. `ask_loyalty_desk` is supposed to be refused.
 - **Lesson 10 never shows a pending approval.**
   Human approval is only on the studio path. Use the `desk` server URL from lesson 9, not `hotels-mcp`, and call `ask_booking_desk`. Re-seed if the rule **Special requests on a booking wait for the front desk** is missing.
 - **Lesson 11 does not return 400.**

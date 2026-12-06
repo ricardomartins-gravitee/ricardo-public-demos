@@ -2,7 +2,7 @@
 # username before the @, which is the id the hotels API sends. The bookings he owns are the ones he may see.
 # The catalog import is what Policy Management picks: the MCP servers and their tools, the local models, and the
 # three agents. Sync brings the Access Management users and the three hosted agents in as principals.
-# guest and anonymous are the callers the studio names when a token is, or is not, on the request.
+# The studio's built-in check names a caller by the user on the request. It does not invent guest or anonymous.
 sync: access-management
 catalog:
   mcp-servers:
@@ -54,9 +54,3 @@ entities:
   - type: Action
     id: invoke
     attributes: {_displayName: Invoke}
-  - type: User
-    id: guest
-    attributes: {_displayName: Guest with a token}
-  - type: User
-    id: anonymous
-    attributes: {_displayName: Caller without a token}

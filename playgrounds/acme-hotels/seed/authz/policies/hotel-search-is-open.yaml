@@ -1,4 +1,6 @@
-# Search, the hotel and its reviews stay open. The studio asks this on every tools/call of those three
+# Search, the hotel, its reviews, and the booking desk stay open. The studio's built-in check sends the
+# catalog id of the tool, acme-hotels-api-mcp-server.searchhotels and acme-hotels-booking-desk.ask_booking_desk,
+# as both the action and the resource. The open plan names every caller as a user with no id.
 name: Hotel search is open
 status: DEPLOYED
 type: MCP
