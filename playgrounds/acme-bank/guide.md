@@ -421,6 +421,8 @@ The Hackathon sandbox team has $0.12 an hour: a few long answers use it all.
 
 Two stories are on after every seed. They use this chat. Lessons 1 to 6 are unchanged.
 
+The same three sit under the chat: **What is the balance of ACC-1001?**, **Move EUR 50, and wait for a person** and **Show the accounts of customer C-1001**. The buttons of the lessons stay in Commands.
+
 ### A customer asks, then a person decides
 
 Alice asks for her balance, then moves money between her own accounts. The move waits for a person.
