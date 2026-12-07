@@ -118,6 +118,9 @@ change with the label.
 | 5 | Cap what an agent may do | **Move EUR 600 through Ace** (`move-600-through-ace`) | Alice | The transfer, asked of Ace |
 | 5 | Cap what an agent may do | **Move EUR 600 yourself** (`move-600-yourself`) | Alice | The transfer, as the form's payment with no agent |
 | 6 | Cap what teams spend | **Spend the Hackathon budget** (`spend-hackathon-budget`) | | Up to four long answers of the Hackathon team, in Teams |
+| 7 | Industry stories | **Ask for my balance** (`ask-my-balance`) | Alice | The balance of ACC-1001, asked of Ace |
+| 7 | Industry stories | **Move EUR 50** (`move-eur-50`) | Alice | A transfer on the toolkit: one sentence in the chat, and the call waits for a person |
+| 7 | Industry stories | **Ask about another customer's account** (`staff-other-account`) | Sam | A staff question about customer C-1001, which is refused |
 
 `POST /api/commands/{id}/run` answers like `/api/chat` or `/api/send-money`. With no token for the person, a question
 through the gateway answers the gateway's refusal, `{error, who, rows}` with a `401`; a payment is a receipt that did

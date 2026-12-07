@@ -70,6 +70,7 @@ Everything here is a public demo value, for your machine only. The playground's 
 |---|---|---|---|
 | Alice and Bob, customers of the app | `alice@acme-bank.test`, `bob@acme-bank.test` | `HelloWorld@123` | `RICARDO_PUBLIC_DEMOS_ACME_BANK_DEMO_PASSWORD` |
 | Tina, teller | `tina@acme-bank.test` | `HelloWorld@123` | `RICARDO_PUBLIC_DEMOS_ACME_BANK_DEMO_PASSWORD` |
+| Sam, staff | `sam@acme-bank.test` | `HelloWorld@123` | `RICARDO_PUBLIC_DEMOS_ACME_BANK_DEMO_PASSWORD` |
 | Gamma and APIM consoles | `admin` | `admin` | `RICARDO_PUBLIC_DEMOS_ACME_BANK_APIM_PASSWORD` |
 | Access Management console | `admin` | `adminadmin` | `RICARDO_PUBLIC_DEMOS_ACME_BANK_AM_PASSWORD` |
 
@@ -111,9 +112,11 @@ An agent in production answers three questions. Each lesson belongs to one:
 |---|---|
 | What may it do? | 2 Protect the model, 3 Protect the tools, 4 Decide who may do what, 5 Cap what an agent may do |
 | What does it cost? | 6 Cap what teams spend |
-| What did it do? | 1 See everything, 7 Prove it |
+| What did it do? | 1 See everything, 8 Prove it |
 
 The lessons are in [`guide.md`](guide.md). The Lab UI shows it next to the running app and Gamma.
+
+Lesson 7 walks two stories the seed turns on. A customer asks for a balance, then moves money, and that move waits for a person. A staff question about another customer's account is refused. Both stay in the chat.
 
 ## Start the lessons over
 

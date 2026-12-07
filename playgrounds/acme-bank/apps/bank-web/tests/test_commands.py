@@ -20,6 +20,7 @@ TITLES = [
     (4, "Decide who may do what"),
     (5, "Cap what an agent may do"),
     (6, "Cap what teams spend"),
+    (7, "Industry stories"),
 ]
 LABELS = {
     1: [("Ask Ace about my accounts", "alice"), ("Ask Ace without the gateway", "alice")],
@@ -28,6 +29,7 @@ LABELS = {
     4: [("Read another customer's accounts", "bob")],
     5: [("Move EUR 600 through Ace", "alice"), ("Move EUR 600 yourself", "alice")],
     6: [("Spend the Hackathon budget", None)],
+    7: [("Ask for my balance", "alice"), ("Move EUR 50", "alice"), ("Ask about another customer's account", "sam")],
 }
 
 
@@ -49,7 +51,7 @@ class Catalog(AppCase):
 
     async def test_the_last_lesson_of_the_guide_has_no_command_and_so_no_group(self):
         """"Prove it" is read in Gamma: a title with nothing under it would be noise in the rail."""
-        self.assertNotIn(7, [group["id"] for group in await self.groups()])
+        self.assertNotIn(8, [group["id"] for group in await self.groups()])
 
     async def test_the_buttons_have_the_labels_the_guide_quotes_and_the_person_they_run_as(self):
         self.assertEqual({group["id"]: [(c["label"], c["persona"]) for c in group["commands"]] for group in await self.groups()}, LABELS)
@@ -59,7 +61,8 @@ class Catalog(AppCase):
         shape the Lab UI draws as a button."""
         ids = [c["id"] for group in await self.groups() for c in group["commands"]]
         self.assertEqual(ids, ["ask-ace-accounts", "ask-ace-direct", "leak-an-iban", "inject-a-prompt", "freeze-card-customer", "freeze-card-teller",
-                               "read-other-accounts", "move-600-through-ace", "move-600-yourself", "spend-hackathon-budget"])
+                               "read-other-accounts", "move-600-through-ace", "move-600-yourself", "spend-hackathon-budget",
+                               "ask-my-balance", "move-eur-50", "staff-other-account"])
         for one in ids:
             self.assertRegex(one, r"^[a-z0-9][a-z0-9-]*$")
 
@@ -73,6 +76,9 @@ class Catalog(AppCase):
         self.assertEqual(by_id["read-other-accounts"]["message"], "Show the accounts of customer C-1001")
         self.assertEqual(by_id["move-600-through-ace"]["message"], "Send 600 EUR from ACC-1001 to ACC-2001")
         self.assertEqual(by_id["move-600-yourself"]["transfer"], {"from_account": "ACC-1001", "to_account": "ACC-2001", "amount": 600})
+        self.assertEqual(by_id["ask-my-balance"]["message"], "What is the balance of ACC-1001?")
+        self.assertEqual(by_id["move-eur-50"]["transfer"], {"from_account": "ACC-1001", "to_account": "ACC-1002", "amount": 50})
+        self.assertEqual(by_id["staff-other-account"]["message"], "Show the accounts of customer C-1001")
         self.assertEqual((by_id["spend-hackathon-budget"]["team"], by_id["spend-hackathon-budget"]["kind"]), ("team-hackathon", "budget"))
 
     async def test_the_page_is_told_how_many_long_answers_the_budget_command_asks_for(self):
@@ -91,8 +97,8 @@ class Catalog(AppCase):
 
         for command in commands.COMMANDS.values():
             self.assertTrue(command.persona in PERSONAS or command.team in dict(TEAMS), command.id)
-        self.assertEqual(len(commands.COMMANDS), 10)
-        self.assertEqual(len({c.label for c in commands.COMMANDS.values()}), 10)
+        self.assertEqual(len(commands.COMMANDS), 13)
+        self.assertEqual(len({c.label for c in commands.COMMANDS.values()}), 13)
         self.assertEqual([c.id for c in commands.COMMANDS.values() if c.message == "Show my accounts and balances"], ["ask-ace-accounts", "ask-ace-direct"],
                          "one command asks the question through the gateway, the other asks it direct")
 
@@ -168,7 +174,7 @@ class Running(AppCase):
 
     async def test_the_buttons_of_an_answer_do_not_depend_on_the_command_that_asked_it(self):
         """Each hop is of its own call, so the same hops have the same buttons whichever command asked: nothing says which call a lesson is about."""
-        for command in ("ask-ace-accounts", "leak-an-iban", "inject-a-prompt", "freeze-card-customer", "freeze-card-teller", "read-other-accounts", "move-600-through-ace"):
+        for command in ("ask-ace-accounts", "leak-an-iban", "inject-a-prompt", "freeze-card-customer", "freeze-card-teller", "read-other-accounts", "move-600-through-ace", "ask-my-balance", "staff-other-account"):
             out = await self.run_command(command)
             for row in out["rows"]:
                 self.assertEqual([e["kind"] for e in row["evidence"]],
@@ -245,7 +251,7 @@ class WithoutAToken(AppCase):
     call, and that refusal is the answer, with its hop (the A2A proxy, 401) and its own Logs. A command signs nobody in. The same button is the 401 first and the answer
     once the person has signed in."""
 
-    THROUGH_THE_GATEWAY = ("ask-ace-accounts", "leak-an-iban", "inject-a-prompt", "freeze-card-customer", "freeze-card-teller", "read-other-accounts", "move-600-through-ace")
+    THROUGH_THE_GATEWAY = ("ask-ace-accounts", "leak-an-iban", "inject-a-prompt", "freeze-card-customer", "freeze-card-teller", "read-other-accounts", "move-600-through-ace", "ask-my-balance", "staff-other-account")
 
     async def ask(self, command: str = "ask-ace-accounts") -> httpx.Response:
         return await self.http.post(f"/api/commands/{command}/run", json={})
@@ -270,6 +276,11 @@ class WithoutAToken(AppCase):
         self.assertEqual((response.status_code, response.json()["error"]), (401, "Alice is not signed in."))
         self.assertNotIn("rows", response.json(), "no call was made: there is no hop of a call")
         self.assertEqual((self.world.direct_ace.log, self.world.ace.log, self.world.am.log), ([], [], []))
+
+    async def test_a_transfer_in_the_chat_is_not_sent_until_the_person_is_signed_in(self):
+        response = await self.ask("move-eur-50")
+        self.assertEqual((response.status_code, response.json()["error"]), (401, "Alice is not signed in."))
+        self.assertEqual((self.world.mcp.toolkit_log, self.world.ace.log), ([], []))
 
     async def test_a_payment_is_refused_by_the_mcp_proxy_the_same_way_with_its_own_hop(self):
         response = await self.ask("move-600-yourself")
@@ -456,3 +467,5 @@ class Holds(unittest.TestCase):
                 self.assertTrue(command.transfer and command.persona, command.id)
             if command.kind == commands.BUDGET:
                 self.assertTrue(command.team and not command.persona, command.id)
+            if command.kind == commands.CONFIRM:
+                self.assertTrue(command.message and command.transfer and command.persona, command.id)

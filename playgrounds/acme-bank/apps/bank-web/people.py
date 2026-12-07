@@ -24,6 +24,7 @@ PERSONAS = {p.id: p for p in (
     Persona("alice", "Alice Martin", "customer", "alice@acme-bank.test", "ACC-1001", "ACC-2001", 600, "C-1001", ("ACC-1001", "ACC-1002")),
     Persona("bob", "Bob Chen", "customer", "bob@acme-bank.test", "ACC-2001", "ACC-1001", 50, "C-2001", ("ACC-2001",)),
     Persona("tina", "Tina Torres", "teller", "tina@acme-bank.test", "ACC-1001", "ACC-2001", 50),
+    Persona("sam", "Sam Patel", "staff", "sam@acme-bank.test", "ACC-1001", "ACC-2001", 50),
 )}
 
 

@@ -16,6 +16,7 @@ tools:
 groups:
   customers: Customers
   tellers: Tellers
+  staff: Staff
 
 # The id is the local part of the username: an entity id cannot hold an "@", and the gateway builds the id of the user who
 # asks the same way. The attributes are the claims of the token, which the gateway sends with each request: where both
@@ -46,6 +47,13 @@ users:
       username: tina@acme-bank.test
       name: Tina Torres
       role: teller
+  - id: sam
+    group: staff
+    attributes:
+      _displayName: Sam Patel
+      username: sam@acme-bank.test
+      name: Sam Patel
+      role: staff
 
 # So that the Simulator can name Ace as the acting agent. Its id is made of the client id, as the gateway makes the id of the
 # agent it finds in a token

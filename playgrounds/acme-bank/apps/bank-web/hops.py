@@ -20,6 +20,7 @@ THE NAMING TABLE: one title for each kind of hop, "<actor> <verb> <object>". The
     tool       Ace called <tool>                                      MCP proxy          Trace, Logs, Decisions
                <Person> called <tool>                                                                  (a payment made with no agent)
                Someone not signed in called <tool>                                                     (the same, with no token: the gateway refuses it)
+    toolkit   <Person> called <tool>                                 Toolkit            none (the sentence in the thread is the confirmation)
     workspace  <Team> asked the AI workspace                          AI workspace       Trace, Logs, Spend
     llm        A developer asked the model                            LLM proxy          Trace, Logs   (the Developers key)
 
@@ -41,7 +42,8 @@ OUTCOMES = {
     "error": ("error", "Error"),
 }
 STATUS_OUTCOMES = {400: "blocked", 401: "unauthorized", 403: "denied", 429: "rate_limited"}
-SYSTEMS = {"a2a": "A2A proxy", "exchange": "Access Management", "tools": "MCP proxy", "llm": "LLM proxy", "tool": "MCP proxy", "workspace": "AI workspace"}
+SYSTEMS = {"a2a": "A2A proxy", "exchange": "Access Management", "tools": "MCP proxy", "llm": "LLM proxy", "tool": "MCP proxy",
+           "toolkit": "Toolkit", "workspace": "AI workspace"}
 NO_GATEWAY = "No gateway"
 NOBODY = "Someone not signed in"          # who asks when the call carries no token
 NO_TOKEN = "no token was sent"            # why the gateway refused it: the reason of the hop of a call that carried none
@@ -149,6 +151,14 @@ def asked_ace(person: Persona | None, *, gateway: bool, status: Any, ms: Any, tr
     said = f"Ace answered after the {calls} calls below." if calls > 1 else "Ace answered after the call below." if calls else "Ace answered."
     return hop("a2a", TITLES["a2a"].format(person=name_of(person)), outcome_of(status), ok=said, detail=detail,
                gateway=gateway, status=status, ms=ms, transaction_id=transaction_id, request_id=request_id)
+
+
+def toolkit(person: Persona | None, name: str, args: dict, outcome: str, detail: str, *, status: Any, ms: Any,
+            transaction_id: str | None, request_id: Any) -> dict:
+    """The person's own call of a tool on the toolkit. The thread shows the confirmation; this hop has no evidence to open."""
+    return hop("toolkit", TITLES["payment"].format(person=name_of(person), name=clip(name, 60)), outcome,
+               ok=detail or "The toolkit answered.", detail=detail, gateway=True, status=status, ms=ms,
+               facts=[fact("Asked", arguments(args), True)], name=name, transaction_id=transaction_id, request_id=request_id)
 
 
 def payment(person: Persona | None, name: str, args: dict, outcome: str, detail: str, *, gateway: bool, status: Any, ms: Any,

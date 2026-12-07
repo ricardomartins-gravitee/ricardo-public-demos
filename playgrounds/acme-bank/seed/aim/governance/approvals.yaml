@@ -1,5 +1,6 @@
 # 4.14 approval rules. A matching tools/call waits in Govern > Approvals only where the studio has human approval on.
-# A loan simulation waits for a teller. This platform's rules take no settings and no compliance file.
+# A loan simulation waits for a teller. A transfer waits for a person. This platform's rules take no settings and no
+# compliance file. The transfer rule is 120 seconds: the chat holds the question open until the person decides.
 rules:
   - name: A loan simulation waits for a teller
     description: simulate_loan waits for a teller before the toolkit answers
@@ -8,4 +9,12 @@ rules:
     approvers:
       - {user: admin}
     timeToDecideSeconds: 300
+    enabled: true
+  - name: A transfer waits for a person
+    description: transfer_funds waits for a person before the toolkit answers
+    tool: transfer_funds
+    when: []
+    approvers:
+      - {user: admin}
+    timeToDecideSeconds: 120
     enabled: true
