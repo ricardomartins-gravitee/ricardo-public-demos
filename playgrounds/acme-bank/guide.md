@@ -29,7 +29,7 @@ An agent in production answers three questions. Each lesson belongs to one:
 
 - **What may it do?** Lessons 2 to 5
 - **What does it cost?** Lesson 6
-- **What did it do?** Lessons 1 and 7
+- **What did it do?** Lessons 1 and 8
 
 ### The app and Gamma
 
@@ -52,9 +52,11 @@ Do the lessons in order.
 
 The seed also turns on six things the lessons leave as they are: a response guardrail, human approval on the toolkit, Ace's identity provider, the `look_up_branch` workflow, model failover, and the shared policy group **Read limits**. **Go further** shows each one.
 
+Lesson 7 walks two stories the seed also turns on. A customer asks for a balance, then moves money, and that move waits for a person. A staff question about another customer's account is refused. Both stay in this chat.
+
 ### Who is Alice?
 
-Alice and Bob are customers. Tina is a teller. All three are real users of *Access Management*, Gravitee's identity service.
+Alice and Bob are customers. Tina is a teller. Sam is staff, and may not read a customer's accounts. All four are real users of *Access Management*, Gravitee's identity service.
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"actorBkg": "#5f6270", "actorBorder": "#5f6270", "actorTextColor": "#ffffff", "actorLineColor": "#8a8a8a", "signalColor": "#8a8a8a", "lineColor": "#8a8a8a"}, "sequence": {"width": 76, "height": 40, "actorMargin": 4, "messageMargin": 32, "mirrorActors": false, "messageAlign": "left", "actorFontSize": 14, "messageFontSize": 13}}}%%
@@ -243,7 +245,7 @@ The safest way to keep Ace from doing it for a customer is not to offer it the t
 - Under **MCP METHOD FLOWS**, click the flow **Visible tools**.
 - Its only step, **MCP ACL**, is faded. Click it.
 - An *ACL*, access control list, says which role is offered which tool.
-- Its **Description** reads `Offers a teller every tool and a customer all but freeze_card`: that is the rule.
+- Its **Description** reads `Offers a teller every tool, a customer all but freeze_card, and staff the reads of an account`: that is the rule.
 
 ### Switch on
 
@@ -415,7 +417,60 @@ The Hackathon sandbox team has $0.12 an hour: a few long answers use it all.
 - The *budget* is the cap: at the limit, the gateway refuses.
 - The *router* makes the budget last: past half of it, a person moves to the cheaper model.
 
-## 7. Prove it
+## 7. Industry stories
+
+Two stories are on after every seed. They use this chat. Lessons 1 to 6 are unchanged.
+
+### A customer asks, then a person decides
+
+Alice asks for her balance, then moves money between her own accounts. The move waits for a person.
+
+### Try
+
+- Choose **Alice Martin** in the menu of who is asking and sign in, as you did in lesson 1.
+- Click [Ask for my balance](action:ask-my-balance).
+- Ace answers with the balance of ACC-1001.
+- In **Behind the answer**, the hop **Ace called get_balance** reads `200`.
+- Click [Move EUR 50](action:move-eur-50).
+- The page keeps **Ace is working** on that question. The move is held.
+- In Gamma, open **Govern** > **Approvals**. The transfer is waiting. Approve it. You have about two minutes.
+- The same thread then shows **Moved EUR 50 from ACC-1001 to ACC-1002.**
+- The hop **Alice called transfer_funds** reads `200`. Its badge says **Toolkit**.
+
+### Look
+
+- Open **Govern** > **Approval rules**. **A transfer waits for a person** matches the tool `transfer_funds`. The approver is `admin`. The rule gives two minutes to decide.
+- The rule holds a call only where human approval is on. That is **ACME Bank Toolkit**, at `http://localhost:8082/acme-bank/toolkit`.
+- **A loan simulation waits for a teller** still matches `simulate_loan` only.
+- Lesson 5's transfer goes to the MCP proxy. That proxy does not hold a call.
+
+### A staff question is refused
+
+Sam is staff. A question about another customer's account is refused. Tina, a teller, can still read one.
+
+### Try
+
+- Choose **Sam Patel** in the menu of who is asking and sign in.
+- Click [Ask about another customer's account](action:staff-other-account).
+- Ace says it is not allowed.
+- The hop **Ace called list_accounts** reads `403` and **Denied by policy**.
+- Click **Decisions** in that hop.
+- Open its **Reasons**. They name the rule: `Forbidden by policy 'Staff see no other customer account'`.
+
+### Look
+
+- In Gamma, open [ACME Bank MCP](http://localhost:8086/environments/default/aim/mcp-proxy/44ab2daf-d0e3-362c-8d88-2d741faf7eab/policy-studio), its **Policy Studio**.
+- Under **MCP METHOD FLOWS**, the flow **Staff accounts** stays on whether lesson 4's step is faded or not.
+- It judges a call whose role is `staff`. A customer and a teller stay on the flow **Authorization**.
+- In [Authorization Management](http://localhost:8086/environments/default/authz/policies), the policy **Staff see no other customer account** is deployed. It forbids `list_accounts`, `get_balance` and `list_transactions` when the role is `staff`.
+- **Tellers help every customer** still permits Tina those reads.
+
+### What you learned
+
+- A customer can ask for a balance in this chat, then move money, and that move waits for a person.
+- Staff are not tellers: a question about another customer's account is refused.
+
+## 8. Prove it
 
 Everything Ace did is on record, kept by the platform and not by Ace's own code.
 
@@ -458,7 +513,7 @@ To do the lessons again:
 
 ## Go further
 
-Each is optional and changes nothing. The six below are on after every seed, and Re-seed puts them back on. `RICARDO_PUBLIC_DEMOS_ACME_BANK_PROTECTIONS` switches the faded steps of lessons 2 to 6. These six stay on in both modes.
+Each is optional and changes nothing. The six below are on after every seed, and Re-seed puts them back on. `RICARDO_PUBLIC_DEMOS_ACME_BANK_PROTECTIONS` switches the faded steps of lessons 2 to 6. These six stay on in both modes. Lesson 7's transfer rule and the staff check stay on in both modes too.
 
 ### The response guardrail
 
@@ -477,8 +532,9 @@ Lesson 2's **ACME Bank prompt check** and **ACME Bank IBAN check** run on the re
 **ACME Bank Toolkit** is an MCP studio at `http://localhost:8082/acme-bank/toolkit`. Human approval is on.
 
 - In Gamma, open **Secure** > **MCP Proxies** > **ACME Bank Toolkit**. Human approval is enabled. The plan is **Bank users**.
-- The studio publishes `get_exchange_rate`, `simulate_loan` and `find_branches` from **ACME Bank MCP**, the Open API tools below, and the workflow `look_up_branch`.
+- The studio publishes `get_exchange_rate`, `simulate_loan`, `find_branches` and `transfer_funds` from **ACME Bank MCP**, the Open API tools below, and the workflow `look_up_branch`.
 - Open **Govern** > **Approval rules**. **A loan simulation waits for a teller** matches the tool `simulate_loan` on every MCP server that publishes that name. The approver is `admin`. The rule gives five minutes to decide. A studio with human approval on holds that call.
+- **A transfer waits for a person** matches `transfer_funds` the same way, and gives two minutes. Lesson 7 calls it on this toolkit. The loan rule is unchanged.
 - A call of that tool on the toolkit waits in **Govern** > **Approvals** until `admin` approves, edits or rejects it.
 - The deployed policy **Public tools for everyone signed in** permits `simulate_loan` for a signed-in caller. Where human approval is on, the rule holds the call until `admin` decides. Agent identity resolution attributes that call to the agent whose Access Management client the token names.
 - Ace's lessons call the MCP proxy at `http://localhost:8082/acme-bank/mcp`. Lesson 5's cap, **Agents move at most EUR 500**, forbids a transfer above EUR 500 on that proxy.
@@ -535,7 +591,7 @@ Lesson 2's **ACME Bank prompt check** and **ACME Bank IBAN check** run on the re
 - [ACME Bank LLM](http://localhost:8086/environments/default/aim/llm-proxy/00000000-0000-4000-8000-acb100000001/overview): its **Plans**, **AI Semantic Caching** and **Token Rate Limit**
 - In the app's **Developers** view, **Ask the cached FAQ twice** shows the cache and **Send x10** the rate limit
 - [ACME Bank MCP](http://localhost:8086/environments/default/aim/mcp-proxy/44ab2daf-d0e3-362c-8d88-2d741faf7eab/overview): its OAuth2 plan and the flow **Rate limit**
-- [Access Management console](http://localhost:8081): the domain `acme-bank`, with Alice, Bob and Tina, the applications that sign them in, and the agent application **Ace** (`ace-agent`)
+- [Access Management console](http://localhost:8081): the domain `acme-bank`, with Alice, Bob, Tina and Sam, the applications that sign them in, and the agent application **Ace** (`ace-agent`)
 
 ## If something does not work
 
@@ -555,6 +611,8 @@ Lesson 2's **ACME Bank prompt check** and **ACME Bank IBAN check** run on the re
   Is Ollama running? `ollama list` must show `qwen3:1.7b` and `qwen3:0.6b`. ACME Bank LLM retries a failed call once, on **ACME Bank Ollama failover**, whose model sends `qwen3:1.7b` to that same Ollama. A stopped Ollama fails the retry too.
 - **Where a loan simulation waits.**
   Ace uses the MCP proxy at `http://localhost:8082/acme-bank/mcp`. **A loan simulation waits for a teller** holds `simulate_loan` on **ACME Bank Toolkit**, at `http://localhost:8082/acme-bank/toolkit`.
+- **The transfer's confirmation never appears.**
+  Approve it in **Govern** > **Approvals** before the wait ends, about two minutes. Ace's other transfers use the MCP proxy and do not wait.
 - **Ace answers oddly, or the first answer is slow.**
   The model is small, and the first call after five idle minutes loads it. Click **Warm up** in **Presenter**, or click the button again.
 - **Every API answers `404` right after a start.**

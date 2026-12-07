@@ -8,13 +8,31 @@ supportedProtocolVersions: ["2025-03-26", "2025-06-18", "2025-11-25", "2026-07-2
 # The authorization check, run on every tool call: a call that no policy permits is denied. A tool of an MCP server is judged
 # by <server slug>.<tool>, whatever its alias; one made from the API, or a workflow, by the name a client sees. The
 # policies "Public tools for everyone signed in" and "Open API tools for everyone signed in" name those tools.
-# On 4.14 human approval is a studio switch: the approval rule for simulate_loan holds that tools/call here.
+# On 4.14 human approval is a studio switch: the approval rule for simulate_loan holds that tools/call here, and the
+# rule for transfer_funds holds that one too. A call is judged before it waits, so the check has to see the caller's
+# role and accounts, and the account and amount of a transfer. extractPayload on the plan is what puts those claims
+# on the token: without it the transfer is denied and never waits.
 # agentIdentityResolution attributes a call to the agent whose Access Management client the token names.
 fga: true
 authorization:
   agentIdentityResolution: true
   denyStatus: 403
   denyMessage: Not allowed by ACME Bank authorization policy
+  attributes:
+    - name: authz_account_id
+      value: "{#context.attributes['mcp_tool_name'] == 'transfer_funds' ? #jsonPath(#request.content, '$.params.arguments.from_account') : #jsonPath(#request.content, '$.params.arguments.account_id')}"
+    - name: authz_customer_id
+      value: "{#jsonPath(#request.content, '$.params.arguments.customer_id')}"
+    - name: authz_amount
+      value: "{#jsonPath(#request.content, '$.params.arguments.amount') != null ? T(java.lang.Math).min(T(java.lang.Math).ceil(#jsonPath(#request.content, '$.params.arguments.amount')), 1000000000000d).longValue() : null}"
+  subject:
+    role: "{#jsonPath(#context.attributes['oauth.payload'], '$.role')}"
+    customer_id: "{#jsonPath(#context.attributes['oauth.payload'], '$.customer_id')}"
+    accounts: "{#jsonPath(#context.attributes['oauth.payload'], '$.accounts')}"
+  context:
+    account_id: "{#context.attributes['authz_account_id']}"
+    customer_id: "{#context.attributes['authz_customer_id']}"
+    amount: "{#context.attributes['authz_amount']}"
 humanApproval:
   enabled: true
 
@@ -29,12 +47,14 @@ plan:
       introspectionEndpointMethod: POST
       clientId: acme-bank-mcp
       clientSecret: "${MCP_RESOURCE_SECRET}"
+      extractPayload: true          # the check reads role and accounts from the token; empty claims deny the transfer before it can wait
       scopes: []
 
 tools:
   - {server: ACME Bank MCP, tool: get_exchange_rate}
   - {server: ACME Bank MCP, tool: simulate_loan}
   - {server: ACME Bank MCP, tool: find_branches}
+  - {server: ACME Bank MCP, tool: transfer_funds}
   - {api: ACME Bank Open API, tool: listBranches, alias: list_branches}
   - {api: ACME Bank Open API, tool: getBranch, alias: get_branch}
   - {api: ACME Bank Open API, tool: listRates, alias: list_rates}

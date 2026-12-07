@@ -1,5 +1,5 @@
 name: acme-bank
-description: ACME Bank customers and tellers, the web app and Ace, its AI agent
+description: ACME Bank customers, tellers and staff, the web app and Ace, its AI agent
 
 # Sent as is to PATCH /domains/{id}
 settings:
@@ -63,6 +63,14 @@ users:
     additionalInformation:
       role: teller
       name: Tina Torres
+  - username: sam@acme-bank.test
+    email: sam@acme-bank.test
+    firstName: Sam
+    lastName: Patel
+    password: "${BANK_DEMO_PASSWORD}"
+    additionalInformation:
+      role: staff
+      name: Sam Patel
 
 groups:
   - name: customers
@@ -71,3 +79,6 @@ groups:
   - name: tellers
     description: ACME staff who help customers
     members: [tina@acme-bank.test]
+  - name: staff
+    description: ACME staff who may not read a customer's accounts
+    members: [sam@acme-bank.test]

@@ -38,6 +38,7 @@ class Settings:
     ace_url: str = "http://apim-gateway:8082/acme-bank/ace/"
     ace_direct_url: str = "http://bank-agent-direct:8000/"
     mcp_url: str = "http://apim-gateway:8082/acme-bank/mcp"
+    toolkit_url: str = "http://apim-gateway:8082/acme-bank/toolkit"   # the studio: a transfer there waits for a person
     mcp_direct_url: str = "http://bank-mcp:8000/"
     llm_url: str = "http://apim-gateway:8082/acme-bank/llm"
     gateway_url: str = "http://apim-gateway:8082"
@@ -75,6 +76,7 @@ class Settings:
             ace_url=_endpoint(read("ACE_URL", defaults.ace_url), "ACE_URL", "apim-gateway"),
             ace_direct_url=_endpoint(read("ACE_DIRECT_URL", defaults.ace_direct_url), "ACE_DIRECT_URL", "bank-agent-direct", "acme-bank-plus-agent-direct"),
             mcp_url=_endpoint(read("MCP_URL", defaults.mcp_url), "MCP_URL", "apim-gateway"),
+            toolkit_url=_endpoint(read("TOOLKIT_URL", defaults.toolkit_url), "TOOLKIT_URL", "apim-gateway"),
             mcp_direct_url=_endpoint(read("MCP_DIRECT_URL", defaults.mcp_direct_url), "MCP_DIRECT_URL", "bank-mcp", "acme-bank-plus-mcp"),
             llm_url=_endpoint(read("LLM_URL", defaults.llm_url), "LLM_URL", "apim-gateway"),
             gateway_url=_endpoint(read("GATEWAY_URL", defaults.gateway_url), "GATEWAY_URL", "apim-gateway"),

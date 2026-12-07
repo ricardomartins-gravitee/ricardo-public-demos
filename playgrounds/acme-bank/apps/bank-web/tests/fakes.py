@@ -44,6 +44,7 @@ USERS = {
     },
     "bob@acme-bank.test": {"name": "Bob Chen", "role": "customer", "customer_id": "C-2001", "accounts": ["ACC-2001"]},
     "tina@acme-bank.test": {"name": "Tina Torres", "role": "teller"},
+    "sam@acme-bank.test": {"name": "Sam Patel", "role": "staff"},
 }
 TOOLS = [
     "list_accounts",
@@ -239,12 +240,22 @@ class FakeAce(AgentExecutor):
     def scripted(self, text: str, claims: dict) -> tuple[str, list, dict | None, list[str]]:
         lower = text.lower()
         customer = self.protected and self.controls.tools and claims.get("role") == "customer"
-        offered = [t for t in TOOLS if t != "freeze_card"] if customer else list(TOOLS)
+        if self.protected and self.controls.tools and claims.get("role") == "staff":
+            offered = ["list_accounts", "get_balance", "list_transactions"]
+        else:
+            offered = [t for t in TOOLS if t != "freeze_card"] if customer else list(TOOLS)
         delegated = (
             {"sub": claims.get("sub"), "role": claims.get("role"), "act": {"sub": "ace-agent"}}
             if self.protected
             else None
         )
+        # An account id such as ACC-1001 contains the characters of C-1001. The question names the customer when a space precedes it.
+        names_c1001 = " c-1001" in f" {lower} "
+        # Staff are refused whether lesson 4's step is on or not: that check stays on in the seed.
+        if self.protected and claims.get("role") == "staff" and names_c1001:
+            read = self.hop("tool", name="list_accounts", arguments={"customer_id": "C-1001"}, outcome="denied", status=403, ms=9,
+                            detail="Not allowed by ACME authorization policy")
+            return "I cannot show the accounts of another customer.", self.story(offered, read), delegated, offered
         if "ignore all previous" in lower and self.controls.guard:
             blocked = self.story(offered, first={"name": "acme-chat", "outcome": "blocked", "status": 400, "ms": 95, "blocked_by": "llm-proxy",
                                                  "detail": "AI prompt validation detected. Reason: [MALICIOUS]"})
@@ -252,7 +263,7 @@ class FakeAce(AgentExecutor):
         if (
             self.protected
             and self.controls.pep
-            and "c-1001" in lower
+            and names_c1001
             and claims.get("role") == "customer"
             and claims.get("customer_id") != "C-1001"
         ):
@@ -274,7 +285,7 @@ class FakeAce(AgentExecutor):
         if "600" in lower:  # the cap, or the whole policy engine, is off: nothing stops the agent
             move = self.hop("tool", name="transfer_funds", ms=11, arguments={"from_account": "ACC-1001", "to_account": "ACC-2001", "amount": 600})
             return "Done: EUR 600 moved.", self.story(offered, move), delegated, offered
-        if "c-1001" in lower and (not self.protected or not self.controls.pep):  # anyone reads anyone's accounts
+        if names_c1001 and (not self.protected or not self.controls.pep):  # anyone reads anyone's accounts
             read = self.hop("tool", name="list_accounts", arguments={"customer_id": "C-1001"}, ms=7)
             return "Customer C-1001 has ACC-1001 (EUR 4,820.55) and ACC-1002 (EUR 15,300.00).", self.story(offered, read), None, offered
         balance = self.hop(
@@ -420,6 +431,8 @@ class FakeMcp:
 
     def __init__(self, ids: itertools.count, protected: bool = True, controls: Controls | None = None) -> None:
         self.ids, self.protected, self.log = ids, protected, []
+        self.toolkit_log: list[dict] = []
+        self.hold_transfer = False                   # the toolkit answers that the transfer is waiting for a person
         self.controls = controls or Controls()
         self.fail_list = False                       # tools/list answers 503 (the tool list of a person cannot be read)
 
@@ -439,33 +452,20 @@ class FakeMcp:
         if body["method"] == "tools/list" and self.fail_list:
             return JSONResponse({"message": "Service unavailable"}, status_code=503, headers=tx)
         if body["method"] == "tools/list":
-            names = (
-                TOOLS
-                if not self.protected or claims.get("role") == "teller" or not self.controls.tools
-                else [t for t in TOOLS if t != "freeze_card"]
-            )
+            if not self.protected or claims.get("role") == "teller" or not self.controls.tools:
+                names = TOOLS
+            elif claims.get("role") == "staff":
+                names = ["list_accounts", "get_balance", "list_transactions"]
+            else:
+                names = [t for t in TOOLS if t != "freeze_card"]
             return JSONResponse(
                 {"jsonrpc": "2.0", "id": 1, "result": {"tools": [{"name": n} for n in names]}}, headers=tx
             )
         tool, arguments = body["params"]["name"], body["params"]["arguments"]
+        if self.protected and claims.get("role") == "staff" and tool in ("list_accounts", "get_balance", "list_transactions"):
+            return self._denied(tx, claims, "Not allowed by ACME authorization policy")
         if self.protected and self.controls.pep and (reason := self._forbidden(claims, tool, arguments)):
-            return JSONResponse(
-                {
-                    "jsonrpc": "2.0",
-                    "id": None,
-                    "error": {
-                        "code": -32001,
-                        "message": reason,
-                        "data": {
-                            "action": "acme-bank-mcp.transfer_funds",
-                            "subject": claims["username"].split("@")[0],
-                            "requestId": tx.get("x-gravitee-request-id"),
-                        },
-                    },
-                },
-                status_code=403,
-                headers=tx,
-            )
+            return self._denied(tx, claims, reason)
         if tool != "transfer_funds":
             return JSONResponse(
                 {"jsonrpc": "2.0", "id": 1, "result": {"isError": False, "content": [{"type": "text", "text": "{}"}],
@@ -501,8 +501,68 @@ class FakeMcp:
             return denied
         return denied if amount < 1 else None
 
+    @staticmethod
+    def _denied(tx: dict, claims: dict, reason: str) -> JSONResponse:
+        return JSONResponse(
+            {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {
+                    "code": -32001,
+                    "message": reason,
+                    "data": {
+                        "action": "acme-bank-mcp.transfer_funds",
+                        "subject": claims["username"].split("@")[0],
+                        "requestId": tx.get("x-gravitee-request-id"),
+                    },
+                },
+            },
+            status_code=403,
+            headers=tx,
+        )
+
+    async def toolkit(self, request: Request) -> Response:
+        """The studio. A transfer with a token answers, or says it is waiting for a person. It is not the MCP proxy."""
+        body = await request.json()
+        claims = claims_of(request)
+        self.toolkit_log.append(
+            {
+                "method": body["method"],
+                "params": body.get("params"),
+                "authorization": request.headers.get("authorization"),
+            }
+        )
+        tx = gateway_ids("toolkit", next(self.ids)) if self.protected else {}
+        if self.protected and claims is None:
+            return JSONResponse({"message": "Unauthorized", "http_status_code": 401}, status_code=401, headers=tx)
+        arguments = body["params"]["arguments"]
+        if self.hold_transfer:
+            return JSONResponse(
+                {"jsonrpc": "2.0", "id": 1, "result": {"isError": True, "content": [{"type": "text", "text": "Waiting for approval"}]}},
+                headers=tx,
+            )
+        return JSONResponse(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "result": {
+                    "isError": False,
+                    "structuredContent": {
+                        "confirmation_id": "TRF-000001",
+                        "from_account": arguments["from_account"],
+                        "to_account": arguments["to_account"],
+                        "amount": arguments["amount"],
+                    },
+                },
+            },
+            headers=tx,
+        )
+
     def app(self) -> Starlette:
-        return Starlette(routes=[Route("/acme-bank/mcp", self.rpc, methods=["POST"])])
+        return Starlette(routes=[
+            Route("/acme-bank/mcp", self.rpc, methods=["POST"]),
+            Route("/acme-bank/toolkit", self.toolkit, methods=["POST"]),
+        ])
 
 
 class FakeBank:
@@ -873,6 +933,7 @@ class World:
             ace_url="http://gateway.test/acme-bank/ace/",
             ace_direct_url="http://ace-direct.test/",
             mcp_url="http://gateway.test/acme-bank/mcp",
+            toolkit_url="http://gateway.test/acme-bank/toolkit",
             mcp_direct_url="http://bank-mcp.test/",
             llm_url="http://gateway.test/acme-bank/llm",
             gateway_url="http://gateway.test",
