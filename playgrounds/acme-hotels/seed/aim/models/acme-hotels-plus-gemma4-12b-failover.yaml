@@ -1,0 +1,12 @@
+# Same upstream id as Gemma, on the failover source. The LLM proxy secondary endpoint remaps it to qwen3:1.7b.
+# Authz imports the primary by display name so this twin queryName is not picked twice.
+entityId: acme-hotels-plus-gemma4-12b-failover
+source: ACME Hotels Ollama failover
+definition:
+  name: ACME Hotels Gemma failover
+  queryName: gemma4:12b
+  family: gemma4
+  contextWindow: 262144
+  capabilities: [text, vision, audio, reasoning, function-calling]
+  pricing: {inputPer1M: 50, outputPer1M: 50, currency: USD}
+  description: Secondary endpoint for a failed gemma4:12b call; the proxy asks Ollama for qwen3:1.7b instead

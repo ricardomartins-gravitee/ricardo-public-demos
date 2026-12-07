@@ -1,0 +1,14 @@
+# The booking desk, registered from its card. On 4.14 admin sponsors it, and its identity is the client id of
+# ACME Hotels Access Management. Its calls to the hotels API go through the application Agent Management makes for it.
+entityId: acme-hotels-plus-booking-desk
+source: ACME Hotels
+url: ${BOOKING_CARD_URL}
+metadata:
+  riskClassification: limited
+sponsor:
+  user: admin
+identity:
+  provider: ACME Hotels Access Management
+  clientId: acme-hotels-booking-desk
+access:
+  - {api: ACME Hotels API, plan: AI Agent}

@@ -1,0 +1,16 @@
+# Providers of ACME Hotels LLMs from the catalog (AI Models > From catalog). Gamma rewrites the API endpoints from these.
+# Cloud models stay catalog-only (manual source + legacy providers when keys are set); nothing in the lessons routes to them.
+api: ACME Hotels LLMs
+providers:
+  - source: ACME Hotels Ollama
+    models:
+      - model: acme-hotels-plus-gemma4-12b
+        parametersOverride: '{"reasoning_effort":"none","keep_alive":"30m"}'
+      - {model: acme-hotels-plus-qwen3-1-7b}
+      - {model: acme-hotels-plus-qwen3-0-6b}
+  - source: ACME Hotels Ollama failover
+    credentials: {bearer: ollama}
+    secondary: true
+    models:
+      - model: acme-hotels-plus-gemma4-12b-failover
+        parametersOverride: '{"model":"qwen3:1.7b"}'

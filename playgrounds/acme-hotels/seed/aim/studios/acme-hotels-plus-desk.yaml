@@ -1,0 +1,27 @@
+# The hotels' tools and the booking-desk tool, under one endpoint. Open, so a client can list them without a token.
+# On 4.14 human approval is a studio switch: matching approval rules (seed/aim/governance) hold tools/call here.
+# The built-in authorization check runs before that hold. Listing tools stays open.
+name: ACME Hotels Desk
+description: Hotel search, hotel details, the hotels REST search, a guest's hotel lookup, the booking desk and the loyalty desk, as one MCP server
+contextPath: /acme-hotels-plus/desk
+supportedProtocolVersions: ["2025-03-26", "2025-06-18", "2025-11-25"]
+fga: true
+authorization:
+  agentIdentityResolution: true
+  denyStatus: 403
+  denyMessage: Not allowed by ACME Hotels authorization policy
+humanApproval:
+  enabled: true
+plan:
+  name: Open
+  security:
+    type: KEYLESS
+    configuration: {}
+tools:
+  - {server: ACME Hotels API MCP Server, tool: searchHotels}
+  - {server: ACME Hotels API MCP Server, tool: getHotelById}
+  - {server: ACME Hotels API MCP Server, tool: getHotelReviews}
+  - {api: ACME Hotels API, tool: searchHotels, alias: search_hotels}
+  - {workflow: look_up_hotel}
+  - {server: acme-hotels-booking-desk, tool: ask_booking_desk}
+  - {server: acme-hotels-booking-desk, tool: ask_loyalty_desk}

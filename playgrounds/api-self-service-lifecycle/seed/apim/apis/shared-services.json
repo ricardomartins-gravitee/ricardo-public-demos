@@ -92,7 +92,11 @@
           "userClaim": "sub"
         }
       }
-    ]
+    ],
+    "primaryOwner": {
+      "user": "api1",
+      "source": "memory"
+    }
   },
   "plans": [
     {
@@ -129,7 +133,7 @@
               "enabled": true,
               "policy": "shared-policy-group-policy",
               "configuration": {
-                "sharedPolicyGroupCrossId": "shared-services-subscriber-controls"
+                "sharedPolicyGroupId": "shared-services-subscriber-controls"
               }
             }
           ],
@@ -193,7 +197,7 @@
               "enabled": true,
               "policy": "shared-policy-group-policy",
               "configuration": {
-                "sharedPolicyGroupCrossId": "shared-services-subscriber-controls"
+                "sharedPolicyGroupId": "shared-services-subscriber-controls"
               }
             }
           ],
@@ -230,11 +234,5 @@
         }
       }
     }
-  ],
-  "x-gravitee": {
-    "primaryOwner": {
-      "source": "memory",
-      "sourceId": "api1"
-    }
-  }
+  ]
 }

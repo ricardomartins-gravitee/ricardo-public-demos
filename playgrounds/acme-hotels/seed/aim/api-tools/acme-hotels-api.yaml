@@ -1,0 +1,5 @@
+# searchHotels from the hotels REST API, as one tool of the catalog. The API is made by seed/apim and
+# publishes its OpenAPI page, which is where the tool comes from. The studio picks it as {api, tool}.
+api: ACME Hotels API
+operations:
+  - searchHotels
