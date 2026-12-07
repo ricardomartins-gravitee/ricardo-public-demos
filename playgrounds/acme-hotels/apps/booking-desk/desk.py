@@ -25,13 +25,13 @@ LOYALTY_A2A_TIMEOUT = int(os.environ.get("LOYALTY_A2A_TIMEOUT", "90"))
 CONCIERGE_CARD = {
     "name": "ACME Hotels Concierge",
     "version": "1.0.0",
-    "description": "The guest's assistant. It answers on the website, asks the booking desk to search hotels, and asks the loyalty desk in AWS for an offer.",
+    "description": "The guest's assistant. It answers on the website, asks the booking desk to search, book, change or cancel a stay, and asks the loyalty desk in AWS for an offer.",
     "supportedInterfaces": [{"url": "http://localhost:8082/hotel-agent/", "protocolBinding": "JSONRPC"}],
     "capabilities": {"streaming": True},
     "skills": [{
         "id": "guest-concierge",
         "name": "Guest concierge",
-        "description": "Talks to the guest and hands a hotel search to the booking desk.",
+        "description": "Talks to the guest and hands a hotel search, a booking, a date change or a cancellation to the booking desk.",
         "tags": ["hotel", "concierge"],
     }],
     "defaultInputModes": ["text/plain"],
@@ -40,7 +40,7 @@ CONCIERGE_CARD = {
 BOOKING_CARD = {
     "name": "ACME Hotels Booking Desk",
     "version": "1.0.0",
-    "description": "Searches hotels and reads a stay. The concierge asks it, through the gateway.",
+    "description": "Searches hotels, books a room, changes dates, cancels, and reads who is in tonight. The concierge asks it, through the gateway.",
     "supportedInterfaces": [{"url": "http://localhost:8082/booking-desk/", "protocolBinding": "JSONRPC"}],
     "capabilities": {"streaming": True},
     "skills": [{
@@ -63,8 +63,8 @@ TOOLS = [
     {
         "name": "ask_booking_desk",
         "description": (
-            "Ask the booking desk to search for hotels or to list the guest's bookings. "
-            "Pass the guest's request unchanged in question. Use this for any hotel search or for their bookings."
+            "Ask the booking desk to search for hotels, book a room, change dates, cancel, list tonight's rooms, "
+            "or list the guest's bookings. Pass the guest's request unchanged in question."
         ),
         "inputSchema": QUESTION,
     },
@@ -105,7 +105,7 @@ A stay can be moved once, at no charge, when the new dates are free. A second ch
 - The day before arrival: one night is kept.
 - The day of arrival: the stay is kept.
 
-The booking desk searches hotels and lists the signed-in guest's bookings. It exchanges that guest's token, and the gateway checks each booking.
+The booking desk searches hotels and lists the signed-in guest's bookings. It books a room, changes the dates and cancels, and each of those is a short confirmation in the chat. It also reads who is in which room tonight. It exchanges that guest's token, and the gateway checks each booking read.
 """
 GUEST_PRIVACY = """# ACME Hotels guest privacy
 
@@ -116,6 +116,7 @@ go to the booking desk, with the guest's token. The desk exchanges that token. T
 booking, including a booking read by its id. A loyalty offer for a booking goes to the loyalty desk with
 the same token. That desk exchanges it and reads only the bookings the gateway allows. A guest who is
 not signed in gets the loyalty program, not an offer on a booking, and no guest's booking.
+A card number in the chat is blocked before a model sees it. A booking or a date change comes back as a short confirmation in the same chat.
 """
 RESOURCES = [
     {

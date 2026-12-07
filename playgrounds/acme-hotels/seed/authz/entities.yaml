@@ -36,6 +36,26 @@ entities:
       username: john.doe@gravitee.io
       hotels: [grand-london, chateau-paris]
       bookings: [BK-0001, BK-0002]
+  # Mira books in the chat, Owen changes that stay, Nina cancels it. A new booking id is not in this list:
+  # a read is still filtered, and the confirmation is the write's own line.
+  - type: User
+    id: mira.santos
+    attributes:
+      _displayName: Mira Santos
+      username: mira.santos@gravitee.io
+      bookings: []
+  - type: User
+    id: owen.blake
+    attributes:
+      _displayName: Owen Blake
+      username: owen.blake@gravitee.io
+      bookings: []
+  - type: User
+    id: nina.cho
+    attributes:
+      _displayName: Nina Cho
+      username: nina.cho@gravitee.io
+      bookings: []
   - type: Booking
     id: BK-0001
     parents: [[Hotel, grand-london]]

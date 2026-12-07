@@ -1,0 +1,156 @@
+"""The guide's stay sentences book, change, cancel and read tonight, and the files say the same lines."""
+
+import json
+import unittest
+from base64 import urlsafe_b64encode
+from io import BytesIO
+from pathlib import Path
+
+import stories
+
+ROOT = Path(__file__).resolve().parents[3]
+GUIDE = (ROOT / "guide.md").read_text(encoding="utf-8")
+KNOWLEDGE = (ROOT / "seed/aim/knowledge/acme-hotels-plus-tonights-rooms.yaml").read_text(encoding="utf-8")
+DOMAIN = (ROOT / "seed/am/domain.yaml").read_text(encoding="utf-8")
+ENTITIES = (ROOT / "seed/authz/entities.yaml").read_text(encoding="utf-8")
+PROMPT = (ROOT / "seed/aim/guardrails/acme-hotels-plus-prompt-check.yaml").read_text(encoding="utf-8")
+ANSWER = (ROOT / "seed/aim/guardrails/acme-hotels-plus-answer-check.yaml").read_text(encoding="utf-8")
+CARD = r"(?:4\d{3}|5[1-5]\d{2})(?:[ -]?\d{4}){3}"
+BOOK = "Book the deluxe room at Le Château Paris from 2027-03-12 to 2027-03-15."
+SEARCH = "I need a room in Paris from 2027-03-12 to 2027-03-15."
+
+
+def token_for(email):
+    """A token whose payload is only the claim the desk reads. The signature is not checked."""
+    payload = urlsafe_b64encode(json.dumps({"email": email}).encode()).decode().rstrip("=")
+    return f"header.{payload}.sig"
+
+
+class Response:
+    def __init__(self, status, payload):
+        self.status = status
+        self._payload = json.dumps(payload).encode()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def read(self):
+        return self._payload
+
+
+def opener_for(status, payload, seen):
+    def opener(request, timeout):
+        seen["method"] = request.get_method()
+        seen["url"] = request.full_url
+        seen["authorization"] = request.get_header("Authorization")
+        seen["body"] = json.loads(request.data.decode()) if request.data else None
+        seen["timeout"] = timeout
+        if status >= 400:
+            from urllib.error import HTTPError
+            raise HTTPError(request.full_url, status, "no", hdrs=None, fp=BytesIO(json.dumps(payload).encode()))
+        return Response(status, payload)
+
+    return opener
+
+
+class Stories(unittest.TestCase):
+    def test_a_search_stays_with_the_model(self):
+        self.assertIsNone(stories.answer(SEARCH, token_for("mira.santos@gravitee.io"), rooms=[]))
+
+    def test_a_booking_is_one_confirmation(self):
+        seen = {}
+        text = stories.answer(BOOK, token_for("mira.santos@gravitee.io"),
+                              opener_for(201, {
+                                  "id": "BK-0009", "room_type": "deluxe", "hotel_name": "Le Château Paris",
+                                  "check_in": "2027-03-12", "check_out": "2027-03-15",
+                              }, seen), hotels_url="http://gateway/hotels")
+        self.assertEqual(text, "Booked BK-0009: deluxe at Le Château Paris, 2027-03-12 to 2027-03-15.")
+        self.assertEqual(seen["method"], "POST")
+        self.assertEqual(seen["url"], "http://gateway/hotels/bookings")
+        self.assertEqual(seen["body"]["hotel_id"], "chateau-paris")
+        self.assertEqual(seen["body"]["guest_name"], "Mira Santos")
+        self.assertEqual(seen["body"]["guest_email"], "mira.santos@gravitee.io")
+        self.assertEqual(seen["body"]["room_type"], "deluxe")
+        self.assertTrue(seen["authorization"].startswith("Bearer "))
+
+    def test_a_change_is_one_confirmation(self):
+        seen = {}
+        text = stories.answer(
+            "Change booking bk-0009 to 2027-03-14 through 2027-03-18.",
+            token_for("owen.blake@gravitee.io"),
+            opener_for(200, {
+                "id": "BK-0009", "room_type": "deluxe", "hotel_name": "Le Château Paris",
+                "check_in": "2027-03-14", "check_out": "2027-03-18",
+            }, seen), hotels_url="http://gateway/hotels")
+        self.assertEqual(text, "Changed BK-0009: deluxe at Le Château Paris, 2027-03-14 to 2027-03-18.")
+        self.assertEqual(seen["method"], "PATCH")
+        self.assertEqual(seen["url"], "http://gateway/hotels/bookings/BK-0009")
+        self.assertEqual(seen["body"], {"check_in": "2027-03-14", "check_out": "2027-03-18"})
+
+    def test_a_cancellation_is_one_confirmation(self):
+        seen = {}
+        text = stories.answer("Cancel booking BK-0009.", token_for("nina.cho@gravitee.io"),
+                              opener_for(200, {"id": "BK-0009", "hotel_name": "Le Château Paris"}, seen),
+                              hotels_url="http://gateway/hotels")
+        self.assertEqual(text, "Cancelled BK-0009 at Le Château Paris.")
+        self.assertEqual(seen["method"], "DELETE")
+        self.assertIsNone(seen["body"])
+
+    def test_an_unsigned_guest_is_asked_to_sign_in_and_no_call_is_made(self):
+        def opener(request, timeout):
+            raise AssertionError("unsigned")
+
+        self.assertEqual(stories.answer(BOOK, None, opener), "Sign in to book a room.")
+        self.assertEqual(stories.answer("Change booking BK-0009 to 2027-03-14 through 2027-03-18.", None, opener),
+                         "Sign in to change a booking.")
+        self.assertEqual(stories.answer("Cancel booking BK-0009.", None, opener), "Sign in to cancel a booking.")
+
+    def test_a_refused_token_is_the_sign_in_line(self):
+        text = stories.answer(BOOK, token_for("mira.santos@gravitee.io"),
+                              opener_for(403, {"message": "Access denied"}, {}), hotels_url="http://gateway/hotels")
+        self.assertEqual(text, "Sign in to book a room.")
+
+    def test_tonight_is_the_in_house_list(self):
+        rooms = stories.load_rooms()
+        text = stories.answer("Who is in which room tonight?", None, rooms=rooms)
+        self.assertEqual(text, stories.tonight_text(rooms))
+        self.assertIn("Elena Voss is in room 214 at The Grand London", text)
+        self.assertIn("Hugo March is in room 508 at Le Château Paris", text)
+        self.assertIn("Aiko Sato is in room 12 at Imperial Palace Hotel Tokyo", text)
+
+    def test_the_guide_and_the_seed_say_the_lines_the_desk_says(self):
+        tonight = stories.tonight_text(stories.load_rooms())
+        self.assertIn(SEARCH, GUIDE)
+        self.assertIn(BOOK, GUIDE)
+        self.assertIn("Change booking BK-0009 to 2027-03-14 through 2027-03-18.", GUIDE)
+        self.assertIn("Cancel booking BK-0009.", GUIDE)
+        self.assertIn("Who is in which room tonight?", GUIDE)
+        self.assertIn("Booked BK-0009: deluxe at Le Château Paris, 2027-03-12 to 2027-03-15.", GUIDE)
+        self.assertIn("Changed BK-0009: deluxe at Le Château Paris, 2027-03-14 to 2027-03-18.", GUIDE)
+        self.assertIn("Cancelled BK-0009 at Le Château Paris.", GUIDE)
+        self.assertIn(tonight, GUIDE)
+        self.assertIn(tonight, KNOWLEDGE)
+        for email in ("mira.santos@gravitee.io", "owen.blake@gravitee.io", "nina.cho@gravitee.io"):
+            self.assertIn(email, GUIDE)
+            self.assertIn(email, DOMAIN)
+            self.assertIn(email.split("@", 1)[0], ENTITIES)
+
+    def test_a_card_number_is_a_guardrail_and_not_a_story(self):
+        import re
+        self.assertIsNone(stories.answer("My card number is 4242 4242 4242 4242.", token_for("mira.santos@gravitee.io"),
+                                        rooms=[]))
+        self.assertIn(CARD, PROMPT)
+        self.assertIn(CARD, ANSWER)
+        pattern = re.compile(CARD)
+        self.assertIsNotNone(pattern.search("My card number is 4242 4242 4242 4242."))
+        self.assertIsNotNone(pattern.search("4242424242424242"))
+        self.assertIsNone(pattern.search("2027-03-12"))
+        self.assertIsNone(pattern.search("BK-0009"))
+        self.assertIn("4242 4242 4242 4242", GUIDE)
+
+
+if __name__ == "__main__":
+    unittest.main()

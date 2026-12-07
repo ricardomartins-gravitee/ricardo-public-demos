@@ -2,4 +2,4 @@
 name: ACME Hotels Booking Desk
 entityId: mcp-server.acme-hotels-booking-desk
 endpoint: ${BOOKING_DESK_MCP_URL}
-description: ask_booking_desk and ask_loyalty_desk, the prompts search-hotels and loyalty-offer, and the stay policy and guest privacy resources
+description: ask_booking_desk and ask_loyalty_desk, the prompts search-hotels and loyalty-offer, and the stay policy and guest privacy resources. A booking, a date change, a cancellation and tonight's rooms go through ask_booking_desk

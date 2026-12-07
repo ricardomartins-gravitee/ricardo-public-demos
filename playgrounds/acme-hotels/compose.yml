@@ -51,6 +51,15 @@ x-gravitee:
     - for: "ACME Hotels website: John Doe (guest)"
       username: john.doe@gravitee.io
       password: *demo-password
+    - for: "ACME Hotels website: Mira Santos (books a room)"
+      username: mira.santos@gravitee.io
+      password: *demo-password
+    - for: "ACME Hotels website: Owen Blake (changes the dates)"
+      username: owen.blake@gravitee.io
+      password: *demo-password
+    - for: "ACME Hotels website: Nina Cho (cancels the stay)"
+      username: nina.cho@gravitee.io
+      password: *demo-password
     - for: Gamma and API Management consoles
       username: admin
       password: *apim-password
@@ -120,8 +129,8 @@ services:
     environment:
       AGENT_SERVER_PORT: "8001" # The port it listens on
       AGENT_NAME: ACME Hotels Concierge # The name on its agent card
-      AGENT_DESCRIPTION: The guest's assistant. It answers on the website, asks the booking desk to search hotels, and asks the loyalty desk in AWS for an offer. # The description on its agent card
-      SYSTEM_PROMPT: "You are the ACME Hotels concierge. You do not search hotels and you do not list bookings. When the guest asks for a loyalty offer, points, or the loyalty desk, call ask_loyalty_desk and pass their words as question. For every other message, including a hotel or their bookings, call ask_booking_desk and pass their words unchanged as question. Never invent a hotel, a booking, or an offer." # Which tool it picks
+      AGENT_DESCRIPTION: The guest's assistant. It answers on the website, asks the booking desk to search, book, change or cancel a stay, and asks the loyalty desk in AWS for an offer. # The description on its agent card
+      SYSTEM_PROMPT: "You are the ACME Hotels concierge. You do not search hotels and you do not list bookings. When the guest asks for a loyalty offer, points, or the loyalty desk, call ask_loyalty_desk and pass their words as question. For every other message, including a hotel, a booking, a date change, a cancellation, who is in tonight, or their bookings, call ask_booking_desk and pass their words unchanged as question. Never invent a hotel, a booking, or an offer. When the desk's reply is one short confirmation, repeat that line." # Which tool it picks
       LLM_BASE_URL: http://apim-gateway:8082/llm-proxy # The LLM proxy
       LLM_MODEL: ollama:gemma4:12b # Provider and model on the LLM proxy
       LLM_TEMPERATURE: "0.3"
@@ -143,6 +152,10 @@ services:
     pull_policy: ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_PULL_POLICY:-missing}
     container_name: gio-acme-hotels-plus-booking
     restart: unless-stopped
+    entrypoint: ["python", "/acme-hotels-plus-booking/stories.py"] # A book, a date change, a cancellation and tonight are one line; every other sentence stays on the model
+    volumes:
+      - ./apps/booking/stories.py:/acme-hotels-plus-booking/stories.py:ro
+      - ./apps/booking/tonight.yaml:/acme-hotels-plus-booking/tonight.yaml:ro # Who is in which room tonight, the same lines as the knowledge document
     depends_on:
       acme-hotels-plus-backend:
         condition: service_healthy
@@ -155,8 +168,9 @@ services:
     environment:
       AGENT_SERVER_PORT: "8001" # The port it listens on
       AGENT_NAME: ACME Hotels Booking Desk # The name on its agent card
-      AGENT_DESCRIPTION: Searches hotels and reads a stay. The concierge asks it, through the gateway. # The description on its agent card
-      SYSTEM_PROMPT: "You are the ACME Hotels booking desk. Search hotels with searchHotels. Search the hotels REST API with search_hotels and a city. Read one hotel with getHotelById. Read reviews with getHotelReviews. When the guest names a city and a hotel id, call look_up_hotel with that city and hotelId: it searches the city, then reads that hotel. When the guest asks to see their bookings, call listBookings. Never invent a hotel, a price, a rating, or a booking. Reply with what the tool returned." # It searches, looks up one hotel, and lists bookings
+      AGENT_DESCRIPTION: Searches hotels, books a room, changes dates, cancels, and reads who is in tonight. The concierge asks it, through the gateway. # The description on its agent card
+      SYSTEM_PROMPT: "You are the ACME Hotels booking desk. Search hotels with searchHotels. Search the hotels REST API with search_hotels and a city. Read one hotel with getHotelById. Read reviews with getHotelReviews. When the guest names a city and a hotel id, call look_up_hotel with that city and hotelId: it searches the city, then reads that hotel. When the guest asks to see their bookings, call listBookings. When the guest asks to book, call createBooking. When the guest asks to change dates, call updateBooking. When the guest asks to cancel, call cancelBooking. A booking or a date change is one short confirmation: the booking id, the hotel and the dates. A cancellation is one short line. Never invent a hotel, a price, a rating, a room or a booking. Reply with what the tool returned." # It searches, looks up one hotel, lists bookings, and the stay stories answer before this prompt
+      HOTELS_API_URL: http://apim-gateway:8082/hotels # The hotels REST API on the gateway, where a booking, a date change and a cancellation are sent
       LLM_BASE_URL: http://apim-gateway:8082/llm-proxy # The LLM proxy
       LLM_MODEL: ollama:gemma4:12b # Provider and model on the LLM proxy
       LLM_TEMPERATURE: "0.3"
@@ -166,7 +180,7 @@ services:
       AM_CLIENT_SECRET: *agent-client-secret # RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_AGENT_CLIENT_SECRET
     labels:
       io.gravitee.name: Booking desk
-      io.gravitee.description: The agent that searches hotels when the concierge asks
+      io.gravitee.description: The agent that searches hotels, books, changes dates, cancels, and reads who is in tonight
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/.well-known/agent-card.json')"]

@@ -5,6 +5,8 @@ only call is the desk, so the exchange would happen one hop too soon. Replacing 
 the guest's token as it arrived. This process has no Access Management client.
 """
 
+import json
+
 SPEAKERS = {
     "ask_booking_desk": "booking",
     "ask_loyalty_desk": "loyalty",
@@ -19,6 +21,35 @@ def speaker_of(tool_name):
 def mark(speaker, text):
     """A prefix the website reads, then removes, to choose the agent's icon."""
     return f"[[acme-agent:{speaker}]]\n{text}"
+
+
+def confirmation_of(tool_messages):
+    """The desk's own line for a booking, a date change, a cancellation or tonight, when the tool result is one.
+
+    The concierge's model would otherwise rewrite that line. The chat keeps the desk's sentence.
+    """
+    for message in reversed(tool_messages or []):
+        if not isinstance(message, dict) or message.get("role") != "tool":
+            continue
+        text = _tool_text(message.get("content"))
+        if text.startswith(("Booked ", "Changed ", "Cancelled ", "Tonight:", "Sign in to ", "No booking ")):
+            return text
+    return None
+
+
+def _tool_text(content):
+    """The text inside an MCP tool result, or the content itself when it is already that text."""
+    if not isinstance(content, str):
+        return ""
+    try:
+        payload = json.loads(content)
+    except json.JSONDecodeError:
+        return content
+    if isinstance(payload, dict):
+        parts = payload.get("content")
+        if isinstance(parts, list) and parts and isinstance(parts[0], dict) and isinstance(parts[0].get("text"), str):
+            return parts[0]["text"]
+    return content if isinstance(payload, str) else ""
 
 
 def subject_token(authorization):
@@ -57,7 +88,8 @@ def install():
             mcp.last_tool_name = None
         text, tool_messages = await original_process(self, *args, **kwargs)
         tool = getattr(mcp, "last_tool_name", None)
-        return mark(speaker_of(tool), text), tool_messages
+        kept = confirmation_of(tool_messages)
+        return mark(speaker_of(tool), kept or text), tool_messages
 
     agent_main.MCPAgent.process = marked_process
 

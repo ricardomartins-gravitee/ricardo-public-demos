@@ -1,5 +1,6 @@
 """The concierge keeps the guest's bearer and does not read any other header."""
 
+import json
 import unittest
 
 import forward_subject_token as forward
@@ -19,6 +20,12 @@ class SubjectToken(unittest.TestCase):
 
     def test_a_reply_starts_with_the_speaker_the_website_reads(self):
         self.assertTrue(forward.mark("booking", "Le Chateau").startswith("[[acme-agent:booking]]\n"))
+
+    def test_a_booking_confirmation_is_kept_from_the_tool_result(self):
+        line = "Booked BK-0009: deluxe at Le Château Paris, 2027-03-12 to 2027-03-15."
+        payload = json.dumps({"content": [{"type": "text", "text": line}], "isError": False})
+        self.assertEqual(forward.confirmation_of([{"role": "tool", "content": payload}]), line)
+        self.assertIsNone(forward.confirmation_of([{"role": "tool", "content": "Two hotels in Paris."}]))
 
     def test_a_missing_or_other_header_is_none(self):
         self.assertIsNone(forward.subject_token(None))
