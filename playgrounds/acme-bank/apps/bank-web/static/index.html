@@ -75,6 +75,11 @@
           </header>
           <div class="conversation" id="conversation" role="log" aria-live="off" aria-label="Conversation"></div>
           <div class="dock">
+            <div class="suggestions" id="stories" aria-label="Industry stories">
+              <button type="button" class="btn suggestion" data-command="ask-my-balance" aria-label="What is the balance of ACC-1001?, as Alice">What is the balance of ACC-1001?</button>
+              <button type="button" class="btn suggestion" data-command="move-eur-50" aria-label="Move EUR 50, and wait for a person, as Alice">Move EUR 50, and wait for a person</button>
+              <button type="button" class="btn suggestion" data-command="staff-other-account" aria-label="Show the accounts of customer C-1001, as Sam">Show the accounts of customer C-1001</button>
+            </div>
             <div class="composer-box">
               <form class="composer" id="composer" autocomplete="off">
                 <label for="message" class="sr">Message to Ace</label>

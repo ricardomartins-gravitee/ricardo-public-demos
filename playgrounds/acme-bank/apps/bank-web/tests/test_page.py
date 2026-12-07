@@ -597,6 +597,17 @@ class Structure(AppCase):
     """How the screens are put together, read from the markup and the scripts: the first screen, the commands as a list, the closed card of a
     payment, the one control that moves, the keyboard."""
 
+    async def test_the_three_stories_are_buttons_under_the_chat(self):
+        page = (await self.http.get("/")).text
+        block = re.search(r'<div class="conversation" id="conversation".*?<div class="suggestions" id="stories"[^>]*>(.*?)</div>\s*<div class="composer-box">', page, re.DOTALL)
+        self.assertIsNotNone(block, "the stories sit under the conversation and above the composer")
+        found = re.findall(r'<button type="button" class="btn suggestion" data-command="([^"]+)" aria-label="([^"]+)">([^<]+)</button>', block.group(1))
+        self.assertEqual(found, [
+            ("ask-my-balance", "What is the balance of ACC-1001?, as Alice", "What is the balance of ACC-1001?"),
+            ("move-eur-50", "Move EUR 50, and wait for a person, as Alice", "Move EUR 50, and wait for a person"),
+            ("staff-other-account", "Show the accounts of customer C-1001, as Sam", "Show the accounts of customer C-1001"),
+        ])
+
     async def test_a_payment_is_a_mode_of_the_composer_and_its_box_is_never_a_dead_one(self):
         page = (await self.http.get("/")).text
         switch = re.search(r'<div class="modes" id="modes" role="radiogroup".*?</div>', page, re.DOTALL).group(0)
