@@ -50,6 +50,8 @@ Lessons 2 to 6 have the same four beats:
 
 Do the lessons in order.
 
+The seed also turns on six things the lessons leave as they are: a response guardrail, human approval on the toolkit, Ace's identity provider, the `look_up_branch` workflow, model failover, and the shared policy group **Read limits**. **Go further** shows each one.
+
 ### Who is Alice?
 
 Alice and Bob are customers. Tina is a teller. All three are real users of *Access Management*, Gravitee's identity service.
@@ -219,6 +221,7 @@ An IBAN can leave the bank, and a *prompt injection* (a message telling the mode
 - A policy changes a call without changing the agent.
 - The injection is stopped by a guardrail that matches that one sentence. A detector misses other prompts: what the agent may do must hold when it fails.
 - The IBAN is not a refusal. Ace still answers, and the model is asked the question with that IBAN replaced by `[REDACTED]`.
+- **ACME Bank answer check** blocks an answer that contains an AWS access-key shape (`AKIA` and 16 letters or digits). It runs on the response, after the proxy's own response steps. **Go further** shows where it is attached.
 
 ## 3. Protect the tools
 
@@ -431,7 +434,7 @@ Everything Ace did is on record, kept by the platform and not by Ace's own code.
 
 The Agent Accountability Framework asks six questions of every agent. You have the answers:
 
-- **Identity**: who are you? Ace has its own, in [Agent Identity](http://localhost:8086/environments/default/aim/agents) > **Ace**. Its token names the user and the **Acting agent**: the hop **Ace got a token for Alice** shows it.
+- **Identity**: who are you? Ace has its own card, in [Agent Identity](http://localhost:8086/environments/default/aim/agents) > **Ace**. The card names the provider **ACME Bank Access Management** and the client id `ace-agent`. That provider's issuer is `http://localhost:8092/acme-bank/oidc`. In Access Management, the application **Ace** is a hosted delegated agent (`HOSTED_DELEGATED`) with that client id. Ace's token names the user and the **Acting agent**: the hop **Ace got a token for Alice** shows it.
 - **Sponsor**: who answers for you? Dana, the platform lead.
 - **Role**: what are you here to do? Ace helps customers and tellers with their accounts, within a token budget: the plan **Ace agent**.
 - **Authority**: what can you see, and what can you do? The tools offered to a role, the policies **Decisions** names, EUR 500.
@@ -455,7 +458,64 @@ To do the lessons again:
 
 ## Go further
 
-Each is optional and changes nothing.
+Each is optional and changes nothing. The six below are on after every seed, and Re-seed puts them back on. `RICARDO_PUBLIC_DEMOS_ACME_BANK_PROTECTIONS` switches the faded steps of lessons 2 to 6. These six stay on in both modes.
+
+### The response guardrail
+
+Lesson 2's **ACME Bank prompt check** and **ACME Bank IBAN check** run on the request. **ACME Bank answer check** runs on the response.
+
+- In Gamma, open **Secure** > **Guardrails**.
+- **ACME Bank prompt check** is phase Request. Its policy **Block prompt injection** blocks a question that contains `ignore all previous instructions`.
+- **ACME Bank IBAN check** is phase Request. Its policy **Mask the lesson IBAN** redacts the IBAN of **Leak an IBAN**.
+- **ACME Bank answer check** is phase Response. Its policy **Block AWS access keys in answers** blocks an answer that contains an access-key shape: `AKIA` and then 16 letters or digits.
+- Open [ACME Bank LLM](http://localhost:8086/environments/default/aim/llm-proxy/00000000-0000-4000-8000-acb100000001/overview), then **Design** > **Guardrails**. The request phase lists the IBAN check and the prompt check. The response phase lists the answer check.
+- The answer check runs after the proxy's own response steps. Those steps include **PII Filtering** on the answer, which stays on when the lesson's request steps are faded.
+- All three guardrails are deployed on every seed, including while the faded flow steps of lesson 2 stay off.
+
+### A loan simulation waits for a teller
+
+**ACME Bank Toolkit** is an MCP studio at `http://localhost:8082/acme-bank/toolkit`. Human approval is on.
+
+- In Gamma, open **Secure** > **MCP Proxies** > **ACME Bank Toolkit**. Human approval is enabled. The plan is **Bank users**.
+- The studio publishes `get_exchange_rate`, `simulate_loan` and `find_branches` from **ACME Bank MCP**, the Open API tools below, and the workflow `look_up_branch`.
+- Open **Govern** > **Approval rules**. **A loan simulation waits for a teller** matches the tool `simulate_loan` on every MCP server that publishes that name. The approver is `admin`. The rule gives five minutes to decide. A studio with human approval on holds that call.
+- A call of that tool on the toolkit waits in **Govern** > **Approvals** until `admin` approves, edits or rejects it.
+- The deployed policy **Public tools for everyone signed in** permits `simulate_loan` for a signed-in caller. Where human approval is on, the rule holds the call until `admin` decides. Agent identity resolution attributes that call to the agent whose Access Management client the token names.
+- Ace's lessons call the MCP proxy at `http://localhost:8082/acme-bank/mcp`. Lesson 5's cap, **Agents move at most EUR 500**, forbids a transfer above EUR 500 on that proxy.
+
+### Ace's identity provider
+
+- In Gamma, open **Agent Identity**. **ACME Bank Access Management** is the provider. Its issuer is `http://localhost:8092/acme-bank/oidc`.
+- Open [Ace](http://localhost:8086/environments/default/aim/agents). The card's identity is that provider and the client id `ace-agent`.
+- In the [Access Management console](http://localhost:8081), the domain `acme-bank` has the application **Ace**: type agent, kind `HOSTED_DELEGATED`, client id `ace-agent`. Token exchange on the domain allows delegation and refuses impersonation.
+- On the toolkit, agent identity resolution is on, so a token that names `ace-agent` is Ace's call.
+
+### The branch lookup
+
+`look_up_branch` is a workflow on the toolkit. It calls **ACME Bank Open API** twice: `listBranches` for a city, then `getBranch` for the branch the caller named.
+
+- The inputs are `city` and `branchId`. For Paris the branch ids are `paris-opera` and `paris-bastille`.
+- The same API is also published as `list_branches`, `get_branch`, `list_rates` and `get_rate`.
+- The deployed policy **Open API tools for everyone signed in** permits those four tools and `look_up_branch` for a signed-in caller.
+- The eight tools of lesson 1 are **ACME Bank MCP**, which Ace calls. `find_branches` is the one that lists branches there. `look_up_branch` is the toolkit workflow.
+
+### Model failover
+
+**ACME Bank LLM** has failover on: one retry, and a failure goes to the secondary endpoint.
+
+- In Gamma, open **Models**. **ACME Bank Ollama** (kind custom, no authentication) holds **ACME Bank Qwen3 1.7B** (`qwen3:1.7b`, alias `acme-chat`) and **ACME Bank Qwen3 0.6B** (`qwen3:0.6b`, alias `acme-lite`).
+- **ACME Bank Ollama failover** is a second source on the same Ollama URL. Gamma keeps one custom kind, so this source uses the Mistral template and a bearer token Ollama ignores. It holds **ACME Bank Qwen3 1.7B failover**, which sends `qwen3:1.7b`.
+- Open [ACME Bank LLM](http://localhost:8086/environments/default/aim/llm-proxy/00000000-0000-4000-8000-acb100000001/overview). The endpoints come from the catalog: primary **ACME Bank Ollama**, secondary **ACME Bank Ollama failover**. Failover is on, with one retry, and a failure goes to the next endpoint.
+- Lesson 6 routes the workspace **ACME Bank Teams** between `smart` (`qwen3:1.7b`) and `lite` (`qwen3:0.6b`) from the budget. That router is the workspace. Failover is the retry on **ACME Bank LLM**.
+
+### Read limits
+
+**Read limits** is one shared policy group: reads only, 60 calls a minute, and 5000 calls a day.
+
+- In Gamma, open **Settings** > **Gateway** > **Shared policy groups** > **Read limits**.
+- **Reads only** allows GET, HEAD and OPTIONS. Other methods are refused.
+- **60 calls a minute** and **5000 calls a day** add the limit headers.
+- **ACME Bank Open API** (`/acme-bank/open/`) and **ACME Bank directory** (`/acme-bank/directory/`) use that group on the plan **Open**, in the flow **Read limits**. The plan has no key. The directory serves the same public reads on the second path.
 
 ### The delegated token
 
@@ -475,7 +535,7 @@ Each is optional and changes nothing.
 - [ACME Bank LLM](http://localhost:8086/environments/default/aim/llm-proxy/00000000-0000-4000-8000-acb100000001/overview): its **Plans**, **AI Semantic Caching** and **Token Rate Limit**
 - In the app's **Developers** view, **Ask the cached FAQ twice** shows the cache and **Send x10** the rate limit
 - [ACME Bank MCP](http://localhost:8086/environments/default/aim/mcp-proxy/44ab2daf-d0e3-362c-8d88-2d741faf7eab/overview): its OAuth2 plan and the flow **Rate limit**
-- [Access Management console](http://localhost:8081): the domain `acme-bank`, with Alice, Bob and Tina, and the applications that sign them in
+- [Access Management console](http://localhost:8081): the domain `acme-bank`, with Alice, Bob and Tina, the applications that sign them in, and the agent application **Ace** (`ace-agent`)
 
 ## If something does not work
 
@@ -492,7 +552,9 @@ Each is optional and changes nothing.
 - **The app says the browser blocked the sign-in window.**
   Allow pop-ups for this page, then sign in again.
 - **Ace got no answer from the model.**
-  Is Ollama running? `ollama list` must show `qwen3:1.7b` and `qwen3:0.6b`.
+  Is Ollama running? `ollama list` must show `qwen3:1.7b` and `qwen3:0.6b`. ACME Bank LLM retries a failed call once, on **ACME Bank Ollama failover**, whose model sends `qwen3:1.7b` to that same Ollama. A stopped Ollama fails the retry too.
+- **Where a loan simulation waits.**
+  Ace uses the MCP proxy at `http://localhost:8082/acme-bank/mcp`. **A loan simulation waits for a teller** holds `simulate_loan` on **ACME Bank Toolkit**, at `http://localhost:8082/acme-bank/toolkit`.
 - **Ace answers oddly, or the first answer is slow.**
   The model is small, and the first call after five idle minutes loads it. Click **Warm up** in **Presenter**, or click the button again.
 - **Every API answers `404` right after a start.**
