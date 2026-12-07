@@ -92,7 +92,11 @@
           "userClaim": "sub"
         }
       }
-    ]
+    ],
+    "primaryOwner": {
+      "user": "api1",
+      "source": "memory"
+    }
   },
   "plans": [
     {
@@ -230,11 +234,5 @@
         }
       }
     }
-  ],
-  "x-gravitee": {
-    "primaryOwner": {
-      "source": "memory",
-      "sourceId": "api1"
-    }
-  }
+  ]
 }

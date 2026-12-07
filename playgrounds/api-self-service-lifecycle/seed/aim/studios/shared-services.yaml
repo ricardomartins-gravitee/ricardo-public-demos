@@ -1,8 +1,8 @@
 name: Shared Services tools
 description: List and read shared services, for an approved agent
 primaryOwner:
+  user: api1
   source: memory
-  sourceId: api1
 contextPath: /shared-services-tools/
 supportedProtocolVersions: ["2025-11-25", "2026-07-28"]
 fga: false
