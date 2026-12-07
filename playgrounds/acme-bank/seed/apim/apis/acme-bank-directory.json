@@ -1,0 +1,117 @@
+{
+  "api": {
+    "definitionVersion": "V4",
+    "type": "PROXY",
+    "id": "00000000-0000-4000-8000-acb400000001",
+    "name": "ACME Bank directory",
+    "apiVersion": "1.0",
+    "description": "The same public bank reads as ACME Bank Open API, on another path, with the same shared policy group",
+    "state": "STARTED",
+    "lifecycleState": "PUBLISHED",
+    "visibility": "PUBLIC",
+    "labels": [
+      "acme-bank"
+    ],
+    "tags": [],
+    "listeners": [
+      {
+        "type": "HTTP",
+        "paths": [
+          {
+            "path": "/acme-bank/directory/",
+            "overrideAccess": false
+          }
+        ],
+        "pathMappings": [],
+        "entrypoints": [
+          {
+            "type": "http-proxy",
+            "qos": "AUTO",
+            "configuration": {}
+          }
+        ]
+      }
+    ],
+    "endpointGroups": [
+      {
+        "name": "default-group",
+        "type": "http-proxy",
+        "loadBalancer": {
+          "type": "ROUND_ROBIN"
+        },
+        "sharedConfiguration": "{\"http\": {\"version\": \"HTTP_1_1\", \"connectTimeout\": 3000, \"readTimeout\": 10000, \"idleTimeout\": 60000, \"maxConcurrentConnections\": 20, \"keepAlive\": true, \"keepAliveTimeout\": 30000, \"pipelining\": false, \"useCompression\": true, \"followRedirects\": false, \"propagateClientAcceptEncoding\": false, \"propagateClientHost\": false}, \"proxy\": {\"enabled\": false, \"useSystemProxy\": false}, \"ssl\": {\"trustAll\": false, \"hostnameVerifier\": true, \"trustStore\": {\"type\": \"\"}, \"keyStore\": {\"type\": \"\"}}}",
+        "endpoints": [
+          {
+            "name": "bank-api",
+            "type": "http-proxy",
+            "weight": 1,
+            "inheritConfiguration": true,
+            "configuration": {
+              "target": "${BANK_API_URL}"
+            },
+            "services": {},
+            "secondary": false,
+            "tenants": []
+          }
+        ],
+        "services": {}
+      }
+    ],
+    "flowExecution": {
+      "mode": "DEFAULT",
+      "matchRequired": false
+    },
+    "flows": [],
+    "analytics": {
+      "enabled": true
+    }
+  },
+  "plans": [
+    {
+      "definitionVersion": "V4",
+      "id": "00000000-0000-4000-8000-acb4000a0001",
+      "name": "Open",
+      "description": "No key, no token",
+      "mode": "STANDARD",
+      "type": "API",
+      "status": "PUBLISHED",
+      "validation": "AUTO",
+      "order": 1,
+      "tags": [],
+      "characteristics": [],
+      "excludedGroups": [],
+      "commentRequired": false,
+      "flows": [
+        {
+          "name": "Read limits",
+          "enabled": true,
+          "selectors": [
+            {
+              "type": "HTTP",
+              "path": "/",
+              "pathOperator": "STARTS_WITH"
+            }
+          ],
+          "request": [
+            {
+              "name": "Read limits",
+              "description": "The shared policy group: reads only, 60 calls a minute, and 5000 calls a day",
+              "enabled": true,
+              "policy": "shared-policy-group-policy",
+              "configuration": {
+                "sharedPolicyGroupId": "acme-bank-read-limits"
+              }
+            }
+          ],
+          "response": [],
+          "subscribe": [],
+          "publish": []
+        }
+      ],
+      "security": {
+        "type": "KEY_LESS",
+        "configuration": {}
+      }
+    }
+  ]
+}
