@@ -15,7 +15,10 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 HOTELS_API = os.environ.get("HOTELS_API_URL", "http://apim-gateway:8082/hotels").rstrip("/")
+AUTHZ_URL = os.environ.get(
+    "AUTHZ_URL", "http://apim-gateway:8082/hotels-authz/access/v1/evaluation")
 TONIGHT_FILE = Path(__file__).with_name("tonight.yaml")
+GUEST_REFUSED = "A guest cannot see who is in tonight."
 
 # The part before @ is the id Authorization Management uses. John stays for the earlier lessons.
 GUESTS = {
@@ -105,6 +108,41 @@ def tonight_text(rooms):
     return "Tonight: " + ". ".join(room_line(room) for room in rooms) + "."
 
 
+def subject_id(token):
+    """The Authorization Management id of the signed-in user, the part of the email before @."""
+    guest = guest_of(token)
+    if guest is None:
+        return None
+    return guest[1].split("@", 1)[0]
+
+
+def may_see_tonight(token, opener, authz_url):
+    """Whether Authorization Management permits this sign-in to see who is in tonight.
+
+    A missing sign-in, a refused decision, and a call that does not answer are a refusal.
+    """
+    user_id = subject_id(token)
+    if user_id is None:
+        return False
+    try:
+        status, payload = call("POST", authz_url, token, {
+            "subject": {"type": "User", "id": user_id},
+            "resource": {"type": "InHouse", "id": "tonight"},
+            "action": {"name": "see_tonight"},
+            "context": {},
+        }, opener)
+    except OSError:
+        return False
+    return status == 200 and isinstance(payload, dict) and payload.get("decision") is True
+
+
+def tonight(token, opener, authz_url, rooms):
+    """The in-house line when the desk is signed in, or the refusal a guest gets."""
+    if not may_see_tonight(token, opener, authz_url):
+        return GUEST_REFUSED
+    return tonight_text(rooms)
+
+
 def call(method, url, token, body, opener):
     """(status, JSON) from the hotels API on the gateway. A transport error is raised."""
     data = None if body is None else json.dumps(body).encode()
@@ -189,10 +227,11 @@ def cancel(token, booking_id, opener, hotels_url):
     return f"Cancelled {payload['id']} at {payload['hotel_name']}."
 
 
-def answer(message, token, opener=urlopen, hotels_url=None, rooms=None):
+def answer(message, token, opener=urlopen, hotels_url=None, authz_url=None, rooms=None):
     """The one line for a story sentence, or none when the model should answer."""
     text = " ".join((message or "").split())
     base = (hotels_url or HOTELS_API).rstrip("/")
+    decision = authz_url or AUTHZ_URL
     booked = BOOK.match(text)
     if booked:
         return book(token, booked.group(1), booked.group(2), booked.group(3), booked.group(4), opener, base)
@@ -203,7 +242,7 @@ def answer(message, token, opener=urlopen, hotels_url=None, rooms=None):
     if cancelled:
         return cancel(token, cancelled.group(1).upper(), opener, base)
     if TONIGHT.match(text):
-        return tonight_text(rooms if rooms is not None else load_rooms())
+        return tonight(token, opener, decision, rooms if rooms is not None else load_rooms())
     return None
 
 

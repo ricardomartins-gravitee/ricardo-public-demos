@@ -1,0 +1,9 @@
+# Who is in tonight. The booking desk asks Authorization Management and repeats the decision.
+# The desk is permitted. A guest is not, so the same question is refused.
+name: Only the desk sees who is in tonight
+status: DEPLOYED
+type: API
+policy: |
+  @id("Only the desk sees who is in tonight")
+  permit (principal, action == Action::"see_tonight", resource == InHouse::"tonight")
+    when { principal == User::"front.desk" };

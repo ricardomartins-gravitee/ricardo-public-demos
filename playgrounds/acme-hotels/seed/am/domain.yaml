@@ -52,3 +52,9 @@ users:
     firstName: Nina
     lastName: Cho
     password: "${DEMO_PASSWORD}"
+  # The desk. The same password. Only this sign-in may see who is in tonight.
+  - username: front.desk@gravitee.io
+    email: front.desk@gravitee.io
+    firstName: Front
+    lastName: Desk
+    password: "${DEMO_PASSWORD}"

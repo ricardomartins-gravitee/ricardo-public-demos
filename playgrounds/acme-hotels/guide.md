@@ -37,7 +37,7 @@ The hexagons are the Gravitee *gateway*. It has a *proxy* for each kind of traff
 - The chat is on the right. The buttons under it send the sentences of lessons 1, 3, 4 and 8.
 - The first tab is the hotel website, and **Open ACME Hotels** opens it in its own window. **Gamma Console** is the next tab. **APIM Console** is the last tab. Sign in to either console with `admin` / `admin`. In the APIM Console, the APIs of the story are **ACME Hotels API**, **ACME Hotels API MCP Server**, **ACME Hotels LLMs**, **Hotel AI Agent**, **Booking Desk Agent**, **Loyalty Desk Agent** and **ACME Hotels Authorization**.
 
-Do the lessons in order. Lessons 13 to 17 use the same chat: a guest books a room, a second guest changes those dates, a third cancels, the desk reads who is in tonight, and a card number is blocked. A booking or a date change is one short confirmation in that thread. There is no booking page.
+Do the lessons in order. Lessons 13 to 17 use the same chat: a guest books a room, a second guest changes those dates, a third cancels, only the desk can see who is in tonight, and a card number is blocked. A guest who asks who is in tonight is refused. A booking or a date change is one short confirmation in that thread. There is no booking page.
 
 ## 1. Cache similar questions
 
@@ -193,8 +193,8 @@ In the **Gamma Console** tab, open **Agent Management** and these sections:
 - **Credentials** and **Providers**: Gemini, OpenAI and Anthropic appear when their keys are set. Local Ollama is a **model source**, not a legacy provider.
 - **Models**: **ACME Hotels Ollama** (kind custom) holds the three local models. **ACME Hotels Ollama failover** is a second OpenAI-shaped source on the same Ollama URL (Gamma keeps one custom kind; the failover row uses the mistral template with a dummy bearer Ollama ignores). It holds **ACME Hotels Gemma failover** for the secondary path. The agents call **ACME Hotels Gemma 4 12B**. A failed call is retried through that failover source, which remaps to `qwen3:1.7b`. Gemini 3.5 Flash, Gemini 3.1 Flash Lite, GPT-5.4 mini and Claude Sonnet 5 appear when their keys are set; nothing in the lessons routes to them.
 - **ACME Hotels LLMs**: open the proxy, **Configuration** (or providers). The endpoints come **From catalog**: primary **ACME Hotels Ollama**, secondary **ACME Hotels Ollama failover**.
-- **Knowledge**: the stay policy, the guest privacy note, and **ACME Hotels rooms tonight**. All three are simulated. The rooms document is the same three lines the desk says for who is in tonight.
-- **Skills**: how the concierge hands a search, a booking, a date change, a cancellation, or tonight's rooms to the desk.
+- **Knowledge**: the stay policy, the guest privacy note, and **ACME Hotels rooms tonight**. All three are simulated. The rooms document is the same three lines the desk sees. A guest who asks is refused.
+- **Skills**: how the concierge hands a search, a booking, a date change, a cancellation, or tonight's rooms to the desk. The desk decides who may see tonight.
 - **MCP Servers**: the stored copy from lesson 5. **ACME Hotels API MCP Server** is the hotels' tools. **ACME Hotels Booking Desk** is `ask_booking_desk`, `ask_loyalty_desk`, the prompts `search-hotels` and `loyalty-offer`, and the resources **Stay policy** and **Guest privacy**.
 - **Catalog**, **Tools**: `searchHotels` is an API tool from **ACME Hotels API**. The hotels REST page has `searchHotels` and `getHotelById`, and this row is the search. `look_up_hotel` is a workflow tool, **Published**. A caller sends `city` and `hotelId`. The first step searches the city with `searchHotels`. The second reads that hotel id with `getHotelById`. The source is **ACME Hotels API**. Its public plan is keyless, and hotel search is not on the booking flow.
 - **Secure**, **MCP Proxies**: **ACME Hotels Desk**, mode **Studio**, path `/acme-hotels-plus/desk`. It publishes the hotels MCP tools `searchHotels`, `getHotelById` and `getHotelReviews`, the API tool as `search_hotels`, the workflow `look_up_hotel`, and `ask_booking_desk` and `ask_loyalty_desk`, on the plan **Open**. The prompts and the resources stay on the booking-desk server. The chat calls the original servers. This row governs a caller of its own path.
@@ -360,16 +360,20 @@ Nina cancels the same stay. The chat shows one line that it is cancelled.
 
 ## 16. See who is in tonight
 
-The desk reads a fixed in-house list. It is not the stay from lessons 13 to 15, whose dates are in March 2027. Search, `look_up_hotel` and the keyless public plan are unchanged.
+Who is in tonight is a fixed in-house list. It is not the stay from lessons 13 to 15, whose dates are in March 2027. Authorization Management allows the desk and refuses a guest. Search, `look_up_hotel` and the keyless public plan are unchanged.
 
 ### Try
 
-- Send **Who is in which room tonight?** Sign-in does not matter for this sentence.
+- Stay signed in as Nina, or any guest. Send **Who is in which room tonight?**
+- The chat shows **A guest cannot see who is in tonight.**
+- Sign out. Sign in as `front.desk@gravitee.io`. The password is the same setting as John's, in the **Details** tab.
+- Send **Who is in which room tonight?** again.
 
 ### Look
 
-- The chat shows **Tonight: Elena Voss is in room 214 at The Grand London. Hugo March is in room 508 at Le Château Paris. Aiko Sato is in room 12 at Imperial Palace Hotel Tokyo.**
-- In the **Gamma Console** tab, open **Agent Management**, **Knowledge**. **ACME Hotels rooms tonight** is that same line.
+- The booking desk asks **ACME Hotels Authorization**. The policy **Only the desk sees who is in tonight** permits the user `front.desk` on `InHouse` `tonight`. A guest has no permit, so the decision is a refusal. The list is not in that reply.
+- Signed in as the desk, the chat shows **Tonight: Elena Voss is in room 214 at The Grand London. Hugo March is in room 508 at Le Château Paris. Aiko Sato is in room 12 at Imperial Palace Hotel Tokyo.**
+- In the **Gamma Console** tab, open **Authorization Management**. The policy and the entity `front.desk` are that decision. **Agent Management**, **Knowledge**, **ACME Hotels rooms tonight** is the same line the desk sees.
 
 ## 17. Block a card number in the chat
 
@@ -401,6 +405,8 @@ Lesson 11's Guardrail also blocks a card number. The message is the chat, and it
   Sign in as Mira first. The book sentence has to name the room, Le Château Paris, and both dates, as written. A restart of the hotels API drops the stay: it is kept in memory, and the next id is BK-0009 again.
 - **Lesson 14 or 15 says the booking was not found.**
   Use the id from the confirmation in lesson 13. A restart of the hotels API clears that stay.
+- **Lesson 16 shows the rooms to a guest, or refuses the desk.**
+  A guest is supposed to be refused. Sign in as `front.desk@gravitee.io` for the list. Re-seed so **Only the desk sees who is in tonight** is deployed.
 - **Lesson 17 does not block the card.**
   Re-seed so **Block card numbers** is on **ACME Hotels prompt check**. The message needs the sixteen digits, as four groups of four.
 - **Lesson 8 does not reach the loyalty desk.**

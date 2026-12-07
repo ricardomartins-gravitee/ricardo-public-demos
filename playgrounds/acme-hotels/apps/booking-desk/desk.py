@@ -105,7 +105,7 @@ A stay can be moved once, at no charge, when the new dates are free. A second ch
 - The day before arrival: one night is kept.
 - The day of arrival: the stay is kept.
 
-The booking desk searches hotels and lists the signed-in guest's bookings. It books a room, changes the dates and cancels, and each of those is a short confirmation in the chat. It also reads who is in which room tonight. It exchanges that guest's token, and the gateway checks each booking read.
+The booking desk searches hotels and lists the signed-in guest's bookings. It books a room, changes the dates and cancels, and each of those is a short confirmation in the chat. It reads who is in which room tonight only for the desk. A guest who asks is refused. It exchanges that guest's token, and the gateway checks each booking read.
 """
 GUEST_PRIVACY = """# ACME Hotels guest privacy
 
@@ -117,6 +117,7 @@ booking, including a booking read by its id. A loyalty offer for a booking goes 
 the same token. That desk exchanges it and reads only the bookings the gateway allows. A guest who is
 not signed in gets the loyalty program, not an offer on a booking, and no guest's booking.
 A card number in the chat is blocked before a model sees it. A booking or a date change comes back as a short confirmation in the same chat.
+Who is in tonight is only for the desk. A guest who asks is refused.
 """
 RESOURCES = [
     {

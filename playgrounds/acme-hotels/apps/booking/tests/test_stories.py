@@ -15,6 +15,8 @@ DOMAIN = (ROOT / "seed/am/domain.yaml").read_text(encoding="utf-8")
 ENTITIES = (ROOT / "seed/authz/entities.yaml").read_text(encoding="utf-8")
 PROMPT = (ROOT / "seed/aim/guardrails/acme-hotels-plus-prompt-check.yaml").read_text(encoding="utf-8")
 ANSWER = (ROOT / "seed/aim/guardrails/acme-hotels-plus-answer-check.yaml").read_text(encoding="utf-8")
+POLICY = (ROOT / "seed/authz/policies/only-the-desk-sees-tonight.yaml").read_text(encoding="utf-8")
+SCHEMA = (ROOT / "seed/authz/schemas/acme-hotels-plus.yaml").read_text(encoding="utf-8")
 CARD = r"(?:4\d{3}|5[1-5]\d{2})(?:[ -]?\d{4}){3}"
 BOOK = "Book the deluxe room at Le Château Paris from 2027-03-12 to 2027-03-15."
 SEARCH = "I need a room in Paris from 2027-03-12 to 2027-03-15."
@@ -113,10 +115,34 @@ class Stories(unittest.TestCase):
                               opener_for(403, {"message": "Access denied"}, {}), hotels_url="http://gateway/hotels")
         self.assertEqual(text, "Sign in to book a room.")
 
-    def test_tonight_is_the_in_house_list(self):
+    def test_a_guest_cannot_see_who_is_in_tonight(self):
+        seen = {}
         rooms = stories.load_rooms()
-        text = stories.answer("Who is in which room tonight?", None, rooms=rooms)
+        text = stories.answer(
+            "Who is in which room tonight?", token_for("mira.santos@gravitee.io"),
+            opener_for(200, {"decision": False}, seen), authz_url="http://gateway/authz", rooms=rooms)
+        self.assertEqual(text, "A guest cannot see who is in tonight.")
+        self.assertNotIn("Elena Voss", text)
+        self.assertEqual(seen["method"], "POST")
+        self.assertEqual(seen["url"], "http://gateway/authz")
+        self.assertEqual(seen["body"]["subject"], {"type": "User", "id": "mira.santos"})
+        self.assertEqual(seen["body"]["action"], {"name": "see_tonight"})
+        self.assertEqual(seen["body"]["resource"], {"type": "InHouse", "id": "tonight"})
+
+        def opener(request, timeout):
+            raise AssertionError("unsigned")
+
+        self.assertEqual(stories.answer("Who is in which room tonight?", None, opener, rooms=rooms),
+                         "A guest cannot see who is in tonight.")
+
+    def test_the_desk_sees_who_is_in_tonight(self):
+        rooms = stories.load_rooms()
+        seen = {}
+        text = stories.answer(
+            "Who is in which room tonight?", token_for("front.desk@gravitee.io"),
+            opener_for(200, {"decision": True}, seen), authz_url="http://gateway/authz", rooms=rooms)
         self.assertEqual(text, stories.tonight_text(rooms))
+        self.assertEqual(seen["body"]["subject"], {"type": "User", "id": "front.desk"})
         self.assertIn("Elena Voss is in room 214 at The Grand London", text)
         self.assertIn("Hugo March is in room 508 at Le Château Paris", text)
         self.assertIn("Aiko Sato is in room 12 at Imperial Palace Hotel Tokyo", text)
@@ -128,15 +154,22 @@ class Stories(unittest.TestCase):
         self.assertIn("Change booking BK-0009 to 2027-03-14 through 2027-03-18.", GUIDE)
         self.assertIn("Cancel booking BK-0009.", GUIDE)
         self.assertIn("Who is in which room tonight?", GUIDE)
+        self.assertIn("A guest cannot see who is in tonight.", GUIDE)
         self.assertIn("Booked BK-0009: deluxe at Le Château Paris, 2027-03-12 to 2027-03-15.", GUIDE)
         self.assertIn("Changed BK-0009: deluxe at Le Château Paris, 2027-03-14 to 2027-03-18.", GUIDE)
         self.assertIn("Cancelled BK-0009 at Le Château Paris.", GUIDE)
         self.assertIn(tonight, GUIDE)
         self.assertIn(tonight, KNOWLEDGE)
-        for email in ("mira.santos@gravitee.io", "owen.blake@gravitee.io", "nina.cho@gravitee.io"):
+        for email in ("mira.santos@gravitee.io", "owen.blake@gravitee.io", "nina.cho@gravitee.io", "front.desk@gravitee.io"):
             self.assertIn(email, GUIDE)
             self.assertIn(email, DOMAIN)
             self.assertIn(email.split("@", 1)[0], ENTITIES)
+        self.assertIn('User::"front.desk"', POLICY)
+        self.assertIn('Action::"see_tonight"', POLICY)
+        self.assertIn('InHouse::"tonight"', POLICY)
+        self.assertNotIn("mira.santos", POLICY)
+        self.assertIn("entity InHouse", SCHEMA)
+        self.assertIn('action "see_tonight"', SCHEMA)
 
     def test_a_card_number_is_a_guardrail_and_not_a_story(self):
         import re

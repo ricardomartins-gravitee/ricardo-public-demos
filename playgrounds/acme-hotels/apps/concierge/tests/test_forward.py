@@ -25,6 +25,8 @@ class SubjectToken(unittest.TestCase):
         line = "Booked BK-0009: deluxe at Le Château Paris, 2027-03-12 to 2027-03-15."
         payload = json.dumps({"content": [{"type": "text", "text": line}], "isError": False})
         self.assertEqual(forward.confirmation_of([{"role": "tool", "content": payload}]), line)
+        refused = "A guest cannot see who is in tonight."
+        self.assertEqual(forward.confirmation_of([{"role": "tool", "content": refused}]), refused)
         self.assertIsNone(forward.confirmation_of([{"role": "tool", "content": "Two hotels in Paris."}]))
 
     def test_a_missing_or_other_header_is_none(self):
