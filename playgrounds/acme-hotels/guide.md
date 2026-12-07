@@ -34,7 +34,7 @@ The hexagons are the Gravitee *gateway*. It has a *proxy* for each kind of traff
 
 - Open [the ACME Hotels website](http://localhost:8130) in your browser.
 - The **AI Agent Inspector** is on the left of the website. It draws every call the agent makes, live.
-- The chat is on the right. The buttons under it send the sentences of lessons 1, 3, 4 and 8.
+- The chat is on the right. The buttons under it send the sentences of lessons 1, 3, 4 and 8, and the book, change, cancel, tonight and card sentences of lessons 13 to 17.
 - The first tab is the hotel website, and **Open ACME Hotels** opens it in its own window. **Gamma Console** is the next tab. **APIM Console** is the last tab. Sign in to either console with `admin` / `admin`. In the APIM Console, the APIs of the story are **ACME Hotels API**, **ACME Hotels API MCP Server**, **ACME Hotels LLMs**, **Hotel AI Agent**, **Booking Desk Agent**, **Loyalty Desk Agent** and **ACME Hotels Authorization**.
 
 Do the lessons in order. Lessons 13 to 17 use the same chat: a guest books a room, a second guest changes those dates, a third cancels, only the desk can see who is in tonight, and a card number is blocked. A guest who asks who is in tonight is refused. A booking or a date change is one short confirmation in that thread. There is no booking page.
