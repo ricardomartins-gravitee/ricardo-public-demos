@@ -81,7 +81,33 @@
       "characteristics": [],
       "excludedGroups": [],
       "commentRequired": false,
-      "flows": [],
+      "flows": [
+        {
+          "name": "Read limits",
+          "enabled": true,
+          "selectors": [
+            {
+              "type": "HTTP",
+              "path": "/",
+              "pathOperator": "STARTS_WITH"
+            }
+          ],
+          "request": [
+            {
+              "name": "Read limits",
+              "description": "The shared policy group: reads only, 60 calls a minute, and 5000 calls a day",
+              "enabled": true,
+              "policy": "shared-policy-group-policy",
+              "configuration": {
+                "sharedPolicyGroupId": "acme-bank-read-limits"
+              }
+            }
+          ],
+          "response": [],
+          "subscribe": [],
+          "publish": []
+        }
+      ],
       "security": {
         "type": "KEY_LESS",
         "configuration": {}

@@ -4,4 +4,4 @@ name: Open API tools for everyone signed in
 status: DEPLOYED
 policy: |
   @id("Open API tools for everyone signed in")
-  permit (principal, action in [Action::"list_branches", Action::"get_branch", Action::"list_rates", Action::"get_rate"], resource is MCPTool);
+  permit (principal, action in [Action::"list_branches", Action::"get_branch", Action::"list_rates", Action::"get_rate", Action::"look_up_branch"], resource is MCPTool);

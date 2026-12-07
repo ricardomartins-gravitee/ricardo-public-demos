@@ -276,6 +276,15 @@
         "configuration": "{\"properties\": {\"embeddingSize\": 384, \"maxResults\": 1, \"similarity\": \"COSINE\", \"threshold\": 0.9, \"indexType\": \"HNSW\", \"readOnly\": false, \"allowEviction\": true, \"evictTime\": 1, \"evictTimeUnit\": \"HOURS\"}, \"redisConfig\": {\"url\": \"${REDIS_URL}\", \"password\": \"${REDIS_PASSWORD:-}\", \"index\": \"acme_bank_llm_cache\", \"prefix\": \"acme-bank-llm\", \"scoreField\": \"score\", \"query\": \"@retrieval_context_key:{\\n\\t$retrieval_context_key\\n}=>[\\n\\tKNN $max_results @vector $vector AS score\\n]\", \"vectorStoreConfig\": {\"vectorType\": \"FLOAT32\", \"initialCapacity\": 5, \"blockSize\": 10, \"M\": 16, \"efConstruction\": 200, \"efRuntime\": 10, \"epsilon\": 0.01}}}"
       }
     ],
+    "failover": {
+      "enabled": true,
+      "maxRetries": 1,
+      "slowCallDuration": 180000,
+      "openStateDuration": 10000,
+      "maxFailures": 5,
+      "perSubscription": false,
+      "forceNextEndpointOnFailure": true
+    },
     "analytics": {
       "enabled": true,
       "logging": {

@@ -1,7 +1,8 @@
+# Ace's key on the LLM proxy. The catalog agent signs in as the Access Management client ace-agent
+# (seed/aim/agents), and a client id belongs to one application, so this file sets none.
 name: Ace
 description: The bank's AI assistant, as a consumer of the LLM proxy
 
 settings:
   app:
     type: SIMPLE
-    client_id: ace-agent   # the Access Management client of the agent

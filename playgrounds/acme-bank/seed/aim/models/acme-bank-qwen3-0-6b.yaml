@@ -1,6 +1,6 @@
 # The lighter model, which the AI workspace falls back to when a team has spent half of its budget
 entityId: acme-bank-qwen3-0-6b
-source: ACME Bank                        # names the environment's source of hand-made items, if the seed has to make it
+source: ACME Bank Ollama                # the model source of aim/model-sources; the LLM proxy takes this model from it
 definition:
   name: ACME Bank Qwen3 0.6B
   queryName: qwen3:0.6b                  # what is sent to Ollama
