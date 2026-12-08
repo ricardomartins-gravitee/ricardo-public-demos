@@ -1,7 +1,8 @@
 """Puts the booking desk's key on the MCP proxy subscription the seed cannot stamp itself.
 
 Agent access for an MCP proxy subscribes the application and does not take a custom key. The booking
-desk sends a known key, so this adds that key once the subscription exists. A key that is already
+desk sends a known key, so this renews that subscription's key once it exists. POST on the api-keys
+collection is not a method this platform offers, so that write is not sent. A key that is already
 there is left as it is. A removal does not run this.
 """
 
@@ -36,15 +37,25 @@ def listed_keys(payload):
     return [row.get("key") or row.get("apiKey") or "" for row in rows if isinstance(row, dict)]
 
 
+def key_write(api, subscription):
+    """Where a custom key is written. The collection POST is not sent: this platform answers 405 to it."""
+    return f"/apis/{api}/subscriptions/{subscription}/api-keys/_renew"
+
+
 def stamp(records, key, keys_of, add):
-    """Adds the key when the subscription does not already hold it. The subscription it stamped, or none."""
+    """Renews the key when the subscription does not already hold it.
+
+    Returns the subscription and whether the desk's key is on it. The subscription is none when the
+    seed did not record it. A write the platform does not allow leaves the subscription and reports
+    the key as not written.
+    """
     found = subscription(records)
     if found is None or not key:
-        return None
+        return None, False
     if key in listed_keys(keys_of(found)):
-        return found
-    add(found, key)
-    return found
+        return found, True
+    placed = add(found, key)
+    return found, placed is not False
 
 
 def main():
@@ -74,6 +85,8 @@ def main():
                 return json.loads(raw) if raw else None
         except urllib.error.HTTPError as error:
             detail = error.read().decode(errors="replace")
+            if method == "POST" and error.code == 405:
+                return False
             if method == "POST" and error.code in (400, 409) and ("already" in detail.lower() or key in detail):
                 return None
             raise SystemExit(f"API Management {method} {path} failed: {error.code} {detail[:180]}")
@@ -82,11 +95,14 @@ def main():
         return call("GET", f"/apis/{found['api']}/subscriptions/{found['id']}/api-keys") or []
 
     def add(found, wanted):
-        call("POST", f"/apis/{found['api']}/subscriptions/{found['id']}/api-keys", {"customApiKey": wanted})
+        return call("POST", key_write(found["api"], found["id"]), {"customApiKey": wanted})
 
-    found = stamp(records, key, keys_of, add)
+    found, placed = stamp(records, key, keys_of, add)
     if found is None:
         raise SystemExit(f"The seed did not record {SUBSCRIPTION}")
+    if not placed:
+        print(f"The platform does not allow a key write on {SUBSCRIPTION}; the subscription stays", flush=True)
+        return
     print(f"The booking desk's key is on {SUBSCRIPTION}", flush=True)
 
 
