@@ -7,12 +7,8 @@ subscriptions:
     api: Ace
     plan: Bank users
 
-  # The key of an API key plan is the one its caller already has: the apps send it, the seed never prints it
-  - application: Ace
-    api: ACME Bank LLM
-    plan: Ace agent
-    apiKey: "${ACE_LLM_API_KEY}"
-
+  # The key of an API key plan is the one its caller already has: the apps send it, the seed never prints it.
+  # Ace's key is not here: the catalog agent holds it (seed/aim/agents), so ACCESS lists the model and Stop agent pauses it.
   - application: ACME Bank developers
     api: ACME Bank LLM
     plan: Developers
