@@ -1,0 +1,21 @@
+# The hotels' MCP server behind an API key. The seed still discovers that server on its keyless address.
+# The booking desk calls this proxy, so Tools lists the subscription and Stop agent can pause it.
+server: ACME Hotels API MCP Server
+automation:
+  hrid: acme-hotels-mcp-proxy
+  entityId: mcp-proxy.acme-hotels
+  name: ACME Hotels MCP
+  description: The hotels' tools, for the booking desk
+  contextPath: /acme-hotels/mcp
+  mode: PROXY
+  proxy:
+    serverUrl: ${HOTELS_MCP_URL}   # no trailing slash: the MCP endpoint is the context path
+  state: STARTED
+  plans:
+    - name: Booking desk
+      security: {type: API_KEY}
+securityConfiguration:
+  Booking desk:
+    propagateApiKey: false         # the guest token, when there is one, stays the Authorization the backend already sees
+readTimeout: 60000
+supportedProtocolVersions: ["2025-03-26", "2025-06-18", "2025-11-25"]

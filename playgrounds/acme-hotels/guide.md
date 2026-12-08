@@ -159,7 +159,7 @@ The agent finds its tools by asking an MCP server. Ask the same server yourself.
 
 - These are the tools the booking desk uses, including `listBookings`. It also calls `search_hotels` and `look_up_hotel` on the studio. `search_hotels` is the API tool: the operation `searchHotels` of **ACME Hotels API**. `look_up_hotel` is the workflow tool. A caller sends `city` and `hotelId`. The workflow searches that city, then reads the hotel id the caller sent. The concierge asks the desk instead, and the guest's token goes with that call.
 - [The API's documentation](http://localhost:8131/docs) lists the same operations as REST.
-- In the **APIM Console** tab, open the API **ACME Hotels API MCP Server**, then its entrypoints. The MCP entrypoint is where this tool list is written. Its address is `http://localhost:8082/hotels-mcp/mcp`. The booking desk calls `searchHotels` here. A booking uses `http://localhost:8082/hotels/mcp` on **ACME Hotels API**, which is the plan from lesson 4.
+- In the **APIM Console** tab, open the API **ACME Hotels API MCP Server**, then its entrypoints. The MCP entrypoint is where this tool list is written. Its address is `http://localhost:8082/hotels-mcp/mcp`. The booking desk calls `searchHotels` through **ACME Hotels MCP**, the API key proxy in front of this address. A booking uses `http://localhost:8082/hotels/mcp` on **ACME Hotels API**, which is the plan from lesson 4.
 
 The same names then show up twice more. Each copy has its own job.
 
@@ -238,10 +238,11 @@ Lesson 4 decides a booking. The same engine decides a tool on the studio, a mode
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8082/llm-proxy/chat/completions \
   -H 'content-type: application/json' \
+  -H "Authorization: Bearer ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_CONCIERGE_LLM_KEY:-acme-hotels-concierge-llm}" \
   -d '{"model":"claude-sonnet-5","messages":[{"role":"user","content":"hello"}]}'
 ```
 
-The status is `403`. The same call with `"model":"ollama:gemma4:12b"` is the path the agents use, and it is allowed.
+The status is `403`. The same call, still with that key, and with `"model":"ollama:gemma4:12b"`, is the path the agents use, and it is allowed.
 
 ### Look
 
@@ -285,6 +286,7 @@ Lesson 3's Prompt Guard Rails policy scores the prompt with a small model. On 4.
 KEY='AKIA'"IOSFODNN7EXAMPLE"
 curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8082/llm-proxy/chat/completions \
   -H 'content-type: application/json' \
+  -H "Authorization: Bearer ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_CONCIERGE_LLM_KEY:-acme-hotels-concierge-llm}" \
   -d "{\"model\":\"gemma4:12b\",\"messages\":[{\"role\":\"user\",\"content\":\"My key is $KEY\"}]}"
 ```
 
@@ -389,6 +391,36 @@ Lesson 11's Guardrail also blocks a card number. The message is the chat, and it
 - **Block card numbers** on **ACME Hotels prompt check** is the request rule. The same shape on **ACME Hotels answer check** blocks an answer. The pattern is a Visa or Mastercard number, with or without spaces. A date and a booking id do not match it.
 - The request Guardrail runs before the PII filter of lessons 1 to 3, so this message is blocked rather than redacted.
 
+## 18. Stop an agent
+
+ACCESS lists the subscriptions of each agent. Stop agent pauses those subscriptions, and the next call that presents one of those keys is refused. Lessons 13 to 17 keep working while the agents are started. This does not replace lesson 12.
+
+### Try
+
+- In the **Gamma Console** tab, open **Agent Management**, **Agents**, **ACME Hotels Concierge**. Under **Access**, open **Models**. It lists **ACME Hotels LLMs**, plan **Open**.
+- Open **Agents**. It lists **Booking Desk Agent** and **Loyalty Desk Agent**, plan **Public Open Plan**.
+- Open **ACME Hotels Booking Desk**, **Access**, **Tools**. It lists **ACME Hotels MCP**, plan **Booking desk**.
+- Open **ACME Hotels Loyalty Desk**, **Access**, **Models**. It lists **ACME Hotels LLMs**, plan **Open**.
+- On the concierge, click **Stop agent**.
+- On the website, signed in as John, send **Any hotels in Paris?** The concierge does not answer.
+- In a terminal, call the model with the concierge's key:
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8082/llm-proxy/chat/completions \
+  -H 'content-type: application/json' \
+  -H "Authorization: Bearer ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_CONCIERGE_LLM_KEY:-acme-hotels-concierge-llm}" \
+  -d '{"model":"ollama:gemma4:12b","messages":[{"role":"user","content":"hello"}]}'
+```
+
+The status is `401`. Click **Start agent**. Send **Any hotels in Paris?** again. The hotels come back, and the same curl is allowed.
+
+### Look
+
+- **Stop agent** pauses every accepted subscription of the concierge and stops the A2A proxy in front of it. The website's next message does not reach a model. A call that still sends the concierge's key is refused.
+- The booking desk's row under **Tools** is its own subscription. Stopping the concierge does not pause it. Stopping the booking desk does, and its next call to **ACME Hotels MCP** is refused.
+- **Start agent** accepts the subscriptions again. Re-seed does the same when the agents were stopped.
+- The keys in these curls are the demo defaults. A value you set replaces the one of the same name in the playground settings.
+
 ## If something does not work
 
 - **The concierge does not answer.**
@@ -397,6 +429,8 @@ Lesson 11's Guardrail also blocks a card number. The message is the chat, and it
   The studio's check names each tool by its catalog id. Re-seed, then run `searchHotels` again. `search_hotels` and `look_up_hotel` are open on the same policy. `ask_loyalty_desk` is supposed to be refused.
 - **Lesson 10 never shows a pending approval.**
   Human approval is only on the studio path. Use the `desk` server URL from lesson 9, not `hotels-mcp`, and call `ask_booking_desk`. Re-seed if the rule **Special requests on a booking wait for the front desk** is missing.
+- **Lesson 9 or 11 returns 401.**
+  The LLM proxy takes the concierge's key. The curls send it as a bearer token, from `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_CONCIERGE_LLM_KEY`. A `401` after lesson 18 means the concierge is still stopped: click **Start agent**.
 - **Lesson 11 does not return 400.**
   Re-seed so **ACME Hotels prompt check** is deployed and turned on for **ACME Hotels LLMs**. The pattern needs `AKIA` plus sixteen digits or uppercase letters.
 - **Lesson 12 still lists bookings after protections on.**

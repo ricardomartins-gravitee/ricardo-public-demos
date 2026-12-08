@@ -19,8 +19,10 @@ SERVER_NAME = "acme-hotels-booking-desk"
 PROTOCOL = "2025-11-25"
 A2A_URL = os.environ.get("BOOKING_A2A_URL", "")
 A2A_TIMEOUT = int(os.environ.get("BOOKING_A2A_TIMEOUT", "90"))
+A2A_API_KEY = os.environ.get("BOOKING_A2A_API_KEY", "")
 LOYALTY_A2A_URL = os.environ.get("LOYALTY_A2A_URL", "")
 LOYALTY_A2A_TIMEOUT = int(os.environ.get("LOYALTY_A2A_TIMEOUT", "90"))
+LOYALTY_A2A_API_KEY = os.environ.get("LOYALTY_A2A_API_KEY", "")
 
 CONCIERGE_CARD = {
     "name": "ACME Hotels Concierge",
@@ -176,13 +178,19 @@ def a2a_body(question):
     }
 
 
-def ask_agent(url, question, authorization, opener=urlopen, timeout=A2A_TIMEOUT, missing="The agent address is not set"):
-    """One turn with an agent, through the gateway. The caller's token is forwarded when there is one."""
+def ask_agent(url, question, authorization, opener=urlopen, timeout=A2A_TIMEOUT, missing="The agent address is not set",
+              api_key=""):
+    """One turn with an agent, through the gateway. The caller's token is forwarded when there is one.
+
+    The API key selects the concierge's subscription. It is not the guest token, so Authorization stays that token.
+    """
     if not url:
         raise RuntimeError(missing)
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     if authorization:
         headers["Authorization"] = authorization
+    if api_key:
+        headers["X-Gravitee-Api-Key"] = api_key
     request = Request(url, data=json.dumps(a2a_body(question)).encode(), headers=headers, method="POST")
     with opener(request, timeout=timeout) as response:
         payload = json.loads(response.read().decode())
@@ -204,12 +212,14 @@ def authorization_for(tool, authorization):
 
 def ask_booking_desk(question, authorization, opener=urlopen):
     """One turn with the booking desk, through the gateway."""
-    return ask_agent(A2A_URL, question, authorization, opener, A2A_TIMEOUT, "BOOKING_A2A_URL is not set")
+    return ask_agent(A2A_URL, question, authorization, opener, A2A_TIMEOUT, "BOOKING_A2A_URL is not set", A2A_API_KEY)
 
 
 def ask_loyalty_desk(question, authorization, opener=urlopen):
     """One turn with the loyalty desk, through the gateway."""
-    return ask_agent(LOYALTY_A2A_URL, question, authorization, opener, LOYALTY_A2A_TIMEOUT, "LOYALTY_A2A_URL is not set")
+    return ask_agent(
+        LOYALTY_A2A_URL, question, authorization, opener, LOYALTY_A2A_TIMEOUT,
+        "LOYALTY_A2A_URL is not set", LOYALTY_A2A_API_KEY)
 
 
 def prompt_get(name, arguments):

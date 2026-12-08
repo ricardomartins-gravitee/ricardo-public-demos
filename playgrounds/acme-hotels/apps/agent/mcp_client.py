@@ -12,6 +12,7 @@ from mcp.types import ElicitRequestParams, ElicitResult
 from mcp.shared.context import RequestContext
 from dotenv import load_dotenv
 
+from agent.api_key import with_api_key
 from agent.logger import get_mcp_logger
 
 load_dotenv()
@@ -74,7 +75,7 @@ class MCPClient:
                  elicitation_callback: Optional[ElicitationCallbackT] = None):
         self.session: Optional[ClientSession] = None
         self.exit_stack = AsyncExitStack()
-        self.mcp_http_url = mcp_url
+        self.mcp_http_url = with_api_key(mcp_url, os.getenv("DESK_API_KEY", ""))
         self.retry_interval = retry_interval
         self.is_connected = False
         self._elicitation_callback = elicitation_callback

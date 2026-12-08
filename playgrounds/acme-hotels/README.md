@@ -67,6 +67,9 @@ The two admin settings are the passwords the seed signs in with: set them if you
 | Secret | Value | Setting |
 |---|---|---|
 | Booking desk, and the booking MCP | `hotel-ai-agent`, `hotel-mcp` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_AGENT_CLIENT_SECRET`, `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_MCP_RESOURCE_SECRET` |
+| Concierge, booking desk and loyalty desk on the LLM proxy | `acme-hotels-concierge-llm`, `acme-hotels-booking-llm`, `acme-hotels-loyalty-llm` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_CONCIERGE_LLM_KEY`, `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_BOOKING_LLM_KEY`, `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_LOYALTY_LLM_KEY` |
+| Concierge on the two desk proxies | `acme-hotels-booking-a2a`, `acme-hotels-loyalty-a2a` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_BOOKING_A2A_KEY`, `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_LOYALTY_A2A_KEY` |
+| Booking desk on the hotels MCP proxy | `acme-hotels-desk-mcp` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_DESK_API_KEY` |
 
 Set them before the first start. The seed writes the password and the secrets into Access Management when it creates them, and keeps what it finds on later runs, so on a lab that is already set up a new value needs a reset. Write `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_MCP_RESOURCE_SECRET` in letters, digits and dashes: the gateway's script for the bookings, which the seed also writes into the API, uses it in a string.
 
@@ -114,6 +117,7 @@ The demo secrets and passwords are settings too: they are in [Logins and secrets
 | 15 Cancel the stay | John cancels that stay. The chat shows one line that it is cancelled |
 | 16 See who is in tonight | Authorization Management allows the desk to see who is in which room tonight, and refuses a guest who asks |
 | 17 Block a card number | A card number in the chat is blocked before the model |
+| 18 Stop an agent | ACCESS lists each agent's subscriptions. Stop agent pauses them, and the next call is refused |
 
 The lessons are in [`guide.md`](guide.md). The Lab UI shows it next to the running consoles.
 

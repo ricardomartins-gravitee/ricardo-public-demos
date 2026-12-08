@@ -223,10 +223,12 @@
         }
       ],
       "name": "Public Open Plan",
-      "description": "Public Open Plan, this is a public Agent",
+      "description": "The desk process sends this key. The guest token stays in Authorization",
       "security": {
-        "type": "KEY_LESS",
-        "configuration": {}
+        "type": "API_KEY",
+        "configuration": {
+          "propagateApiKey": false
+        }
       },
       "mode": "STANDARD",
       "characteristics": [],

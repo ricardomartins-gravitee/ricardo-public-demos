@@ -296,10 +296,14 @@
       "definitionVersion": "V4",
       "flows": [],
       "name": "Open",
-      "description": "Default unsecured plan",
+      "description": "The concierge, the booking desk and the loyalty desk send this key",
       "security": {
-        "type": "KEY_LESS",
-        "configuration": {}
+        "type": "API_KEY",
+        "configuration": {
+          "source": "BEARER",
+          "enableCustomApiKeyHeader": false,
+          "propagateApiKey": false
+        }
       },
       "mode": "STANDARD",
       "characteristics": [],
