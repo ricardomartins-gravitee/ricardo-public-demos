@@ -143,6 +143,9 @@ services:
     pull_policy: ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_PULL_POLICY:-missing}
     container_name: gio-acme-hotels-plus-booking
     restart: unless-stopped
+    volumes:
+      # The image installs this package under site-packages. That is the module the process imports.
+      - ./apps/agent/mcp_client.py:/usr/local/lib/python3.14/site-packages/agent/mcp_client.py:ro # A missing tool is tried on the next MCP server
     depends_on:
       acme-hotels-plus-backend:
         condition: service_healthy
