@@ -1,0 +1,8 @@
+# Second OpenAI-shaped source on the same Ollama URL. Gamma keeps one llm.provider.custom per environment and names each
+# LLM-proxy endpoint after its source id, so failover cannot reuse ACME Bank Ollama. The mistral template speaks OPEN_AI
+# with BEARER; Ollama ignores the bearer token. This is not Mistral cloud.
+name: ACME Bank Ollama failover
+kind: mistral
+baseUrl: ${OLLAMA_URL}/v1
+format: OPEN_AI
+auth: {type: BEARER}

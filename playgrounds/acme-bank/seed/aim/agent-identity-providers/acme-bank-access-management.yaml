@@ -1,0 +1,4 @@
+# The issuer Ace presents. People reach the domain at this OpenID address.
+# The agent's identity names this provider and the client id of its Access Management application.
+name: ACME Bank Access Management
+issuerUrl: ${AM_PUBLIC_URL}/acme-bank/oidc

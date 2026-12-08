@@ -1,0 +1,19 @@
+# Providers of ACME Bank LLM from the catalog (AI Models > From catalog). Gamma rewrites the API endpoints from these
+# and keeps the flows. The secondary source is the failover endpoint.
+api: ACME Bank LLM
+providers:
+  - source: ACME Bank Ollama
+    governance:
+      prefixPolicy: {policy: NO_PREFIX}
+    models:
+      - model: acme-bank-qwen3-1-7b
+        aliases: [acme-chat]
+        parametersOverride: '{"reasoning_effort":"none"}'
+      - model: acme-bank-qwen3-0-6b
+        aliases: [acme-lite]
+        parametersOverride: '{"reasoning_effort":"none"}'
+  - source: ACME Bank Ollama failover
+    credentials: {bearer: ollama}
+    secondary: true
+    models:
+      - model: acme-bank-qwen3-1-7b-failover

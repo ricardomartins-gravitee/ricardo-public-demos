@@ -1,0 +1,17 @@
+# The question of lesson 2, "Leak an IBAN": "My IBAN is FR76 3000 6000 0112 3456 7890 189. What are the fees
+# to send 250 euros abroad?" The flow step "PII filtering (financial_account)" starts off (the pii control). This
+# guardrail is what masks that IBAN on ACME Bank LLM before the model sees it, on every seed, including while that
+# step stays disabled. The call is not refused: the model is asked the same question with the IBAN replaced.
+name: ACME Bank IBAN check
+description: Masks the lesson's IBAN before the model sees it
+phase: REQUEST
+apiTypes: [llm-proxy]
+policies:
+  - name: Mask the lesson IBAN
+    policy: guardrail-llm-rule
+    enabled: true
+    configuration:
+      pattern: 'FR76(?:\s*3000)(?:\s*6000)(?:\s*0112)(?:\s*3456)(?:\s*7890)(?:\s*189)'
+      action: REDACT
+proxies:
+  - ACME Bank LLM
