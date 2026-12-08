@@ -66,3 +66,13 @@ for app in rows or []:
     print(f"Removed {detail.get('name')}: the public playground's client is not part of this one", flush=True)
 PY
 python seed.py "$@"
+# A delete removes the domain. The sign-in page is uploaded only when that domain is still there.
+remove=0
+for arg in "$@"; do
+    if [ "$arg" = "--remove" ]; then
+        remove=1
+    fi
+done
+if [ "$remove" = "0" ]; then
+    python /acme-hotels-plus-guest-logins.py
+fi

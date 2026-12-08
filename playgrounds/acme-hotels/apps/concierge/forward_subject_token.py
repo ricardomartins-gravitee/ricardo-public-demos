@@ -32,7 +32,7 @@ def confirmation_of(tool_messages):
         if not isinstance(message, dict) or message.get("role") != "tool":
             continue
         text = _tool_text(message.get("content"))
-        if text.startswith(("Booked ", "Changed ", "Cancelled ", "Tonight:", "Sign in to ", "No booking ", "A guest cannot ")):
+        if text.startswith(("Booked:", "Changed:", "Cancelled ", "Tonight:", "Sign in to ", "No booking ", "No stay ", "Book a room there first.", "A guest cannot ")):
             return text
     return None
 

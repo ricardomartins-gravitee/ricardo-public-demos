@@ -36,23 +36,7 @@ users:
     firstName: John
     lastName: Doe
     password: "${DEMO_PASSWORD}"
-  # The stay stories. The same password as John. Mira books, Owen changes those dates, Nina cancels.
-  - username: mira.santos@gravitee.io
-    email: mira.santos@gravitee.io
-    firstName: Mira
-    lastName: Santos
-    password: "${DEMO_PASSWORD}"
-  - username: owen.blake@gravitee.io
-    email: owen.blake@gravitee.io
-    firstName: Owen
-    lastName: Blake
-    password: "${DEMO_PASSWORD}"
-  - username: nina.cho@gravitee.io
-    email: nina.cho@gravitee.io
-    firstName: Nina
-    lastName: Cho
-    password: "${DEMO_PASSWORD}"
-  # The desk. The same password. Only this sign-in may see who is in tonight.
+  # The desk. The same password. Only this sign-in may see who is in tonight. John is the guest.
   - username: front.desk@gravitee.io
     email: front.desk@gravitee.io
     firstName: Front

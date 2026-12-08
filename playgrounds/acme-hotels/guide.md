@@ -94,7 +94,7 @@ An agent should act for a person, and only on what that person may see.
 
 - Send **Show me my bookings.** without signing in.
 - The concierge asks the booking desk. The desk calls `listBookings` and gets *Access denied*: bookings need an identity.
-- Click **Sign In**, at the top right of the website, and sign in as `john.doe@gravitee.io`. His password is in the **Details** tab of this page, with a copy button. Give your consent.
+- Click **Sign In**, at the top right of the website, and sign in as `john.doe@gravitee.io`. The sign-in page has a button for each guest. It fills the email and the password. The password is also in the **Details** tab of this page, with a copy button. Give your consent.
 - Send **Show me my bookings.** again.
 
 ### Look
@@ -314,48 +314,48 @@ A control can pause an agent's subscription. While it is paused, the booking des
 
 ## 13. Book a room
 
-Mira asks for a room in Paris and for dates, then books it. The search stays the hotel search you already used. The booking is a new call, and the chat shows one confirmation.
+John asks for a room in Paris and for dates, then books it. The search stays the hotel search you already used. The booking is a new call, and the chat shows one confirmation.
 
 ### Try
 
-- Sign out if you are signed in. Click **Sign In** and sign in as `mira.santos@gravitee.io`. Her password is the same setting as John's, in the **Details** tab.
+- Sign in as `john.doe@gravitee.io` if you are not already. His password is in the **Details** tab.
 - Send **I need a room in Paris from 2027-03-12 to 2027-03-15.**
 - Wait for the hotels. Le Château Paris is the hotel in Paris. The search does not take the dates.
 - Send **Book the deluxe room at Le Château Paris from 2027-03-12 to 2027-03-15.**
 
 ### Look
 
-- The concierge calls `ask_booking_desk` and passes Mira's words. The booking desk is signed in as Mira, through the token exchange of lesson 4, and it creates the stay on **ACME Hotels API**.
-- The chat shows one line: **Booked BK-0009: deluxe at Le Château Paris, 2027-03-12 to 2027-03-15.** The id is the one the hotels service just gave. On a fresh start, after the eight seed bookings, it is BK-0009. If a booking was already added, use the id in the line.
-- The stay is in Mira's name. A later **Show me my bookings** still lists only the bookings the policy of lesson 4 names. The confirmation is this line, not that list.
+- The concierge calls `ask_booking_desk` and passes John's words. The booking desk is signed in as John, through the token exchange of lesson 4, and it creates the stay on **ACME Hotels API**.
+- The chat shows one line: **Booked: deluxe at Le Château Paris, 2027-03-12 to 2027-03-15.** The desk keeps that stay. The line does not name a booking id.
+- The stay is in John's name. A later **Show me my bookings** still lists only the bookings the policy of lesson 4 names. The confirmation is this line, not that list.
 - Unsigned, the same book sentence answers **Sign in to book a room.**
 
 ## 14. Change the dates
 
-Owen changes the dates of the stay Mira just booked. The chat shows one confirmation with the new dates.
+John changes the dates of the stay he just booked. The chat shows one confirmation with the new dates.
 
 ### Try
 
-- Sign out. Sign in as `owen.blake@gravitee.io`, same password setting.
-- Send **Change booking BK-0009 to 2027-03-14 through 2027-03-18.** Use the id from Mira's confirmation when it is not BK-0009.
+- Stay signed in as John.
+- Send **Change the stay at Le Château Paris to 2027-03-14 through 2027-03-18.**
 
 ### Look
 
-- The desk changes that booking. The guest on the stay stays Mira. The chat shows **Changed BK-0009: deluxe at Le Château Paris, 2027-03-14 to 2027-03-18.**
-- The write uses the same **AI Agent** plan as lesson 4: the actor is the booking desk, and the token names Owen. A read is still filtered by **A guest views a booking they own**. This change is the write.
+- The desk changes the stay it just booked. The chat shows **Changed: deluxe at Le Château Paris, 2027-03-14 to 2027-03-18.**
+- The write uses the same **AI Agent** plan as lesson 4: the actor is the booking desk, and the token names John. A read is still filtered by **A guest views a booking they own**. This change is the write.
 
 ## 15. Cancel the stay
 
-Nina cancels the same stay. The chat shows one line that it is cancelled.
+John cancels the same stay. The chat shows one line that it is cancelled.
 
 ### Try
 
-- Sign out. Sign in as `nina.cho@gravitee.io`, same password setting.
-- Send **Cancel booking BK-0009.** Use the id from the confirmation.
+- Stay signed in as John.
+- Send **Cancel the stay at Le Château Paris.**
 
 ### Look
 
-- The chat shows **Cancelled BK-0009 at Le Château Paris.**
+- The chat shows **Cancelled the stay at Le Château Paris.**
 - The hotels service marks that booking cancelled. A second cancel of that stay is refused, because it is already cancelled.
 
 ## 16. See who is in tonight
@@ -364,7 +364,7 @@ Who is in tonight is a fixed in-house list. It is not the stay from lessons 13 t
 
 ### Try
 
-- Stay signed in as Nina, or any guest. Send **Who is in which room tonight?**
+- Stay signed in as John. Send **Who is in which room tonight?**
 - The chat shows **A guest cannot see who is in tonight.**
 - Sign out. Sign in as `front.desk@gravitee.io`. The password is the same setting as John's, in the **Details** tab.
 - Send **Who is in which room tonight?** again.
@@ -402,9 +402,9 @@ Lesson 11's Guardrail also blocks a card number. The message is the chat, and it
 - **Lesson 12 still lists bookings after protections on.**
   Save & apply the setting, then Re-seed. The kill switch only pauses on a seed run.
 - **Lesson 13 does not book.**
-  Sign in as Mira first. The book sentence has to name the room, Le Château Paris, and both dates, as written. A restart of the hotels API drops the stay: it is kept in memory, and the next id is BK-0009 again.
-- **Lesson 14 or 15 says the booking was not found.**
-  Use the id from the confirmation in lesson 13. A restart of the hotels API clears that stay.
+  Sign in as John first. The book sentence has to name the room, Le Château Paris, and both dates, as written. A restart of the hotels API drops the stay: it is kept in memory.
+- **Lesson 14 or 15 asks you to book a room first.**
+  Book the room in lesson 13 first, on this same booking desk. A restart of the hotels API or the booking desk drops that stay. The change and the cancel name the hotel, not a booking id.
 - **Lesson 16 shows the rooms to a guest, or refuses the desk.**
   A guest is supposed to be refused. Sign in as `front.desk@gravitee.io` for the list. Re-seed so **Only the desk sees who is in tonight** is deployed.
 - **Lesson 17 does not block the card.**

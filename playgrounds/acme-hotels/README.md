@@ -57,10 +57,7 @@ Everything here is a public demo value, for your machine only. The playground's 
 
 | Account | Sign-in | Password | Setting |
 |---|---|---|---|
-| John Doe, guest of the website | `john.doe@gravitee.io` | `HelloWorld@123` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_DEMO_PASSWORD` |
-| Mira Santos, who books a room | `mira.santos@gravitee.io` | the same password | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_DEMO_PASSWORD` |
-| Owen Blake, who changes the dates | `owen.blake@gravitee.io` | the same password | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_DEMO_PASSWORD` |
-| Nina Cho, who cancels the stay | `nina.cho@gravitee.io` | the same password | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_DEMO_PASSWORD` |
+| John Doe, the guest | `john.doe@gravitee.io` | `HelloWorld@123` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_DEMO_PASSWORD` |
 | Front Desk, who may see who is in tonight | `front.desk@gravitee.io` | the same password | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_DEMO_PASSWORD` |
 | Gamma and APIM consoles | `admin` | `admin` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_APIM_PASSWORD` |
 | Access Management console | `admin` | `adminadmin` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_AM_PASSWORD` |
@@ -112,9 +109,9 @@ The demo secrets and passwords are settings too: they are in [Logins and secrets
 | 10 Hold a special request on a booking | On the studio path, `ask_booking_desk` waits in Govern until a person at the front desk approves |
 | 11 Block a pasted secret with a Guardrail | A Secure > Guardrails rule on ACME Hotels LLMs blocks an AWS-key-shaped string before the model |
 | 12 Pause the booking desk | With protections on, Re-seed pauses the booking desk's subscription to the hotels API |
-| 13 Book a room | Mira asks for a room in Paris and dates, then books it. The chat shows one confirmation |
-| 14 Change the dates | Owen changes that stay's dates. The chat shows one confirmation with the new dates |
-| 15 Cancel the stay | Nina cancels that stay. The chat shows one line that it is cancelled |
+| 13 Book a room | John asks for a room in Paris and dates, then books it. The chat shows one confirmation |
+| 14 Change the dates | John changes that stay's dates. The chat shows one confirmation with the new dates |
+| 15 Cancel the stay | John cancels that stay. The chat shows one line that it is cancelled |
 | 16 See who is in tonight | Authorization Management allows the desk to see who is in which room tonight, and refuses a guest who asks |
 | 17 Block a card number | A card number in the chat is blocked before the model |
 

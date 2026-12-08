@@ -48,17 +48,8 @@ x-gravitee:
       AM_REGISTRY: graviteeio
   consoles: [acme-hotels-plus-web, gamma-ui, apim-management-ui]
   accounts:
-    - for: "ACME Hotels website: John Doe (guest)"
+    - for: "ACME Hotels website: John Doe (the guest)"
       username: john.doe@gravitee.io
-      password: *demo-password
-    - for: "ACME Hotels website: Mira Santos (books a room)"
-      username: mira.santos@gravitee.io
-      password: *demo-password
-    - for: "ACME Hotels website: Owen Blake (changes the dates)"
-      username: owen.blake@gravitee.io
-      password: *demo-password
-    - for: "ACME Hotels website: Nina Cho (cancels the stay)"
-      username: nina.cho@gravitee.io
       password: *demo-password
     - for: "ACME Hotels website: Front Desk (who is in tonight)"
       username: front.desk@gravitee.io
@@ -174,7 +165,7 @@ services:
       AGENT_SERVER_PORT: "8001" # The port it listens on
       AGENT_NAME: ACME Hotels Booking Desk # The name on its agent card
       AGENT_DESCRIPTION: Searches hotels, books a room, changes dates, cancels, and reads who is in tonight. The concierge asks it, through the gateway. # The description on its agent card
-      SYSTEM_PROMPT: "You are the ACME Hotels booking desk. Search hotels with searchHotels. Search the hotels REST API with search_hotels and a city. Read one hotel with getHotelById. Read reviews with getHotelReviews. When the guest names a city and a hotel id, call look_up_hotel with that city and hotelId: it searches the city, then reads that hotel. When the guest asks to see their bookings, call listBookings. When the guest asks to book, call createBooking. When the guest asks to change dates, call updateBooking. When the guest asks to cancel, call cancelBooking. A booking or a date change is one short confirmation: the booking id, the hotel and the dates. A cancellation is one short line. Never invent a hotel, a price, a rating, a room or a booking. Reply with what the tool returned." # It searches, looks up one hotel, lists bookings, and the stay stories answer before this prompt
+      SYSTEM_PROMPT: "You are the ACME Hotels booking desk. Search hotels with searchHotels. Search the hotels REST API with search_hotels and a city. Read one hotel with getHotelById. Read reviews with getHotelReviews. When the guest names a city and a hotel id, call look_up_hotel with that city and hotelId: it searches the city, then reads that hotel. When the guest asks to see their bookings, call listBookings. When the guest asks to book, call createBooking. When the guest asks to change dates, call updateBooking. When the guest asks to cancel, call cancelBooking. A booking or a date change is one short confirmation: the hotel and the dates. Do not name a booking id. A cancellation is one short line. Never invent a hotel, a price, a rating, a room or a booking. Reply with what the tool returned." # It searches, looks up one hotel, lists bookings, and the stay stories answer before this prompt
       HOTELS_API_URL: http://apim-gateway:8082/hotels # The hotels REST API on the gateway, where a booking, a date change and a cancellation are sent
       AUTHZ_URL: http://apim-gateway:8082/hotels-authz/access/v1/evaluation # Whether this sign-in may see who is in tonight
       LLM_BASE_URL: http://apim-gateway:8082/llm-proxy # The LLM proxy
@@ -313,6 +304,8 @@ services:
       - ./seed:/seed:ro
       - ./.state:/state # What the seed created, to remove it later
       - ./apps/seed/before-seed.sh:/acme-hotels-plus-before-seed.sh:ro # The public playground leaves a service application in this domain
+      - ./apps/seed/guest_logins.py:/acme-hotels-plus-guest-logins.py:ro # Guest buttons on the website sign-in page only
+      - ./apps/seed/login.html:/acme-hotels-plus-login.html:ro # The Gravitee login page plus those buttons
     environment:
       APIM_MANAGEMENT_URL: http://apim-management-api:8083
       APIM_USERNAME: admin
@@ -344,6 +337,7 @@ services:
       ANTHROPIC_API_KEY: ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_ANTHROPIC_API_KEY:-} # Optional Anthropic key. Empty skips the Anthropic provider
       SEED_PROTECTIONS: ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_PROTECTIONS:-off} # off: desks run; on: Re-seed pauses the booking desk's API subscription (lesson 12). Save & apply, then Re-seed
       DEMO_PASSWORD: *demo-password
+      HOTELS_LOGIN_TEMPLATE: /acme-hotels-plus-login.html # The website sign-in page the seed uploads
       AGENT_CLIENT_SECRET: *agent-client-secret
       MCP_RESOURCE_SECRET: *mcp-resource-secret
     labels:

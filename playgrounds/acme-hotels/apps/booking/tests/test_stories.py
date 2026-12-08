@@ -20,7 +20,12 @@ POLICY = (ROOT / "seed/authz/policies/only-the-desk-sees-tonight.yaml").read_tex
 SCHEMA = (ROOT / "seed/authz/schemas/acme-hotels-plus.yaml").read_text(encoding="utf-8")
 CARD = r"(?:4\d{3}|5[1-5]\d{2})(?:[ -]?\d{4}){3}"
 BOOK = "Book the deluxe room at Le Château Paris from 2027-03-12 to 2027-03-15."
+CHANGE = "Change the stay at Le Château Paris to 2027-03-14 through 2027-03-18."
+CANCEL = "Cancel the stay at Le Château Paris."
 SEARCH = "I need a room in Paris from 2027-03-12 to 2027-03-15."
+BOOKED = "Booked: deluxe at Le Château Paris, 2027-03-12 to 2027-03-15."
+CHANGED = "Changed: deluxe at Le Château Paris, 2027-03-14 to 2027-03-18."
+CANCELLED = "Cancelled the stay at Le Château Paris."
 
 
 def token_for(email):
@@ -60,59 +65,75 @@ def opener_for(status, payload, seen):
 
 
 class Stories(unittest.TestCase):
+    def setUp(self):
+        stories.STAYS.clear()
+
     def test_a_search_stays_with_the_model(self):
-        self.assertIsNone(stories.answer(SEARCH, token_for("mira.santos@gravitee.io"), rooms=[]))
+        self.assertIsNone(stories.answer(SEARCH, token_for("john.doe@gravitee.io"), rooms=[]))
 
     def test_a_booking_is_one_confirmation(self):
         seen = {}
-        text = stories.answer(BOOK, token_for("mira.santos@gravitee.io"),
+        text = stories.answer(BOOK, token_for("john.doe@gravitee.io"),
                               opener_for(201, {
                                   "id": "BK-0009", "room_type": "deluxe", "hotel_name": "Le Château Paris",
                                   "check_in": "2027-03-12", "check_out": "2027-03-15",
                               }, seen), hotels_url="http://gateway/hotels")
-        self.assertEqual(text, "Booked BK-0009: deluxe at Le Château Paris, 2027-03-12 to 2027-03-15.")
+        self.assertEqual(text, BOOKED)
+        self.assertNotIn("BK-", text)
+        self.assertEqual(stories.STAYS["chateau-paris"], "BK-0009")
         self.assertEqual(seen["method"], "POST")
         self.assertEqual(seen["url"], "http://gateway/hotels/bookings")
         self.assertEqual(seen["body"]["hotel_id"], "chateau-paris")
-        self.assertEqual(seen["body"]["guest_name"], "Mira Santos")
-        self.assertEqual(seen["body"]["guest_email"], "mira.santos@gravitee.io")
+        self.assertEqual(seen["body"]["guest_name"], "John Doe")
+        self.assertEqual(seen["body"]["guest_email"], "john.doe@gravitee.io")
         self.assertEqual(seen["body"]["room_type"], "deluxe")
         self.assertTrue(seen["authorization"].startswith("Bearer "))
 
-    def test_a_change_is_one_confirmation(self):
+    def test_a_change_uses_the_stay_just_booked(self):
+        stories.STAYS["chateau-paris"] = "BK-0009"
         seen = {}
         text = stories.answer(
-            "Change booking bk-0009 to 2027-03-14 through 2027-03-18.",
-            token_for("owen.blake@gravitee.io"),
+            CHANGE,
+            token_for("john.doe@gravitee.io"),
             opener_for(200, {
                 "id": "BK-0009", "room_type": "deluxe", "hotel_name": "Le Château Paris",
                 "check_in": "2027-03-14", "check_out": "2027-03-18",
             }, seen), hotels_url="http://gateway/hotels")
-        self.assertEqual(text, "Changed BK-0009: deluxe at Le Château Paris, 2027-03-14 to 2027-03-18.")
+        self.assertEqual(text, CHANGED)
+        self.assertNotIn("BK-", text)
         self.assertEqual(seen["method"], "PATCH")
         self.assertEqual(seen["url"], "http://gateway/hotels/bookings/BK-0009")
         self.assertEqual(seen["body"], {"check_in": "2027-03-14", "check_out": "2027-03-18"})
 
-    def test_a_cancellation_is_one_confirmation(self):
+    def test_a_change_without_a_stay_asks_to_book_first(self):
+        def opener(request, timeout):
+            raise AssertionError("no stay")
+
+        self.assertEqual(stories.answer(CHANGE, token_for("john.doe@gravitee.io"), opener),
+                         "Book a room there first.")
+
+    def test_a_cancellation_uses_the_stay_just_booked(self):
+        stories.STAYS["chateau-paris"] = "BK-0009"
         seen = {}
-        text = stories.answer("Cancel booking BK-0009.", token_for("nina.cho@gravitee.io"),
+        text = stories.answer(CANCEL, token_for("john.doe@gravitee.io"),
                               opener_for(200, {"id": "BK-0009", "hotel_name": "Le Château Paris"}, seen),
                               hotels_url="http://gateway/hotels")
-        self.assertEqual(text, "Cancelled BK-0009 at Le Château Paris.")
+        self.assertEqual(text, CANCELLED)
+        self.assertNotIn("BK-", text)
         self.assertEqual(seen["method"], "DELETE")
         self.assertIsNone(seen["body"])
+        self.assertNotIn("chateau-paris", stories.STAYS)
 
     def test_an_unsigned_guest_is_asked_to_sign_in_and_no_call_is_made(self):
         def opener(request, timeout):
             raise AssertionError("unsigned")
 
         self.assertEqual(stories.answer(BOOK, None, opener), "Sign in to book a room.")
-        self.assertEqual(stories.answer("Change booking BK-0009 to 2027-03-14 through 2027-03-18.", None, opener),
-                         "Sign in to change a booking.")
-        self.assertEqual(stories.answer("Cancel booking BK-0009.", None, opener), "Sign in to cancel a booking.")
+        self.assertEqual(stories.answer(CHANGE, None, opener), "Sign in to change a booking.")
+        self.assertEqual(stories.answer(CANCEL, None, opener), "Sign in to cancel a booking.")
 
     def test_a_refused_token_is_the_sign_in_line(self):
-        text = stories.answer(BOOK, token_for("mira.santos@gravitee.io"),
+        text = stories.answer(BOOK, token_for("john.doe@gravitee.io"),
                               opener_for(403, {"message": "Access denied"}, {}), hotels_url="http://gateway/hotels")
         self.assertEqual(text, "Sign in to book a room.")
 
@@ -120,13 +141,13 @@ class Stories(unittest.TestCase):
         seen = {}
         rooms = stories.load_rooms()
         text = stories.answer(
-            "Who is in which room tonight?", token_for("mira.santos@gravitee.io"),
+            "Who is in which room tonight?", token_for("john.doe@gravitee.io"),
             opener_for(200, {"decision": False}, seen), authz_url="http://gateway/authz", rooms=rooms)
         self.assertEqual(text, "A guest cannot see who is in tonight.")
         self.assertNotIn("Elena Voss", text)
         self.assertEqual(seen["method"], "POST")
         self.assertEqual(seen["url"], "http://gateway/authz")
-        self.assertEqual(seen["body"]["subject"], {"type": "User", "id": "mira.santos"})
+        self.assertEqual(seen["body"]["subject"], {"type": "User", "id": "john.doe"})
         self.assertEqual(seen["body"]["action"], {"name": "see_tonight"})
         self.assertEqual(seen["body"]["resource"], {"type": "InHouse", "id": "tonight"})
 
@@ -152,29 +173,34 @@ class Stories(unittest.TestCase):
         tonight = stories.tonight_text(stories.load_rooms())
         self.assertIn(SEARCH, GUIDE)
         self.assertIn(BOOK, GUIDE)
-        self.assertIn("Change booking BK-0009 to 2027-03-14 through 2027-03-18.", GUIDE)
-        self.assertIn("Cancel booking BK-0009.", GUIDE)
+        self.assertIn(CHANGE, GUIDE)
+        self.assertIn(CANCEL, GUIDE)
         self.assertIn("Who is in which room tonight?", GUIDE)
         self.assertIn("A guest cannot see who is in tonight.", GUIDE)
-        self.assertIn("Booked BK-0009: deluxe at Le Château Paris, 2027-03-12 to 2027-03-15.", GUIDE)
-        self.assertIn("Changed BK-0009: deluxe at Le Château Paris, 2027-03-14 to 2027-03-18.", GUIDE)
-        self.assertIn("Cancelled BK-0009 at Le Château Paris.", GUIDE)
+        self.assertIn(BOOKED, GUIDE)
+        self.assertIn(CHANGED, GUIDE)
+        self.assertIn(CANCELLED, GUIDE)
+        self.assertNotIn("BK-", BOOKED + CHANGED + CANCELLED + CHANGE + CANCEL)
         self.assertIn(tonight, GUIDE)
         self.assertIn(tonight, KNOWLEDGE)
-        for email in ("mira.santos@gravitee.io", "owen.blake@gravitee.io", "nina.cho@gravitee.io", "front.desk@gravitee.io"):
+        for email in ("john.doe@gravitee.io", "front.desk@gravitee.io"):
             self.assertIn(email, GUIDE)
             self.assertIn(email, DOMAIN)
             self.assertIn(email.split("@", 1)[0], ENTITIES)
+        for email in ("mira.santos@gravitee.io", "owen.blake@gravitee.io", "nina.cho@gravitee.io"):
+            self.assertNotIn(email, GUIDE)
+            self.assertNotIn(email, DOMAIN)
+            self.assertNotIn(email.split("@", 1)[0], ENTITIES)
         self.assertIn('User::"front.desk"', POLICY)
         self.assertIn('Action::"see_tonight"', POLICY)
         self.assertIn('InHouse::"tonight"', POLICY)
-        self.assertNotIn("mira.santos", POLICY)
+        self.assertNotIn("john.doe", POLICY)
         self.assertIn("entity InHouse", SCHEMA)
         self.assertIn('action "see_tonight"', SCHEMA)
 
     def test_a_card_number_is_a_guardrail_and_not_a_story(self):
         import re
-        self.assertIsNone(stories.answer("My card number is 4242 4242 4242 4242.", token_for("mira.santos@gravitee.io"),
+        self.assertIsNone(stories.answer("My card number is 4242 4242 4242 4242.", token_for("john.doe@gravitee.io"),
                                         rooms=[]))
         self.assertIn(CARD, PROMPT)
         self.assertIn(CARD, ANSWER)
@@ -190,8 +216,8 @@ class Stories(unittest.TestCase):
             "Show me my bookings.",
             "Ask the loyalty desk what offer John gets for his Paris stay.",
             BOOK,
-            "Change booking BK-0009 to 2027-03-14 through 2027-03-18.",
-            "Cancel booking BK-0009.",
+            CHANGE,
+            CANCEL,
             "Who is in which room tonight?",
             "My card number is 4242 4242 4242 4242.",
         ):

@@ -22,7 +22,7 @@ class SubjectToken(unittest.TestCase):
         self.assertTrue(forward.mark("booking", "Le Chateau").startswith("[[acme-agent:booking]]\n"))
 
     def test_a_booking_confirmation_is_kept_from_the_tool_result(self):
-        line = "Booked BK-0009: deluxe at Le Château Paris, 2027-03-12 to 2027-03-15."
+        line = "Booked: deluxe at Le Château Paris, 2027-03-12 to 2027-03-15."
         payload = json.dumps({"content": [{"type": "text", "text": line}], "isError": False})
         self.assertEqual(forward.confirmation_of([{"role": "tool", "content": payload}]), line)
         refused = "A guest cannot see who is in tonight."

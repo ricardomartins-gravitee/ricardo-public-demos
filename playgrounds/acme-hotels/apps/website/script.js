@@ -29,6 +29,7 @@ const elements = {
     userDisplayName: document.getElementById('userDisplayName'),
     userDropdownEmail: document.getElementById('userDropdownEmail'),
     logoutBtn: document.getElementById('logoutBtn'),
+    navLogoutBtn: document.getElementById('navLogoutBtn'),
     
     // Hero
     openChatBtn: document.getElementById('openChatBtn'),
@@ -168,6 +169,7 @@ function initializeEventListeners() {
         updateSessionTimeDisplay();
     });
     if (elements.logoutBtn) elements.logoutBtn.addEventListener('click', logout);
+    if (elements.navLogoutBtn) elements.navLogoutBtn.addEventListener('click', logout);
 
     // Session expired modal
     const sessionExpiredCloseBtn = document.getElementById('sessionExpiredCloseBtn');
@@ -1018,6 +1020,7 @@ function updateUserDisplay() {
     if (config.userInfo && config.accessToken) {
         elements.signInBtn?.classList.add('hidden');
         elements.userMenu?.classList.remove('hidden');
+        elements.navLogoutBtn?.classList.remove('hidden');
 
         const firstName = config.userInfo.given_name || 'User';
         const lastName = config.userInfo.family_name || '';
@@ -1036,6 +1039,7 @@ function updateUserDisplay() {
         elements.signInBtn?.classList.remove('hidden');
         elements.userMenu?.classList.add('hidden');
         elements.userDropdown?.classList.add('hidden');
+        elements.navLogoutBtn?.classList.add('hidden');
 
         // Reset header avatar to icon
         if (headerAvatar) {

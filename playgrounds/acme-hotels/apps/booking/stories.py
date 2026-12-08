@@ -1,6 +1,6 @@
 """The stay stories the guide walks through, answered before the booking desk's model.
 
-A guest books a room, another guest changes those dates, a third cancels, and the desk
+The guest books a room, changes those dates, and cancels, and the desk
 reads who is in which room tonight. Each of those is one short line. Hotel search,
 look_up_hotel and a booking list stay on the model. A card number is not handled here:
 the LLM proxy blocks it before this process is asked.
@@ -20,11 +20,8 @@ AUTHZ_URL = os.environ.get(
 TONIGHT_FILE = Path(__file__).with_name("tonight.yaml")
 GUEST_REFUSED = "A guest cannot see who is in tonight."
 
-# The part before @ is the id Authorization Management uses. John stays for the earlier lessons.
+# The part before @ is the id Authorization Management uses. John is the guest. The desk is not a guest.
 GUESTS = {
-    "mira.santos@gravitee.io": "Mira Santos",
-    "owen.blake@gravitee.io": "Owen Blake",
-    "nina.cho@gravitee.io": "Nina Cho",
     "john.doe@gravitee.io": "John Doe",
 }
 HOTELS = (
@@ -37,11 +34,13 @@ BOOK = re.compile(
     re.IGNORECASE,
 )
 CHANGE = re.compile(
-    r"^Change booking (BK-\d{4}) to (\d{4}-\d{2}-\d{2}) through (\d{4}-\d{2}-\d{2})\.?$",
+    r"^Change the stay at (.+?) to (\d{4}-\d{2}-\d{2}) through (\d{4}-\d{2}-\d{2})\.?$",
     re.IGNORECASE,
 )
-CANCEL = re.compile(r"^Cancel booking (BK-\d{4})\.?$", re.IGNORECASE)
+CANCEL = re.compile(r"^Cancel the stay at (.+?)\.?$", re.IGNORECASE)
 TONIGHT = re.compile(r"^Who is in which room tonight\??$", re.IGNORECASE)
+# The stay this process just booked, by hotel id. Change and cancel name the hotel, not a booking id.
+STAYS = {}
 
 
 def fold(text):
@@ -197,34 +196,61 @@ def book(token, room_type, hotel_phrase, check_in, check_out, opener, hotels_url
     refused = failure(status, payload, "Sign in to book a room.")
     if refused:
         return refused
-    return (f"Booked {payload['id']}: {payload['room_type']} at {payload['hotel_name']}, "
+    STAYS[found[0]] = payload["id"]
+    return (f"Booked: {payload['room_type']} at {payload['hotel_name']}, "
             f"{day(payload['check_in'])} to {day(payload['check_out'])}.")
 
 
-def change(token, booking_id, check_in, check_out, opener, hotels_url):
+def stay_for(hotel_phrase):
+    """(hotel id, display name, booking id) for the stay just booked at that hotel, or an error line."""
+    found = hotel_of(hotel_phrase)
+    if found is None:
+        return None, "Name Le Château Paris, The Grand London, or Imperial Palace Hotel Tokyo."
+    booking_id = STAYS.get(found[0])
+    if not booking_id:
+        return None, "Book a room there first."
+    return (found[0], found[1], booking_id), None
+
+
+def change(token, hotel_phrase, check_in, check_out, opener, hotels_url):
     if guest_of(token) is None:
         return "Sign in to change a booking."
     if check_out <= check_in:
         return "The check-out date has to be after the check-in date."
+    stay, missing = stay_for(hotel_phrase)
+    if missing:
+        return missing
+    hotel_id, hotel_name, booking_id = stay
     status, payload = call("PATCH", f"{hotels_url}/bookings/{booking_id}", token, {
         "check_in": check_in,
         "check_out": check_out,
     }, opener)
     refused = failure(status, payload, "Sign in to change a booking.")
     if refused:
-        return refused if not refused.startswith("No booking ") else f"No booking {booking_id}."
-    return (f"Changed {payload['id']}: {payload['room_type']} at {payload['hotel_name']}, "
+        if refused.startswith("No booking "):
+            STAYS.pop(hotel_id, None)
+            return f"No stay at {hotel_name}."
+        return refused
+    return (f"Changed: {payload['room_type']} at {payload['hotel_name']}, "
             f"{day(payload['check_in'])} to {day(payload['check_out'])}.")
 
 
-def cancel(token, booking_id, opener, hotels_url):
+def cancel(token, hotel_phrase, opener, hotels_url):
     if guest_of(token) is None:
         return "Sign in to cancel a booking."
+    stay, missing = stay_for(hotel_phrase)
+    if missing:
+        return missing
+    hotel_id, hotel_name, booking_id = stay
     status, payload = call("DELETE", f"{hotels_url}/bookings/{booking_id}", token, None, opener)
     refused = failure(status, payload, "Sign in to cancel a booking.")
     if refused:
-        return refused if not refused.startswith("No booking ") else f"No booking {booking_id}."
-    return f"Cancelled {payload['id']} at {payload['hotel_name']}."
+        if refused.startswith("No booking "):
+            STAYS.pop(hotel_id, None)
+            return f"No stay at {hotel_name}."
+        return refused
+    STAYS.pop(hotel_id, None)
+    return f"Cancelled the stay at {payload.get('hotel_name') or hotel_name}."
 
 
 def answer(message, token, opener=urlopen, hotels_url=None, authz_url=None, rooms=None):
@@ -237,10 +263,10 @@ def answer(message, token, opener=urlopen, hotels_url=None, authz_url=None, room
         return book(token, booked.group(1), booked.group(2), booked.group(3), booked.group(4), opener, base)
     changed = CHANGE.match(text)
     if changed:
-        return change(token, changed.group(1).upper(), changed.group(2), changed.group(3), opener, base)
+        return change(token, changed.group(1), changed.group(2), changed.group(3), opener, base)
     cancelled = CANCEL.match(text)
     if cancelled:
-        return cancel(token, cancelled.group(1).upper(), opener, base)
+        return cancel(token, cancelled.group(1), opener, base)
     if TONIGHT.match(text):
         return tonight(token, opener, decision, rooms if rooms is not None else load_rooms())
     return None
