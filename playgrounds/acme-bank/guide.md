@@ -469,12 +469,12 @@ Sam is staff. A question about another customer's account is refused. Tina, a te
 
 ### The kill switch
 
-Ace's ACCESS lists the model and the tools it may call. Turning Ace off pauses that access. The next call is refused.
+Ace's ACCESS lists the model, the tools and the A2A proxy. Turning Ace off pauses that access. The next call is refused.
 
 ### Try
 
 - Open [Agents](http://localhost:8086/environments/default/aim/agents) and click **Ace**.
-- Under **ACCESS**, **Models** lists **ACME Bank LLM** on the plan **Ace agent**. **Tools** lists **ACME Bank MCP** on the plan **Bank users**.
+- Under **ACCESS**, **Models** lists **ACME Bank LLM** on the plan **Ace agent**. **Tools** lists **ACME Bank MCP** on the plan **Bank users**. **Agents** lists the A2A proxy **Ace** on the plan **Bank users**.
 - Click **Stop agent**. The dialog pauses that access. Confirm it.
 - Click [Ask for my balance](action:ask-my-balance).
 - Ace says **The AI model is not available right now.**
