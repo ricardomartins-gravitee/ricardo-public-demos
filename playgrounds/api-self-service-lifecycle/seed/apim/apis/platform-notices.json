@@ -92,7 +92,11 @@
           }
         ]
       }
-    ]
+    ],
+    "primaryOwner": {
+      "user": "api1",
+      "source": "memory"
+    }
   },
   "plans": [
     {
@@ -159,11 +163,5 @@
         "configuration": {}
       }
     }
-  ],
-  "x-gravitee": {
-    "primaryOwner": {
-      "source": "memory",
-      "sourceId": "api1"
-    }
-  }
+  ]
 }

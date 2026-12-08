@@ -1,0 +1,11 @@
+# 4.14 approval rules. A matching tools/call waits in Govern > Approvals only where the studio has human approval on.
+# A loan simulation waits for a teller. This platform's rules take no settings and no compliance file.
+rules:
+  - name: A loan simulation waits for a teller
+    description: simulate_loan waits for a teller before the toolkit answers
+    tool: simulate_loan
+    when: []
+    approvers:
+      - {user: admin}
+    timeToDecideSeconds: 300
+    enabled: true
