@@ -1,0 +1,38 @@
+# One MCP tool that the gateway runs as two calls to the bank Open API: list a city, then read the branch
+# the caller named. What Gamma's "Import Arazzo specification" makes. <api:NAME> stands for the id of that
+# API of API Management. The public plan is keyless.
+name: look_up_branch
+description: Lists the branches of a city, then reads the branch the caller named
+sources:
+  - {source: bank_api, api: ACME Bank Open API}
+
+arazzo: |
+  arazzo: 1.1.0
+  info:
+    title: Look up a branch
+    version: 1.0.0
+  sourceDescriptions:
+    - name: bank_api
+      url: apim://api/<api:ACME Bank Open API>
+      type: openapi
+  workflows:
+    - workflowId: look_up_a_branch
+      inputs:
+        type: object
+        required: [city, branchId]
+        properties:
+          city: {type: string, description: City to list, such as Paris}
+          branchId: {type: string, description: Branch id, as listBranches returns it, such as paris-opera}
+      steps:
+        - stepId: branches
+          operationId: listBranches
+          parameters:
+            - {name: city, in: query, value: $inputs.city}
+          successCriteria:
+            - condition: $statusCode == 200
+        - stepId: branch
+          operationId: getBranch
+          parameters:
+            - {name: id, in: path, value: $inputs.branchId}
+          successCriteria:
+            - condition: $statusCode == 200

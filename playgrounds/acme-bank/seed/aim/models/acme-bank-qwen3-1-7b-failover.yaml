@@ -1,0 +1,11 @@
+# Same upstream id as Qwen3 1.7B, on the failover source. The LLM proxy marks that source secondary.
+entityId: acme-bank-qwen3-1-7b-failover
+source: ACME Bank Ollama failover
+definition:
+  name: ACME Bank Qwen3 1.7B failover
+  queryName: qwen3:1.7b
+  family: qwen3
+  contextWindow: 40960
+  capabilities: [text, reasoning, function-calling]
+  pricing: {inputPer1M: 50, outputPer1M: 50, currency: USD}
+  description: Secondary endpoint for a failed call to qwen3:1.7b

@@ -1,0 +1,14 @@
+# Secure > Guardrails: a credential-shaped string in the model's answer is blocked, after the proxy's own response policies.
+name: ACME Bank answer check
+description: Blocks credential-shaped strings in the bank models' answers
+phase: RESPONSE
+apiTypes: [llm-proxy]
+policies:
+  - name: Block AWS access keys in answers
+    policy: guardrail-llm-rule
+    enabled: true
+    configuration:
+      pattern: "AKIA[0-9A-Z]{16}"
+      action: BLOCK
+proxies:
+  - ACME Bank LLM
