@@ -419,7 +419,7 @@ The Hackathon sandbox team has $0.12 an hour: a few long answers use it all.
 
 ## 7. Industry stories
 
-Two stories are on after every seed. They use this chat. Lessons 1 to 6 are unchanged.
+Three stories use this chat. The first two are on after every seed. The third is the switch that turns Ace off. Lessons 1 to 6 are unchanged.
 
 The same three sit under the chat: **What is the balance of ACC-1001?**, **Move EUR 50, and wait for a person** and **Show the accounts of customer C-1001**. The buttons of the lessons stay in Commands.
 
@@ -467,10 +467,29 @@ Sam is staff. A question about another customer's account is refused. Tina, a te
 - In [Authorization Management](http://localhost:8086/environments/default/authz/policies), the policy **Staff see no other customer account** is deployed. It forbids `list_accounts`, `get_balance` and `list_transactions` when the role is `staff`.
 - **Tellers help every customer** still permits Tina those reads.
 
+### The kill switch
+
+Ace's ACCESS lists the model and the tools it may call. Turning Ace off pauses that access. The next call is refused.
+
+### Try
+
+- Open [Agents](http://localhost:8086/environments/default/aim/agents) and click **Ace**.
+- Under **ACCESS**, **Models** lists **ACME Bank LLM** on the plan **Ace agent**. **Tools** lists **ACME Bank MCP** on the plan **Bank users**.
+- Click **Stop agent**. The dialog pauses that access. Confirm it.
+- Click [Ask for my balance](action:ask-my-balance).
+- Ace says **The AI model is not available right now.**
+- The hop **Ace asked the model what to do** reads `401`.
+
+### Look
+
+- **Start agent** resumes the same subscriptions. The next question goes through.
+- **Re-seed** starts Ace again: a subscription the switch paused is accepted once more.
+
 ### What you learned
 
 - A customer can ask for a balance in this chat, then move money, and that move waits for a person.
 - Staff are not tellers: a question about another customer's account is refused.
+- ACCESS is what Ace may call. Stopping Ace there refuses the next call.
 
 ## 8. Prove it
 
@@ -508,7 +527,7 @@ The Agent Accountability Framework asks six questions of every agent. You have t
 
 To do the lessons again:
 
-- Click **Re-seed**: every protection is back in the state `RICARDO_PUBLIC_DEMOS_ACME_BANK_PROTECTIONS` names (off by default) and the Hackathon budget is full. It takes about a minute.
+- Click **Re-seed**: every protection is back in the state `RICARDO_PUBLIC_DEMOS_ACME_BANK_PROTECTIONS` names (off by default), the Hackathon budget is full, and a stopped Ace is started again. It takes about a minute.
 - In the **ACME Bank** tab, open **Presenter** and click **Start the bank over**: the money and the cards are back.
 - Click the home icon (**Back to start**): the conversation starts again.
 - In the menu of who is asking, click **Sign out**: lesson 1 starts again with nobody signed in.

@@ -116,7 +116,7 @@ An agent in production answers three questions. Each lesson belongs to one:
 
 The lessons are in [`guide.md`](guide.md). The Lab UI shows it next to the running app and Gamma.
 
-Lesson 7 walks two stories the seed turns on. A customer asks for a balance, then moves money, and that move waits for a person. A staff question about another customer's account is refused. Both stay in the chat.
+Lesson 7 walks three stories in the chat. A customer asks for a balance, then moves money, and that move waits for a person. A staff question about another customer's account is refused. ACCESS lists the model and the tools Ace may call, and stopping Ace there refuses the next call.
 
 ## Start the lessons over
 
