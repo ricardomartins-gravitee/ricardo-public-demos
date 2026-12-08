@@ -212,6 +212,7 @@ services:
       - ./apps/website/entrypoint.sh:/acme-hotels-plus-web-entrypoint.sh:ro # Replaces the chat samples with the guide's sentences
       - ./apps/website/suggestions.html:/acme-hotels-plus-suggestions.html:ro # The samples the chat offers
       - ./apps/website/agents.js:/usr/share/nginx/html/acme-hotels-plus-agents.js:ro # Icons for the concierge, the booking desk and the loyalty desk
+      - ./apps/website/script.js:/usr/share/nginx/html/script.js:ro # Sign-in opens its own window when the Lab frames this site
     labels:
       io.gravitee.name: ACME Hotels website
       io.gravitee.description: The hotels' website, where guests chat with the agent
