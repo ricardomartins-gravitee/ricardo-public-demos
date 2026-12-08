@@ -70,6 +70,7 @@ The two admin settings are the passwords the seed signs in with: set them if you
 | Concierge, booking desk and loyalty desk on the LLM proxy | `acme-hotels-concierge-llm`, `acme-hotels-booking-llm`, `acme-hotels-loyalty-llm` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_CONCIERGE_LLM_KEY`, `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_BOOKING_LLM_KEY`, `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_LOYALTY_LLM_KEY` |
 | Concierge on the two desk proxies | `acme-hotels-booking-a2a`, `acme-hotels-loyalty-a2a` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_BOOKING_A2A_KEY`, `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_LOYALTY_A2A_KEY` |
 | Booking desk on the hotels MCP proxy | `acme-hotels-desk-mcp` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_DESK_API_KEY` |
+| Loyalty desk on its hotels MCP proxy | `acme-hotels-loyalty-mcp` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_LOYALTY_MCP_KEY` |
 
 Set them before the first start. The seed writes the password and the secrets into Access Management when it creates them, and keeps what it finds on later runs, so on a lab that is already set up a new value needs a reset. Write `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_MCP_RESOURCE_SECRET` in letters, digits and dashes: the gateway's script for the bookings, which the seed also writes into the API, uses it in a string.
 

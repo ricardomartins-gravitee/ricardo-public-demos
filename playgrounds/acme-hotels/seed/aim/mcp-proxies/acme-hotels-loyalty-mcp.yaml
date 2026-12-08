@@ -1,0 +1,22 @@
+# The hotels' MCP server behind an API key, for the loyalty desk. The platform creates this proxy the same
+# way it creates the booking desk's. The seed still discovers that server on its keyless address.
+# The loyalty desk calls this proxy, so Tools lists the subscription and Stop agent can pause it.
+server: ACME Hotels API MCP Server
+automation:
+  hrid: acme-hotels-loyalty-mcp-proxy
+  entityId: mcp-proxy.acme-hotels-loyalty
+  name: ACME Hotels Loyalty MCP
+  description: The hotels' tools, for the loyalty desk
+  contextPath: /acme-hotels/loyalty-mcp
+  mode: PROXY
+  proxy:
+    serverUrl: ${HOTELS_MCP_URL}   # no trailing slash: the MCP endpoint is the context path
+  state: STARTED
+  plans:
+    - name: Loyalty desk
+      security: {type: API_KEY, source: QUERY_PARAMETER}   # the desk sends the key as the api-key query parameter
+securityConfiguration:
+  Loyalty desk:
+    propagateApiKey: false         # the guest token, when there is one, stays the Authorization the backend already sees
+readTimeout: 60000
+supportedProtocolVersions: ["2025-03-26", "2025-06-18", "2025-11-25"]

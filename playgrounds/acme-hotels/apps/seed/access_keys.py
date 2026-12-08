@@ -1,7 +1,7 @@
-"""Puts the booking desk's key on the MCP proxy subscription the seed cannot stamp itself.
+"""Puts each desk's key on the MCP proxy subscription the seed cannot stamp itself.
 
-Agent access for an MCP proxy subscribes the application and does not take a custom key. The booking
-desk sends a known key, so this renews that subscription's key once it exists. POST on the api-keys
+Agent access for an MCP proxy subscribes the application and does not take a custom key. Each desk
+sends a known key, so this renews that subscription's key once it exists. POST on the api-keys
 collection is not a method this platform offers, so that write is not sent. A key that is already
 there is left as it is. A removal does not run this.
 """
@@ -14,15 +14,16 @@ import urllib.request
 from pathlib import Path
 
 SUBSCRIPTION = "ACME Hotels Booking Desk → ACME Hotels MCP (Booking desk)"
+LOYALTY_SUBSCRIPTION = "ACME Hotels Loyalty Desk → ACME Hotels Loyalty MCP (Loyalty desk)"
 STATE = Path(os.environ.get("STATE_DIR", "/state")) / "created.json"
 
 
-def subscription(records):
-    """The booking desk's MCP proxy subscription, when the seed recorded exactly one."""
+def subscription(records, name=SUBSCRIPTION):
+    """One desk's MCP proxy subscription, when the seed recorded exactly one of that name."""
     found = [
         row for row in records
         if row.get("product") == "aim-agents" and row.get("kind") == "subscription"
-        and row.get("name") == SUBSCRIPTION and row.get("id") and row.get("api")
+        and row.get("name") == name and row.get("id") and row.get("api")
     ]
     if len(found) != 1:
         return None
@@ -42,14 +43,14 @@ def key_write(api, subscription):
     return f"/apis/{api}/subscriptions/{subscription}/api-keys/_renew"
 
 
-def stamp(records, key, keys_of, add):
+def stamp(records, key, keys_of, add, name=SUBSCRIPTION):
     """Renews the key when the subscription does not already hold it.
 
     Returns the subscription and whether the desk's key is on it. The subscription is none when the
     seed did not record it. A write the platform does not allow leaves the subscription and reports
     the key as not written.
     """
-    found = subscription(records)
+    found = subscription(records, name)
     if found is None or not key:
         return None, False
     if key in listed_keys(keys_of(found)):
@@ -59,9 +60,6 @@ def stamp(records, key, keys_of, add):
 
 
 def main():
-    key = os.environ.get("DESK_API_KEY", "")
-    if not key:
-        raise SystemExit("DESK_API_KEY is not set")
     if not STATE.is_file():
         raise SystemExit(f"The seed record is not at {STATE}")
     records = json.loads(STATE.read_text(encoding="utf-8"))
@@ -71,7 +69,7 @@ def main():
     token = base64.b64encode(f"{os.environ['APIM_USERNAME']}:{os.environ['APIM_PASSWORD']}".encode()).decode()
     root = f"{base}/management/v2/organizations/{org}/environments/{env}"
 
-    def call(method, path, body=None):
+    def call(method, path, body=None, key=""):
         data = json.dumps(body).encode() if body is not None else None
         request = urllib.request.Request(
             root + path,
@@ -87,23 +85,32 @@ def main():
             detail = error.read().decode(errors="replace")
             if method == "POST" and error.code == 405:
                 return False
-            if method == "POST" and error.code in (400, 409) and ("already" in detail.lower() or key in detail):
+            if method == "POST" and error.code in (400, 409) and ("already" in detail.lower() or (key and key in detail)):
                 return None
             raise SystemExit(f"API Management {method} {path} failed: {error.code} {detail[:180]}")
 
-    def keys_of(found):
-        return call("GET", f"/apis/{found['api']}/subscriptions/{found['id']}/api-keys") or []
+    missing = []
+    for name, env_name in ((SUBSCRIPTION, "DESK_API_KEY"), (LOYALTY_SUBSCRIPTION, "LOYALTY_MCP_KEY")):
+        key = os.environ.get(env_name, "")
+        if not key:
+            raise SystemExit(f"{env_name} is not set")
 
-    def add(found, wanted):
-        return call("POST", key_write(found["api"], found["id"]), {"customApiKey": wanted})
+        def keys_of(found, key=key):
+            return call("GET", f"/apis/{found['api']}/subscriptions/{found['id']}/api-keys", key=key) or []
 
-    found, placed = stamp(records, key, keys_of, add)
-    if found is None:
-        raise SystemExit(f"The seed did not record {SUBSCRIPTION}")
-    if not placed:
-        print(f"The platform does not allow a key write on {SUBSCRIPTION}; the subscription stays", flush=True)
-        return
-    print(f"The booking desk's key is on {SUBSCRIPTION}", flush=True)
+        def add(found, wanted, key=key):
+            return call("POST", key_write(found["api"], found["id"]), {"customApiKey": wanted}, key)
+
+        found, placed = stamp(records, key, keys_of, add, name)
+        if found is None:
+            missing.append(name)
+            continue
+        if not placed:
+            print(f"The platform does not allow a key write on {name}; the subscription stays", flush=True)
+            continue
+        print(f"The key is on {name}", flush=True)
+    if missing:
+        raise SystemExit("The seed did not record " + "; ".join(missing))
 
 
 if __name__ == "__main__":

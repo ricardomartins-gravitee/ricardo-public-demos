@@ -1,6 +1,6 @@
 # The concierge, registered from its card. The seed reads the card: the platform reads one only from a public address.
-# On 4.14 admin sponsors it, and its identity is the client id of the platform connection
-# Gravitee Access Management. The seed does not register a second provider for the same issuer.
+# On 4.14 admin sponsors it. Its identity is the existing Access Management client, linked through
+# Gamma's platform connection. The seed does not register an Agent Identity Provider.
 # It forwards the guest's token and does not call the AI Agent plan. Models is its LLM key. Agents is the two
 # desk proxies the desk process calls for it. It does not call an MCP proxy, so Tools stays empty.
 entityId: acme-hotels-plus-concierge
@@ -11,7 +11,6 @@ metadata:
 sponsor:
   user: admin
 identity:
-  provider: Gravitee Access Management
   clientId: acme-hotels-concierge
 access:
   - {api: ACME Hotels LLMs, plan: Open, apiKey: "${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_CONCIERGE_LLM_KEY:-acme-hotels-concierge-llm}"}

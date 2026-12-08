@@ -38,6 +38,16 @@ class Stamp(unittest.TestCase):
     def test_the_key_is_renewed_and_not_posted_to_the_collection(self):
         self.assertEqual(access_keys.key_write("api-1", "sub-1"), "/apis/api-1/subscriptions/sub-1/api-keys/_renew")
 
+    def test_the_loyalty_desk_subscription_receives_its_own_key(self):
+        loyalty = {**RECORD, "name": access_keys.LOYALTY_SUBSCRIPTION, "id": "sub-2"}
+        added = []
+        found, placed = access_keys.stamp(
+            [RECORD, loyalty], "loyalty-key", lambda row: [], lambda row, key: added.append((row["id"], key)),
+            name=access_keys.LOYALTY_SUBSCRIPTION)
+        self.assertEqual(found["id"], "sub-2")
+        self.assertTrue(placed)
+        self.assertEqual(added, [("sub-2", "loyalty-key")])
+
     def test_another_subscription_is_not_the_booking_desk(self):
         other = {**RECORD, "name": "ACME Hotels Loyalty Desk → ACME Hotels LLMs (Open)"}
         found, placed = access_keys.stamp([other], "desk-key", lambda row: [], lambda row, key: None)
