@@ -1,4 +1,0 @@
-# The issuer the three desks present. People reach the domain at this OpenID address.
-# Each agent's identity names this provider and the client id of its Access Management application.
-name: ACME Hotels Access Management
-issuerUrl: ${AM_PUBLIC_URL}/acme-hotels/oidc

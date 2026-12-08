@@ -1,7 +1,9 @@
 #!/bin/sh
 # Gravitee public ACME Hotels creates a service application, client id hotel-ai-agent, in this
 # same domain. The seeder does not delete an application whose file is gone, so this removes
-# that client when it is still there. Then the seed runs, and the booking desk's key is stamped
+# that client when it is still there. The three desks then leave the provider this playground
+# used to register, which the seeder will not move, and that provider is deleted. Then the seed
+# runs, and the booking desk's key is stamped
 # onto its MCP subscription, which the agent file cannot set.
 set -e
 python - << 'PY'
@@ -66,6 +68,7 @@ for app in rows or []:
     call("DELETE", f"{domain_url}/applications/{app['id']}", bearer)
     print(f"Removed {detail.get('name')}: the public playground's client is not part of this one", flush=True)
 PY
+python /acme-hotels-plus-platform-identity.py
 python seed.py "$@"
 # A delete removes the domain. The sign-in page is uploaded only when that domain is still there.
 remove=0

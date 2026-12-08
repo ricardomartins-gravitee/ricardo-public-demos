@@ -1,5 +1,6 @@
 # The booking desk, registered from its card. On 4.14 admin sponsors it, and its identity is the client id of
-# ACME Hotels Access Management. Its calls to the hotels API go through the application Agent Management makes for it.
+# the platform connection Gravitee Access Management. Its calls to the hotels API go through the application
+# Agent Management makes for it. The seed does not register a second provider for the same issuer.
 # Models is its LLM key. Tools is the MCP proxy in front of the hotels' tools. It does not call another agent.
 entityId: acme-hotels-plus-booking-desk
 source: ACME Hotels
@@ -9,7 +10,7 @@ metadata:
 sponsor:
   user: admin
 identity:
-  provider: ACME Hotels Access Management
+  provider: Gravitee Access Management
   clientId: acme-hotels-booking-desk
 access:
   - {api: ACME Hotels API, plan: AI Agent}

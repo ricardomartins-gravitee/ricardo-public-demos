@@ -319,6 +319,7 @@ services:
       - ./apps/seed/before-seed.sh:/acme-hotels-plus-before-seed.sh:ro # The public playground leaves a service application in this domain
       - ./apps/seed/guest_logins.py:/acme-hotels-plus-guest-logins.py:ro # Guest buttons on the website sign-in page only
       - ./apps/seed/access_keys.py:/acme-hotels-plus-access-keys.py:ro # The booking desk's key on the MCP proxy subscription
+      - ./apps/seed/platform_identity.py:/acme-hotels-plus-platform-identity.py:ro # Detaches the desks from the provider this playground used to register
       - ./apps/seed/login.html:/acme-hotels-plus-login.html:ro # The Gravitee login page plus those buttons
     environment:
       APIM_MANAGEMENT_URL: http://apim-management-api:8083

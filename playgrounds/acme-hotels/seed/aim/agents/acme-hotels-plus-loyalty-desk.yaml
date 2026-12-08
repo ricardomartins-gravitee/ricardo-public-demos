@@ -1,5 +1,6 @@
 # The loyalty desk, registered from its card. It runs as a Bedrock AgentCore runtime. On 4.14 admin sponsors it,
-# and its identity is the client id of ACME Hotels Access Management. Its booking calls use the same AI Agent plan
+# and its identity is the client id of the platform connection Gravitee Access Management. The seed does not
+# register a second provider for the same issuer. Its booking calls use the same AI Agent plan
 # as the booking desk. Models is its LLM key. Its booking read is that JWT plan, not an MCP proxy, and it does
 # not call another agent, so Tools and Agents stay empty.
 entityId: acme-hotels-plus-loyalty-desk
@@ -10,7 +11,7 @@ metadata:
 sponsor:
   user: admin
 identity:
-  provider: ACME Hotels Access Management
+  provider: Gravitee Access Management
   clientId: acme-hotels-loyalty-desk
 access:
   - {api: ACME Hotels API, plan: AI Agent}
