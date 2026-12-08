@@ -13,7 +13,7 @@ automation:
   state: STARTED
   plans:
     - name: Booking desk
-      security: {type: API_KEY}
+      security: {type: API_KEY, source: QUERY_PARAMETER}   # the desk sends the key as the api-key query parameter
 securityConfiguration:
   Booking desk:
     propagateApiKey: false         # the guest token, when there is one, stays the Authorization the backend already sees
