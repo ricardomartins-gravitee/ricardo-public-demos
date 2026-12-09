@@ -34,10 +34,10 @@ The hexagons are the Gravitee *gateway*. It has a *proxy* for each kind of traff
 
 - Open [the ACME Hotels website](http://localhost:8130) in your browser.
 - The **AI Agent Inspector** is on the left of the website. It draws every call the agent makes, live.
-- The chat is on the right. The buttons under it send the sentences of lessons 1, 3, 4 and 8.
+- The chat is on the right. The buttons under it send the sentences of lessons 1, 3, 4 and 8, and the book, change, cancel, tonight and card sentences of lessons 13 to 17.
 - The first tab is the hotel website, and **Open ACME Hotels** opens it in its own window. **Gamma Console** is the next tab. **APIM Console** is the last tab. Sign in to either console with `admin` / `admin`. In the APIM Console, the APIs of the story are **ACME Hotels API**, **ACME Hotels API MCP Server**, **ACME Hotels LLMs**, **Hotel AI Agent**, **Booking Desk Agent**, **Loyalty Desk Agent** and **ACME Hotels Authorization**.
 
-Do the lessons in order.
+Do the lessons in order. Lessons 13 to 17 use the same chat: a guest books a room, a second guest changes those dates, a third cancels, only the desk can see who is in tonight, and a card number is blocked. A guest who asks who is in tonight is refused. A booking or a date change is one short confirmation in that thread. There is no booking page.
 
 ## 1. Cache similar questions
 
@@ -94,7 +94,7 @@ An agent should act for a person, and only on what that person may see.
 
 - Send **Show me my bookings.** without signing in.
 - The concierge asks the booking desk. The desk calls `listBookings` and gets *Access denied*: bookings need an identity.
-- Click **Sign In**, at the top right of the website, and sign in as `john.doe@gravitee.io`. His password is in the **Details** tab of this page, with a copy button. Give your consent.
+- Click **Sign In**, at the top right of the website, and sign in as `john.doe@gravitee.io`. The sign-in page has a button for each guest. It fills the email and the password. The password is also in the **Details** tab of this page, with a copy button. Give your consent.
 - Send **Show me my bookings.** again.
 
 ### Look
@@ -139,9 +139,9 @@ Run the two sends in **Try** first. When someone asks where that token work happ
 - [AM Console](http://localhost:8081), with `admin` / `adminadmin`, domain `acme-hotels`. **Agents** lists the same three. Each row says **HOSTED_DELEGATED**, which is the Access Management name of **Hosted Agent**. Open **Booking desk**, then **Settings**, **Agent Identity**: the type was chosen when the agent was created, and the grants live under **OAuth 2.0 / OIDC**.
 - On **Grant Flows**, **Client Credentials** and **Token Exchange** are on, and **Inherit configuration** is on, so the exchange follows the domain. **Type** is `client_secret_basic`. On **Tokens & User Profile**, under **Custom claims**, the access token carries `email`, the guest's username. **Loyalty desk** has the same grants and uses them. **Concierge** has the same kind. Its process forwards the guest's token and does not call the token endpoint.
 - Open **Settings**, then **Token Exchange**. Token exchange is on. **Allow Impersonation** is off, so a client cannot become the guest. **Allow Delegation** is on and **Maximum Delegation Depth** is 1, so a desk may act on behalf of the guest once. Scope handling is **Downscoping**. **Applications** lists **ACME Hotels website**, client id `acme-hotels`. That is the browser, and it is not an agent.
-- In the **APIM Console** tab, open **ACME Hotels API**, then **Plans**. On the plan **Public**, the flow **Bookings require a guest** refuses a booking that arrived with no token. On the plan **AI Agent**, the flow **Bookings Management** accepts the call when the actor is the booking desk or the loyalty desk and the token names the guest. A token the concierge exchanged would be refused here. Hotel search stays on neither flow. Agent Management makes the APIM applications for the booking desk and the loyalty desk and subscribes them to this plan; that replaced the old **Hotels AI Agent** consumer app.
+- In the **APIM Console** tab, open **ACME Hotels API**, then **Plans**. On the plan **Public**, the flow **Bookings require a guest** refuses a booking that arrived with no token. On the plan **AI Agent**, the flow **Bookings Management** accepts the call when the actor is the booking desk or the loyalty desk and the token names the guest. A token the concierge exchanged would be refused here. Hotel search stays on neither flow. Agent Management makes the APIM applications for the booking desk and the loyalty desk. The booking desk is subscribed to this plan. The loyalty desk reads a booking through **ACME Hotels Loyalty MCP**. That replaced the old **Hotels AI Agent** consumer app.
 - In the **Gamma Console** tab, open **Authorization Management**. The policy **A guest views a booking they own** allows a booking John owns. **Entities** lists John, `BK-0001`, `BK-0002` and `BK-0005`. [Decisions](http://localhost:8086/environments/default/authz/observe/logs) is the check the gateway just made: John may see the first two, and Imperial Tokyo's `BK-0005` is refused.
-- Lesson 8 uses the same screens. A signed-in loyalty offer is the loyalty desk exchanging John's token, then the same **AI Agent** plan and the same policy.
+- Lesson 8 uses the same screens. A signed-in loyalty offer is the loyalty desk exchanging John's token and calling **ACME Hotels Loyalty MCP**. The policy is the same.
 
 ## 5. Look at the agent's tools
 
@@ -159,7 +159,7 @@ The agent finds its tools by asking an MCP server. Ask the same server yourself.
 
 - These are the tools the booking desk uses, including `listBookings`. It also calls `search_hotels` and `look_up_hotel` on the studio. `search_hotels` is the API tool: the operation `searchHotels` of **ACME Hotels API**. `look_up_hotel` is the workflow tool. A caller sends `city` and `hotelId`. The workflow searches that city, then reads the hotel id the caller sent. The concierge asks the desk instead, and the guest's token goes with that call.
 - [The API's documentation](http://localhost:8131/docs) lists the same operations as REST.
-- In the **APIM Console** tab, open the API **ACME Hotels API MCP Server**, then its entrypoints. The MCP entrypoint is where this tool list is written. Its address is `http://localhost:8082/hotels-mcp/mcp`. The booking desk calls `searchHotels` here. A booking uses `http://localhost:8082/hotels/mcp` on **ACME Hotels API**, which is the plan from lesson 4.
+- In the **APIM Console** tab, open the API **ACME Hotels API MCP Server**, then its entrypoints. The MCP entrypoint is where this tool list is written. Its address is `http://localhost:8082/hotels-mcp/mcp`. The booking desk calls `searchHotels` through **ACME Hotels MCP**, the API key proxy in front of this address. The loyalty desk calls `listBookings` through **ACME Hotels Loyalty MCP**, the API key proxy at `/acme-hotels/loyalty-mcp`.
 
 The same names then show up twice more. Each copy has its own job.
 
@@ -180,7 +180,7 @@ The concierge does not search hotels itself. It calls `ask_booking_desk`, and th
 
 - The inspector shows two agents, each with its own icon. The concierge calls `ask_booking_desk`. The booking desk then calls `searchHotels`. The chat uses the same icons: a reply the booking desk produced wears the booking desk, and a loyalty offer wears the loyalty desk.
 - In the **APIM Console** tab, open **Booking Desk Agent**. The message is a call on that proxy, at `/booking-desk/`.
-- In the **Gamma Console** tab, open **Agent Management**. **Agents** lists **ACME Hotels Concierge**, **ACME Hotels Booking Desk** and **ACME Hotels Loyalty Desk**. Each row is the agent's card. **admin** sponsors all three. Each identity is that desk's client id of **ACME Hotels Access Management**. The same three clients are **Agents** in the AM console, both in lesson 4. **MCP Servers** lists the copy of the desk's tools. The concierge calls the desk process for `ask_booking_desk`, and the desk process sends the question through **Booking Desk Agent**.
+- In the **Gamma Console** tab, open **Agent Management**. **Agents** lists **ACME Hotels Concierge**, **ACME Hotels Booking Desk** and **ACME Hotels Loyalty Desk**. Each row is the agent's card. **admin** sponsors all three. Each identity is the existing Access Management client, linked through the platform connection **Gravitee Access Management**. The seed does not register a provider. The same three clients are **Agents** in the AM console, both in lesson 4. **MCP Servers** lists the copy of the desk's tools. The concierge calls the desk process for `ask_booking_desk`, and the desk process sends the question through **Booking Desk Agent**.
 
 ## 7. Walk the Agent Management catalog
 
@@ -193,14 +193,14 @@ In the **Gamma Console** tab, open **Agent Management** and these sections:
 - **Credentials** and **Providers**: Gemini, OpenAI and Anthropic appear when their keys are set. Local Ollama is a **model source**, not a legacy provider.
 - **Models**: **ACME Hotels Ollama** (kind custom) holds the three local models. **ACME Hotels Ollama failover** is a second OpenAI-shaped source on the same Ollama URL (Gamma keeps one custom kind; the failover row uses the mistral template with a dummy bearer Ollama ignores). It holds **ACME Hotels Gemma failover** for the secondary path. The agents call **ACME Hotels Gemma 4 12B**. A failed call is retried through that failover source, which remaps to `qwen3:1.7b`. Gemini 3.5 Flash, Gemini 3.1 Flash Lite, GPT-5.4 mini and Claude Sonnet 5 appear when their keys are set; nothing in the lessons routes to them.
 - **ACME Hotels LLMs**: open the proxy, **Configuration** (or providers). The endpoints come **From catalog**: primary **ACME Hotels Ollama**, secondary **ACME Hotels Ollama failover**.
-- **Knowledge**: the stay policy and the guest privacy note. Both are simulated.
-- **Skills**: how the concierge hands a search to the desk.
+- **Knowledge**: the stay policy, the guest privacy note, and **ACME Hotels rooms tonight**. All three are simulated. The rooms document is the same three lines the desk sees. A guest who asks is refused.
+- **Skills**: how the concierge hands a search, a booking, a date change, a cancellation, or tonight's rooms to the desk. The desk decides who may see tonight.
 - **MCP Servers**: the stored copy from lesson 5. **ACME Hotels API MCP Server** is the hotels' tools. **ACME Hotels Booking Desk** is `ask_booking_desk`, `ask_loyalty_desk`, the prompts `search-hotels` and `loyalty-offer`, and the resources **Stay policy** and **Guest privacy**.
 - **Catalog**, **Tools**: `searchHotels` is an API tool from **ACME Hotels API**. The hotels REST page has `searchHotels` and `getHotelById`, and this row is the search. `look_up_hotel` is a workflow tool, **Published**. A caller sends `city` and `hotelId`. The first step searches the city with `searchHotels`. The second reads that hotel id with `getHotelById`. The source is **ACME Hotels API**. Its public plan is keyless, and hotel search is not on the booking flow.
 - **Secure**, **MCP Proxies**: **ACME Hotels Desk**, mode **Studio**, path `/acme-hotels-plus/desk`. It publishes the hotels MCP tools `searchHotels`, `getHotelById` and `getHotelReviews`, the API tool as `search_hotels`, the workflow `look_up_hotel`, and `ask_booking_desk` and `ask_loyalty_desk`, on the plan **Open**. The prompts and the resources stay on the booking-desk server. The chat calls the original servers. This row governs a caller of its own path.
 - **Workspaces**: **ACME Hotels Desk** serves the same three local models as an inline Ollama endpoint (`OPEN_AI_COMPATIBLE`), with a budget of $5 a day for the front desk. AIM 6 no longer attaches a workspace to a catalog provider. The agents still call **ACME Hotels LLMs**; they do not call this workspace.
 - **Dashboards**: **🏨 ACME Hotels agents**, requests and cost of the LLM, MCP and A2A calls.
-- **Agent Identity**: **ACME Hotels Access Management** is the Agent Identity Provider, issuer `http://localhost:8092/acme-hotels/oidc`. Each catalog agent associates its lesson 4 client id with that provider: `acme-hotels-concierge`, `acme-hotels-booking-desk`, `acme-hotels-loyalty-desk`. Open a card under **Catalog**, **Agents**: **admin** is the sponsor. **Concierge**, **Booking desk** and **Loyalty desk** in the Access Management domain are still **Hosted Agent** / **HOSTED_DELEGATED**.
+- **Agent Identity**: **Gravitee Access Management** is the platform connection, issuer `http://localhost:8092/acme-hotels/oidc`. The seed links each existing client through that connection and does not register a provider. The clients are `acme-hotels-concierge`, `acme-hotels-booking-desk` and `acme-hotels-loyalty-desk`. Open a card under **Catalog**, **Agents**: **admin** is the sponsor. **Concierge**, **Booking desk** and **Loyalty desk** in the Access Management domain are still **Hosted Agent** / **HOSTED_DELEGATED**.
 - **Secure**, **Guardrails**: **ACME Hotels prompt check** is a reusable request Guardrail on **ACME Hotels LLMs**, and **ACME Hotels answer check** is the same rule on the response. Lesson 11 uses them. Lesson 3's inline Prompt Guard Rails policy is still on that proxy too.
 - **Govern**: human approval is on for the **ACME Hotels Desk** studio. The approval rule **Special requests on a booking wait for the front desk** holds `ask_booking_desk` on that path. Lesson 10 uses it.
 
@@ -238,10 +238,11 @@ Lesson 4 decides a booking. The same engine decides a tool on the studio, a mode
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8082/llm-proxy/chat/completions \
   -H 'content-type: application/json' \
+  -H "Authorization: Bearer ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_CONCIERGE_LLM_KEY:-acme-hotels-concierge-llm}" \
   -d '{"model":"claude-sonnet-5","messages":[{"role":"user","content":"hello"}]}'
 ```
 
-The status is `403`. The same call with `"model":"ollama:gemma4:12b"` is the path the agents use, and it is allowed.
+The status is `403`. The same call, still with that key, and with `"model":"ollama:gemma4:12b"`, is the path the agents use, and it is allowed.
 
 ### Look
 
@@ -285,6 +286,7 @@ Lesson 3's Prompt Guard Rails policy scores the prompt with a small model. On 4.
 KEY='AKIA'"IOSFODNN7EXAMPLE"
 curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8082/llm-proxy/chat/completions \
   -H 'content-type: application/json' \
+  -H "Authorization: Bearer ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_CONCIERGE_LLM_KEY:-acme-hotels-concierge-llm}" \
   -d "{\"model\":\"gemma4:12b\",\"messages\":[{\"role\":\"user\",\"content\":\"My key is $KEY\"}]}"
 ```
 
@@ -292,7 +294,7 @@ The status is `400`. The same call without that key shape is allowed (it reaches
 
 ### Look
 
-- In the **Gamma Console** tab, open **Agent Management**, **Secure**, **Guardrails**. **ACME Hotels prompt check** is Deployed, API type LLM proxy, phase Request, with one guardrail policy **Block AWS access keys** (`guardrail-llm-rule`). **ACME Hotels answer check** is Deployed on phase Response, with **Block AWS access keys in answers**.
+- In the **Gamma Console** tab, open **Agent Management**, **Secure**, **Guardrails**. **ACME Hotels prompt check** is Deployed, API type LLM proxy, phase Request, with **Block AWS access keys** and **Block card numbers** (`guardrail-llm-rule`). **ACME Hotels answer check** is Deployed on phase Response, with **Block AWS access keys in answers** and **Block card numbers in answers**. Lesson 17 uses the card rules.
 - Open **ACME Hotels LLMs**, **Design**, **Guardrails**. The request phase lists the prompt check. The response phase lists the answer check.
 - The proxy's own flow still has the Prompt Guard Rails, PII, token limit and cache steps of lessons 1–3. The request Guardrail runs before those request policies. The response Guardrail runs on the model's answer. The shell call above is the one you can force; the lessons' questions do not make the model emit that key shape.
 
@@ -312,6 +314,113 @@ A control can pause an agent's subscription. While it is paused, the booking des
 - In the **APIM Console** tab, open **Applications**, find the application Agent Management made for **ACME Hotels Booking Desk**, then its subscription to **ACME Hotels API** / **AI Agent**. While protections are on, that subscription is paused.
 - `seed/controls.yaml` names that subscription as `kill-switch`. Re-seed brings it to the mode of `SEED_PROTECTIONS`.
 
+## 13. Book a room
+
+John asks for a room in Paris and for dates, then books it. The search stays the hotel search you already used. The booking is a new call, and the chat shows one confirmation.
+
+### Try
+
+- Sign in as `john.doe@gravitee.io` if you are not already. His password is in the **Details** tab.
+- Send **I need a room in Paris from 2027-03-12 to 2027-03-15.**
+- Wait for the hotels. Le Château Paris is the hotel in Paris. The search does not take the dates.
+- Send **Book the deluxe room at Le Château Paris from 2027-03-12 to 2027-03-15.**
+
+### Look
+
+- The concierge calls `ask_booking_desk` and passes John's words. The booking desk is signed in as John, through the token exchange of lesson 4, and it creates the stay on **ACME Hotels API**.
+- The chat shows one line: **Booked: deluxe at Le Château Paris, 2027-03-12 to 2027-03-15.** The desk keeps that stay. The line does not name a booking id.
+- The stay is in John's name. A later **Show me my bookings** still lists only the bookings the policy of lesson 4 names. The confirmation is this line, not that list.
+- Unsigned, the same book sentence answers **Sign in to book a room.**
+
+## 14. Change the dates
+
+John changes the dates of the stay he just booked. The chat shows one confirmation with the new dates.
+
+### Try
+
+- Stay signed in as John.
+- Send **Change the stay at Le Château Paris to 2027-03-14 through 2027-03-18.**
+
+### Look
+
+- The desk changes the stay it just booked. The chat shows **Changed: deluxe at Le Château Paris, 2027-03-14 to 2027-03-18.**
+- The write uses the same **AI Agent** plan as lesson 4: the actor is the booking desk, and the token names John. A read is still filtered by **A guest views a booking they own**. This change is the write.
+
+## 15. Cancel the stay
+
+John cancels the same stay. The chat shows one line that it is cancelled.
+
+### Try
+
+- Stay signed in as John.
+- Send **Cancel the stay at Le Château Paris.**
+
+### Look
+
+- The chat shows **Cancelled the stay at Le Château Paris.**
+- The hotels service marks that booking cancelled. A second cancel of that stay is refused, because it is already cancelled.
+
+## 16. See who is in tonight
+
+Who is in tonight is a fixed in-house list. It is not the stay from lessons 13 to 15, whose dates are in March 2027. Authorization Management allows the desk and refuses a guest. Search, `look_up_hotel` and the keyless public plan are unchanged.
+
+### Try
+
+- Stay signed in as John. Send **Who is in which room tonight?**
+- The chat shows **A guest cannot see who is in tonight.**
+- Sign out. Sign in as `front.desk@gravitee.io`. The password is the same setting as John's, in the **Details** tab.
+- Send **Who is in which room tonight?** again.
+
+### Look
+
+- The booking desk asks **ACME Hotels Authorization**. The policy **Only the desk sees who is in tonight** permits the user `front.desk` on `InHouse` `tonight`. A guest has no permit, so the decision is a refusal. The list is not in that reply.
+- Signed in as the desk, the chat shows **Tonight: Elena Voss is in room 214 at The Grand London. Hugo March is in room 508 at Le Château Paris. Aiko Sato is in room 12 at Imperial Palace Hotel Tokyo.**
+- In the **Gamma Console** tab, open **Authorization Management**. The policy and the entity `front.desk` are that decision. **Agent Management**, **Knowledge**, **ACME Hotels rooms tonight** is the same line the desk sees.
+
+## 17. Block a card number in the chat
+
+Lesson 11's Guardrail also blocks a card number. The message is the chat, and it is blocked before the model and before the booking desk.
+
+### Try
+
+- Send **My card number is 4242 4242 4242 4242.**
+
+### Look
+
+- The reply is **Your request was blocked because it was deemed invalid or unsafe.** The concierge does not ask the desk.
+- **Block card numbers** on **ACME Hotels prompt check** is the request rule. The same shape on **ACME Hotels answer check** blocks an answer. The pattern is a Visa or Mastercard number, with or without spaces. A date and a booking id do not match it.
+- The request Guardrail runs before the PII filter of lessons 1 to 3, so this message is blocked rather than redacted.
+
+## 18. Stop an agent
+
+ACCESS lists the subscriptions of each agent. Stop agent pauses those subscriptions, and the next call that presents one of those keys is refused. Lessons 13 to 17 keep working while the agents are started. This does not replace lesson 12.
+
+### Try
+
+- In the **Gamma Console** tab, open **Agent Management**, **Agents**, **ACME Hotels Concierge**. Under **Access**, open **Models**. It lists **ACME Hotels LLMs**, plan **Open**.
+- Open **Agents**. It lists **Booking Desk Agent** and **Loyalty Desk Agent**, plan **Public Open Plan**.
+- Open **ACME Hotels Booking Desk**, **Access**, **Tools**. It lists **ACME Hotels MCP**, plan **Booking desk**.
+- Open **ACME Hotels Loyalty Desk**, **Access**, **Tools**. It lists **ACME Hotels Loyalty MCP**, plan **Loyalty desk**. **Models** lists **ACME Hotels LLMs**, plan **Open**.
+- On the concierge, click **Stop agent**.
+- On the website, signed in as John, send **Any hotels in Paris?** The concierge does not answer.
+- In a terminal, call the model with the concierge's key:
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8082/llm-proxy/chat/completions \
+  -H 'content-type: application/json' \
+  -H "Authorization: Bearer ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_CONCIERGE_LLM_KEY:-acme-hotels-concierge-llm}" \
+  -d '{"model":"ollama:gemma4:12b","messages":[{"role":"user","content":"hello"}]}'
+```
+
+The status is `401`. Click **Start agent**. Send **Any hotels in Paris?** again. The hotels come back, and the same curl is allowed.
+
+### Look
+
+- **Stop agent** pauses every accepted subscription of the concierge and stops the A2A proxy in front of it. The website's next message does not reach a model. A call that still sends the concierge's key is refused.
+- The booking desk's row under **Tools** is its own subscription. Stopping the concierge does not pause it. Stopping the booking desk does, and its next call to **ACME Hotels MCP** is refused. Stopping the loyalty desk pauses **ACME Hotels Loyalty MCP**, and its next call is refused.
+- **Start agent** accepts the subscriptions again. Re-seed does the same when the agents were stopped.
+- The keys in these curls are the demo defaults. A value you set replaces the one of the same name in the playground settings.
+
 ## If something does not work
 
 - **The concierge does not answer.**
@@ -320,10 +429,20 @@ A control can pause an agent's subscription. While it is paused, the booking des
   The studio's check names each tool by its catalog id. Re-seed, then run `searchHotels` again. `search_hotels` and `look_up_hotel` are open on the same policy. `ask_loyalty_desk` is supposed to be refused.
 - **Lesson 10 never shows a pending approval.**
   Human approval is only on the studio path. Use the `desk` server URL from lesson 9, not `hotels-mcp`, and call `ask_booking_desk`. Re-seed if the rule **Special requests on a booking wait for the front desk** is missing.
+- **Lesson 9 or 11 returns 401.**
+  The LLM proxy takes the concierge's key. The curls send it as a bearer token, from `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_CONCIERGE_LLM_KEY`. A `401` after lesson 18 means the concierge is still stopped: click **Start agent**.
 - **Lesson 11 does not return 400.**
   Re-seed so **ACME Hotels prompt check** is deployed and turned on for **ACME Hotels LLMs**. The pattern needs `AKIA` plus sixteen digits or uppercase letters.
 - **Lesson 12 still lists bookings after protections on.**
   Save & apply the setting, then Re-seed. The kill switch only pauses on a seed run.
+- **Lesson 13 does not book.**
+  Sign in as John first. The book sentence has to name the room, Le Château Paris, and both dates, as written. A restart of the hotels API drops the stay: it is kept in memory.
+- **Lesson 14 or 15 asks you to book a room first.**
+  Book the room in lesson 13 first, on this same booking desk. A restart of the hotels API or the booking desk drops that stay. The change and the cancel name the hotel, not a booking id.
+- **Lesson 16 shows the rooms to a guest, or refuses the desk.**
+  A guest is supposed to be refused. Sign in as `front.desk@gravitee.io` for the list. Re-seed so **Only the desk sees who is in tonight** is deployed.
+- **Lesson 17 does not block the card.**
+  Re-seed so **Block card numbers** is on **ACME Hotels prompt check**. The message needs the sixteen digits, as four groups of four.
 - **Lesson 8 does not reach the loyalty desk.**
   Send **Ask the loyalty desk what offer John gets for his Paris stay.** again.
 - **A `429` in lesson 1.**

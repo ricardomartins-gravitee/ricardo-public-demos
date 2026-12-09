@@ -7,6 +7,13 @@ x-acme-hotels-plus-secrets:
   am-password: &am-password ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_AM_PASSWORD:-adminadmin} # Password of user admin in Access Management
   aws-access-key: &aws-access-key ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_AWS_ACCESS_KEY_ID:-test} # Access key of the local AWS account
   aws-secret-key: &aws-secret-key ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_AWS_SECRET_ACCESS_KEY:-test} # Secret key of the local AWS account
+  concierge-llm-key: &concierge-llm-key ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_CONCIERGE_LLM_KEY:-acme-hotels-concierge-llm} # Key of the concierge on ACME Hotels LLMs
+  booking-llm-key: &booking-llm-key ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_BOOKING_LLM_KEY:-acme-hotels-booking-llm} # Key of the booking desk on ACME Hotels LLMs
+  loyalty-llm-key: &loyalty-llm-key ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_LOYALTY_LLM_KEY:-acme-hotels-loyalty-llm} # Key of the loyalty desk on ACME Hotels LLMs
+  booking-a2a-key: &booking-a2a-key ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_BOOKING_A2A_KEY:-acme-hotels-booking-a2a} # Key of the concierge on Booking Desk Agent
+  loyalty-a2a-key: &loyalty-a2a-key ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_LOYALTY_A2A_KEY:-acme-hotels-loyalty-a2a} # Key of the concierge on Loyalty Desk Agent
+  desk-api-key: &desk-api-key ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_DESK_API_KEY:-acme-hotels-desk-mcp} # Key of the booking desk on ACME Hotels MCP
+  loyalty-mcp-key: &loyalty-mcp-key ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_LOYALTY_MCP_KEY:-acme-hotels-loyalty-mcp} # Key of the loyalty desk on ACME Hotels Loyalty MCP
 
 x-gravitee:
   kind: playground
@@ -48,8 +55,11 @@ x-gravitee:
       AM_REGISTRY: graviteeio
   consoles: [acme-hotels-plus-web, gamma-ui, apim-management-ui]
   accounts:
-    - for: "ACME Hotels website: John Doe (guest)"
+    - for: "ACME Hotels website: John Doe (the guest)"
       username: john.doe@gravitee.io
+      password: *demo-password
+    - for: "ACME Hotels website: Front Desk (who is in tonight)"
+      username: front.desk@gravitee.io
       password: *demo-password
     - for: Gamma and API Management consoles
       username: admin
@@ -120,9 +130,10 @@ services:
     environment:
       AGENT_SERVER_PORT: "8001" # The port it listens on
       AGENT_NAME: ACME Hotels Concierge # The name on its agent card
-      AGENT_DESCRIPTION: The guest's assistant. It answers on the website, asks the booking desk to search hotels, and asks the loyalty desk in AWS for an offer. # The description on its agent card
-      SYSTEM_PROMPT: "You are the ACME Hotels concierge. You do not search hotels and you do not list bookings. When the guest asks for a loyalty offer, points, or the loyalty desk, call ask_loyalty_desk and pass their words as question. For every other message, including a hotel or their bookings, call ask_booking_desk and pass their words unchanged as question. Never invent a hotel, a booking, or an offer." # Which tool it picks
+      AGENT_DESCRIPTION: The guest's assistant. It answers on the website, asks the booking desk to search, book, change or cancel a stay, and asks the loyalty desk in AWS for an offer. # The description on its agent card
+      SYSTEM_PROMPT: "You are the ACME Hotels concierge. You do not search hotels and you do not list bookings. When the guest asks for a loyalty offer, points, or the loyalty desk, call ask_loyalty_desk and pass their words as question. For every other message, including a hotel, a booking, a date change, a cancellation, who is in tonight, or their bookings, call ask_booking_desk and pass their words unchanged as question. Never invent a hotel, a booking, or an offer. When the desk's reply is one short confirmation, repeat that line." # Which tool it picks
       LLM_BASE_URL: http://apim-gateway:8082/llm-proxy # The LLM proxy
+      LLM_API_KEY: *concierge-llm-key # Its subscription on ACME Hotels LLMs. Stop agent pauses it
       LLM_MODEL: ollama:gemma4:12b # Provider and model on the LLM proxy
       LLM_TEMPERATURE: "0.3"
       MCP_HTTP_URLS: ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_MCP_URL:-http://acme-hotels-plus-desk:8088/mcp} # The desks. A value you set replaces this
@@ -143,6 +154,13 @@ services:
     pull_policy: ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_PULL_POLICY:-missing}
     container_name: gio-acme-hotels-plus-booking
     restart: unless-stopped
+    entrypoint: ["python", "/acme-hotels-plus-booking/stories.py"] # A book, a date change, a cancellation and tonight are one line; every other sentence stays on the model
+    volumes:
+      - ./apps/booking/stories.py:/acme-hotels-plus-booking/stories.py:ro
+      - ./apps/booking/tonight.yaml:/acme-hotels-plus-booking/tonight.yaml:ro # Who is in which room tonight, the same lines as the knowledge document
+      # The image installs this package under site-packages. That is the module the process imports.
+      - ./apps/agent/mcp_client.py:/usr/local/lib/python3.14/site-packages/agent/mcp_client.py:ro # A missing tool is tried on the next MCP server
+      - ./apps/agent/api_key.py:/usr/local/lib/python3.14/site-packages/agent/api_key.py:ro # The booking desk's key on the hotels MCP proxy
     depends_on:
       acme-hotels-plus-backend:
         condition: service_healthy
@@ -155,18 +173,22 @@ services:
     environment:
       AGENT_SERVER_PORT: "8001" # The port it listens on
       AGENT_NAME: ACME Hotels Booking Desk # The name on its agent card
-      AGENT_DESCRIPTION: Searches hotels and reads a stay. The concierge asks it, through the gateway. # The description on its agent card
-      SYSTEM_PROMPT: "You are the ACME Hotels booking desk. Search hotels with searchHotels. Search the hotels REST API with search_hotels and a city. Read one hotel with getHotelById. Read reviews with getHotelReviews. When the guest names a city and a hotel id, call look_up_hotel with that city and hotelId: it searches the city, then reads that hotel. When the guest asks to see their bookings, call listBookings. Never invent a hotel, a price, a rating, or a booking. Reply with what the tool returned." # It searches, looks up one hotel, and lists bookings
+      AGENT_DESCRIPTION: Searches hotels, books a room, changes dates, cancels, and reads who is in tonight. The concierge asks it, through the gateway. # The description on its agent card
+      SYSTEM_PROMPT: "You are the ACME Hotels booking desk. Search hotels with searchHotels. Search the hotels REST API with search_hotels and a city. Read one hotel with getHotelById. Read reviews with getHotelReviews. When the guest names a city and a hotel id, call look_up_hotel with that city and hotelId: it searches the city, then reads that hotel. When the guest asks to see their bookings, call listBookings. When the guest asks to book, call createBooking. When the guest asks to change dates, call updateBooking. When the guest asks to cancel, call cancelBooking. A booking or a date change is one short confirmation: the hotel and the dates. Do not name a booking id. A cancellation is one short line. Never invent a hotel, a price, a rating, a room or a booking. Reply with what the tool returned." # It searches, looks up one hotel, lists bookings, and the stay stories answer before this prompt
+      HOTELS_API_URL: http://apim-gateway:8082/hotels # The hotels REST API on the gateway, where a booking, a date change and a cancellation are sent
+      AUTHZ_URL: http://apim-gateway:8082/hotels-authz/access/v1/evaluation # Whether this sign-in may see who is in tonight
       LLM_BASE_URL: http://apim-gateway:8082/llm-proxy # The LLM proxy
+      LLM_API_KEY: *booking-llm-key # Its subscription on ACME Hotels LLMs. Stop agent pauses it
       LLM_MODEL: ollama:gemma4:12b # Provider and model on the LLM proxy
       LLM_TEMPERATURE: "0.3"
-      MCP_HTTP_URLS: http://apim-gateway:8082/hotels-mcp/mcp,http://apim-gateway:8082/acme-hotels-plus/desk # The hotels' tools, then the studio that publishes search_hotels and look_up_hotel
+      DESK_API_KEY: *desk-api-key # Its subscription on ACME Hotels MCP. The client adds it to that address only
+      MCP_HTTP_URLS: http://apim-gateway:8082/acme-hotels/mcp,http://apim-gateway:8082/acme-hotels-plus/desk # The hotels' tools through the API key proxy, then the studio that publishes search_hotels and look_up_hotel
       AM_TOKEN_URL: http://am-gateway:8092/acme-hotels/oauth/token # Token endpoint of the Access Management domain
       AM_CLIENT_ID: acme-hotels-booking-desk # Its application. It exchanges the guest's token when it lists bookings
       AM_CLIENT_SECRET: *agent-client-secret # RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_AGENT_CLIENT_SECRET
     labels:
       io.gravitee.name: Booking desk
-      io.gravitee.description: The agent that searches hotels when the concierge asks
+      io.gravitee.description: The agent that searches hotels, books, changes dates, cancels, and reads who is in tonight
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/.well-known/agent-card.json')"]
@@ -181,7 +203,9 @@ services:
     restart: unless-stopped
     environment:
       BOOKING_A2A_URL: http://apim-gateway:8082/booking-desk/ # The booking desk's A2A proxy, so the call shows on the gateway
+      BOOKING_A2A_API_KEY: *booking-a2a-key # The concierge's subscription on that proxy. The guest token stays in Authorization
       LOYALTY_A2A_URL: http://apim-gateway:8082/loyalty-desk/ # The loyalty desk's A2A proxy, so the call shows on the gateway
+      LOYALTY_A2A_API_KEY: *loyalty-a2a-key # The concierge's subscription on that proxy. The guest token stays in Authorization
     labels:
       io.gravitee.name: Booking desk bridge
       io.gravitee.description: The MCP tool the concierge calls, and the agent cards the catalog registers
@@ -209,6 +233,7 @@ services:
       - ./apps/website/entrypoint.sh:/acme-hotels-plus-web-entrypoint.sh:ro # Replaces the chat samples with the guide's sentences
       - ./apps/website/suggestions.html:/acme-hotels-plus-suggestions.html:ro # The samples the chat offers
       - ./apps/website/agents.js:/usr/share/nginx/html/acme-hotels-plus-agents.js:ro # Icons for the concierge, the booking desk and the loyalty desk
+      - ./apps/website/script.js:/usr/share/nginx/html/script.js:ro # Sign-in opens its own window when the Lab frames this site
     labels:
       io.gravitee.name: ACME Hotels website
       io.gravitee.description: The hotels' website, where guests chat with the agent
@@ -254,9 +279,10 @@ services:
       AWS_SECRET_ACCESS_KEY: *aws-secret-key
       LOYALTY_IMAGE: ghcr.io/ricardomartins-gravitee/ricardo-public-demos/acme-hotels-plus-loyalty:latest # The image named on the AgentCore runtime
       LLM_BASE_URL: http://apim-gateway:8082/llm-proxy # The LLM proxy, as the runtime reaches it
+      LLM_API_KEY: *loyalty-llm-key # Its subscription on ACME Hotels LLMs. Stop agent pauses it
       LLM_MODEL: ollama:gemma4:12b # Provider and model on the LLM proxy
-      MCP_URL: http://apim-gateway:8082/hotels-mcp/mcp # The hotels' tools, as the runtime reaches them
-      HOTELS_MCP_URL: http://apim-gateway:8082/hotels/mcp # The hotels' tools behind the plan that checks a booking
+      MCP_URL: http://apim-gateway:8082/acme-hotels/loyalty-mcp?api-key=${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_LOYALTY_MCP_KEY:-acme-hotels-loyalty-mcp} # The gateway MCP the runtime is told to call
+      HOTELS_MCP_URL: http://apim-gateway:8082/acme-hotels/loyalty-mcp?api-key=${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_LOYALTY_MCP_KEY:-acme-hotels-loyalty-mcp} # The same gateway MCP. The desk calls this address as it is
       AM_TOKEN_URL: http://am-gateway:8092/acme-hotels/oauth/token # Token endpoint of the Access Management domain
       AM_CLIENT_ID: acme-hotels-loyalty-desk # Its application. It exchanges the guest's token when an offer is for a booking
       AM_CLIENT_SECRET: *agent-client-secret # RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_AGENT_CLIENT_SECRET
@@ -292,6 +318,9 @@ services:
       - ./seed:/seed:ro
       - ./.state:/state # What the seed created, to remove it later
       - ./apps/seed/before-seed.sh:/acme-hotels-plus-before-seed.sh:ro # The public playground leaves a service application in this domain
+      - ./apps/seed/guest_logins.py:/acme-hotels-plus-guest-logins.py:ro # Guest buttons on the website sign-in page only
+      - ./apps/seed/access_keys.py:/acme-hotels-plus-access-keys.py:ro # Each desk's key on its MCP proxy subscription
+      - ./apps/seed/login.html:/acme-hotels-plus-login.html:ro # The Gravitee login page plus those buttons
     environment:
       APIM_MANAGEMENT_URL: http://apim-management-api:8083
       APIM_USERNAME: admin
@@ -308,7 +337,14 @@ services:
       HOTELS_BACKEND_URL: http://acme-hotels-plus-backend:8000 # The hotels' REST API
       HOTELS_AGENT_URL: http://acme-hotels-plus-agent:8001 # The concierge
       BOOKING_AGENT_URL: http://acme-hotels-plus-booking:8001 # The booking desk, behind its A2A proxy
-      HOTELS_MCP_URL: http://apim-gateway:8082/hotels-mcp/mcp # The hotels' MCP server, as the seed discovers it
+      HOTELS_MCP_URL: http://apim-gateway:8082/hotels-mcp/mcp # The hotels' MCP server, as the seed discovers it. The booking desk calls the proxy in front of this
+      DESK_API_KEY: *desk-api-key # Stamped onto the booking desk's MCP subscription after the seed, which cannot set it there
+      LOYALTY_MCP_KEY: *loyalty-mcp-key # Stamped onto the loyalty desk's MCP subscription after the seed, which cannot set it there
+      RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_CONCIERGE_LLM_KEY: *concierge-llm-key # The concierge's key, as the agent file reads it
+      RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_BOOKING_LLM_KEY: *booking-llm-key # The booking desk's key, as the agent file reads it
+      RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_LOYALTY_LLM_KEY: *loyalty-llm-key # The loyalty desk's key, as the agent file reads it
+      RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_BOOKING_A2A_KEY: *booking-a2a-key # The concierge's key on Booking Desk Agent
+      RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_LOYALTY_A2A_KEY: *loyalty-a2a-key # The concierge's key on Loyalty Desk Agent
       BOOKING_DESK_MCP_URL: http://acme-hotels-plus-desk:8088/mcp # The concierge's tool that calls the booking desk
       CONCIERGE_CARD_URL: http://acme-hotels-plus-desk:8089/concierge # Where the seed reads the concierge's card
       BOOKING_CARD_URL: http://acme-hotels-plus-desk:8089/booking # Where the seed reads the booking desk's card
@@ -323,6 +359,7 @@ services:
       ANTHROPIC_API_KEY: ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_ANTHROPIC_API_KEY:-} # Optional Anthropic key. Empty skips the Anthropic provider
       SEED_PROTECTIONS: ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_PROTECTIONS:-off} # off: desks run; on: Re-seed pauses the booking desk's API subscription (lesson 12). Save & apply, then Re-seed
       DEMO_PASSWORD: *demo-password
+      HOTELS_LOGIN_TEMPLATE: /acme-hotels-plus-login.html # The website sign-in page the seed uploads
       AGENT_CLIENT_SECRET: *agent-client-secret
       MCP_RESOURCE_SECRET: *mcp-resource-secret
     labels:

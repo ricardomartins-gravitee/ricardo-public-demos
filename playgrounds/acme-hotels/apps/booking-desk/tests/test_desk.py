@@ -100,6 +100,7 @@ class Call(unittest.TestCase):
         def opener(request, timeout):
             seen["url"] = request.full_url
             seen["authorization"] = request.get_header("Authorization")
+            seen["api_key"] = request.get_header("X-gravitee-api-key")
             seen["body"] = json.loads(request.data.decode())
             seen["timeout"] = timeout
             return Response()
@@ -113,9 +114,37 @@ class Call(unittest.TestCase):
         self.assertEqual(text, "One hotel.")
         self.assertEqual(seen["url"], "http://gateway/booking-desk/")
         self.assertEqual(seen["authorization"], "Bearer guest")
+        self.assertIsNone(seen.get("api_key"))
         self.assertEqual(seen["body"]["method"], "message/send")
         self.assertEqual(seen["body"]["params"]["message"]["parts"], [{"text": "Hotels in Paris"}])
         self.assertEqual(seen["timeout"], desk.A2A_TIMEOUT)
+
+    def test_the_api_key_goes_with_the_guest_token(self):
+        seen = {}
+
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps({"result": {"parts": [{"text": "One hotel."}]}}).encode()
+
+        def opener(request, timeout):
+            seen["authorization"] = request.get_header("Authorization")
+            seen["api_key"] = request.get_header("X-gravitee-api-key")
+            return Response()
+
+        previous = desk.A2A_URL, desk.A2A_API_KEY
+        desk.A2A_URL, desk.A2A_API_KEY = "http://gateway/booking-desk/", "acme-hotels-booking-a2a"
+        try:
+            desk.ask_booking_desk("Hotels in Paris", "Bearer guest", opener)
+        finally:
+            desk.A2A_URL, desk.A2A_API_KEY = previous
+        self.assertEqual(seen["authorization"], "Bearer guest")
+        self.assertEqual(seen["api_key"], "acme-hotels-booking-a2a")
 
     def test_a_gateway_error_is_raised(self):
         class Response:

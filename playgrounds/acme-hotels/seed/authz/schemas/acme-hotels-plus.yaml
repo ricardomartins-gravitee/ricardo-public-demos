@@ -8,6 +8,7 @@ schema: |
     bookings?: Set<String>
   };
   entity Booking in [Hotel] {};
+  entity InHouse {};
   entity AgentIdentity {};
   entity MCPServer {};
   entity MCPTool in [MCPServer] {};
@@ -17,6 +18,11 @@ schema: |
     principal: [User],
     resource: [Booking],
     context: { booking_id?: String }
+  };
+  action "see_tonight" appliesTo {
+    principal: [User],
+    resource: [InHouse],
+    context: {}
   };
   action "invoke" appliesTo {
     principal: [User, AgentIdentity],

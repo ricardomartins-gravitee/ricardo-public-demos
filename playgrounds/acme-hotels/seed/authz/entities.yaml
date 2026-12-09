@@ -36,6 +36,16 @@ entities:
       username: john.doe@gravitee.io
       hotels: [grand-london, chateau-paris]
       bookings: [BK-0001, BK-0002]
+  # The desk. Only this user may see who is in tonight. A guest has no permit, so that question is refused.
+  - type: User
+    id: front.desk
+    attributes:
+      _displayName: Front Desk
+      username: front.desk@gravitee.io
+      bookings: []
+  - type: InHouse
+    id: tonight
+    attributes: {_displayName: Who is in tonight}
   - type: Booking
     id: BK-0001
     parents: [[Hotel, grand-london]]
@@ -51,6 +61,9 @@ entities:
   - type: Action
     id: can_view
     attributes: {_displayName: View a booking}
+  - type: Action
+    id: see_tonight
+    attributes: {_displayName: See who is in tonight}
   - type: Action
     id: invoke
     attributes: {_displayName: Invoke}

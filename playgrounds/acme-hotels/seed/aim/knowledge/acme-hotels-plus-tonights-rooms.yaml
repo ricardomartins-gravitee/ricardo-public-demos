@@ -1,0 +1,11 @@
+# Who is in which room tonight. The booking desk reads the same lines from apps/booking/tonight.yaml.
+entityId: acme-hotels-plus-tonights-rooms
+source: ACME Hotels
+name: ACME Hotels rooms tonight
+description: Who is in which room tonight
+content: |
+  # Who is in which room tonight
+
+  This list is simulated for the demo. The booking desk reads it when the desk asks who is in which room tonight. A guest who asks the same question is refused.
+
+  Tonight: Elena Voss is in room 214 at The Grand London. Hugo March is in room 508 at Le Château Paris. Aiko Sato is in room 12 at Imperial Palace Hotel Tokyo.

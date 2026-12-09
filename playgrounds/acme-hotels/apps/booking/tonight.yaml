@@ -1,0 +1,11 @@
+# Who the booking desk reads as in-house tonight. The guide and the knowledge document say the same lines.
+rooms:
+  - room: "214"
+    hotel: The Grand London
+    guest: Elena Voss
+  - room: "508"
+    hotel: Le Château Paris
+    guest: Hugo March
+  - room: "12"
+    hotel: Imperial Palace Hotel Tokyo
+    guest: Aiko Sato

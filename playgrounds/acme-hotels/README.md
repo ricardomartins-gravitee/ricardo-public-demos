@@ -57,7 +57,8 @@ Everything here is a public demo value, for your machine only. The playground's 
 
 | Account | Sign-in | Password | Setting |
 |---|---|---|---|
-| John Doe, guest of the website | `john.doe@gravitee.io` | `HelloWorld@123` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_DEMO_PASSWORD` |
+| John Doe, the guest | `john.doe@gravitee.io` | `HelloWorld@123` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_DEMO_PASSWORD` |
+| Front Desk, who may see who is in tonight | `front.desk@gravitee.io` | the same password | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_DEMO_PASSWORD` |
 | Gamma and APIM consoles | `admin` | `admin` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_APIM_PASSWORD` |
 | Access Management console | `admin` | `adminadmin` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_AM_PASSWORD` |
 
@@ -66,6 +67,10 @@ The two admin settings are the passwords the seed signs in with: set them if you
 | Secret | Value | Setting |
 |---|---|---|
 | Booking desk, and the booking MCP | `hotel-ai-agent`, `hotel-mcp` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_AGENT_CLIENT_SECRET`, `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_MCP_RESOURCE_SECRET` |
+| Concierge, booking desk and loyalty desk on the LLM proxy | `acme-hotels-concierge-llm`, `acme-hotels-booking-llm`, `acme-hotels-loyalty-llm` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_CONCIERGE_LLM_KEY`, `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_BOOKING_LLM_KEY`, `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_LOYALTY_LLM_KEY` |
+| Concierge on the two desk proxies | `acme-hotels-booking-a2a`, `acme-hotels-loyalty-a2a` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_BOOKING_A2A_KEY`, `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_LOYALTY_A2A_KEY` |
+| Booking desk on the hotels MCP proxy | `acme-hotels-desk-mcp` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_DESK_API_KEY` |
+| Loyalty desk on its hotels MCP proxy | `acme-hotels-loyalty-mcp` | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_LOYALTY_MCP_KEY` |
 
 Set them before the first start. The seed writes the password and the secrets into Access Management when it creates them, and keeps what it finds on later runs, so on a lab that is already set up a new value needs a reset. Write `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_MCP_RESOURCE_SECRET` in letters, digits and dashes: the gateway's script for the bookings, which the seed also writes into the API, uses it in a string.
 
@@ -108,6 +113,12 @@ The demo secrets and passwords are settings too: they are in [Logins and secrets
 | 10 Hold a special request on a booking | On the studio path, `ask_booking_desk` waits in Govern until a person at the front desk approves |
 | 11 Block a pasted secret with a Guardrail | A Secure > Guardrails rule on ACME Hotels LLMs blocks an AWS-key-shaped string before the model |
 | 12 Pause the booking desk | With protections on, Re-seed pauses the booking desk's subscription to the hotels API |
+| 13 Book a room | John asks for a room in Paris and dates, then books it. The chat shows one confirmation |
+| 14 Change the dates | John changes that stay's dates. The chat shows one confirmation with the new dates |
+| 15 Cancel the stay | John cancels that stay. The chat shows one line that it is cancelled |
+| 16 See who is in tonight | Authorization Management allows the desk to see who is in which room tonight, and refuses a guest who asks |
+| 17 Block a card number | A card number in the chat is blocked before the model |
+| 18 Stop an agent | ACCESS lists each agent's subscriptions. Stop agent pauses them, and the next call is refused |
 
 The lessons are in [`guide.md`](guide.md). The Lab UI shows it next to the running consoles.
 

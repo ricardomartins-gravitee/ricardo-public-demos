@@ -19,19 +19,21 @@ SERVER_NAME = "acme-hotels-booking-desk"
 PROTOCOL = "2025-11-25"
 A2A_URL = os.environ.get("BOOKING_A2A_URL", "")
 A2A_TIMEOUT = int(os.environ.get("BOOKING_A2A_TIMEOUT", "90"))
+A2A_API_KEY = os.environ.get("BOOKING_A2A_API_KEY", "")
 LOYALTY_A2A_URL = os.environ.get("LOYALTY_A2A_URL", "")
 LOYALTY_A2A_TIMEOUT = int(os.environ.get("LOYALTY_A2A_TIMEOUT", "90"))
+LOYALTY_A2A_API_KEY = os.environ.get("LOYALTY_A2A_API_KEY", "")
 
 CONCIERGE_CARD = {
     "name": "ACME Hotels Concierge",
     "version": "1.0.0",
-    "description": "The guest's assistant. It answers on the website, asks the booking desk to search hotels, and asks the loyalty desk in AWS for an offer.",
+    "description": "The guest's assistant. It answers on the website, asks the booking desk to search, book, change or cancel a stay, and asks the loyalty desk in AWS for an offer.",
     "supportedInterfaces": [{"url": "http://localhost:8082/hotel-agent/", "protocolBinding": "JSONRPC"}],
     "capabilities": {"streaming": True},
     "skills": [{
         "id": "guest-concierge",
         "name": "Guest concierge",
-        "description": "Talks to the guest and hands a hotel search to the booking desk.",
+        "description": "Talks to the guest and hands a hotel search, a booking, a date change or a cancellation to the booking desk.",
         "tags": ["hotel", "concierge"],
     }],
     "defaultInputModes": ["text/plain"],
@@ -40,7 +42,7 @@ CONCIERGE_CARD = {
 BOOKING_CARD = {
     "name": "ACME Hotels Booking Desk",
     "version": "1.0.0",
-    "description": "Searches hotels and reads a stay. The concierge asks it, through the gateway.",
+    "description": "Searches hotels, books a room, changes dates, cancels, and reads who is in tonight. The concierge asks it, through the gateway.",
     "supportedInterfaces": [{"url": "http://localhost:8082/booking-desk/", "protocolBinding": "JSONRPC"}],
     "capabilities": {"streaming": True},
     "skills": [{
@@ -63,8 +65,8 @@ TOOLS = [
     {
         "name": "ask_booking_desk",
         "description": (
-            "Ask the booking desk to search for hotels or to list the guest's bookings. "
-            "Pass the guest's request unchanged in question. Use this for any hotel search or for their bookings."
+            "Ask the booking desk to search for hotels, book a room, change dates, cancel, list tonight's rooms, "
+            "or list the guest's bookings. Pass the guest's request unchanged in question."
         ),
         "inputSchema": QUESTION,
     },
@@ -105,7 +107,7 @@ A stay can be moved once, at no charge, when the new dates are free. A second ch
 - The day before arrival: one night is kept.
 - The day of arrival: the stay is kept.
 
-The booking desk searches hotels and lists the signed-in guest's bookings. It exchanges that guest's token, and the gateway checks each booking.
+The booking desk searches hotels and lists the signed-in guest's bookings. It books a room, changes the dates and cancels, and each of those is a short confirmation in the chat. It reads who is in which room tonight only for the desk. A guest who asks is refused. It exchanges that guest's token, and the gateway checks each booking read.
 """
 GUEST_PRIVACY = """# ACME Hotels guest privacy
 
@@ -116,6 +118,8 @@ go to the booking desk, with the guest's token. The desk exchanges that token. T
 booking, including a booking read by its id. A loyalty offer for a booking goes to the loyalty desk with
 the same token. That desk exchanges it and reads only the bookings the gateway allows. A guest who is
 not signed in gets the loyalty program, not an offer on a booking, and no guest's booking.
+A card number in the chat is blocked before a model sees it. A booking or a date change comes back as a short confirmation in the same chat.
+Who is in tonight is only for the desk. A guest who asks is refused.
 """
 RESOURCES = [
     {
@@ -174,13 +178,19 @@ def a2a_body(question):
     }
 
 
-def ask_agent(url, question, authorization, opener=urlopen, timeout=A2A_TIMEOUT, missing="The agent address is not set"):
-    """One turn with an agent, through the gateway. The caller's token is forwarded when there is one."""
+def ask_agent(url, question, authorization, opener=urlopen, timeout=A2A_TIMEOUT, missing="The agent address is not set",
+              api_key=""):
+    """One turn with an agent, through the gateway. The caller's token is forwarded when there is one.
+
+    The API key selects the concierge's subscription. It is not the guest token, so Authorization stays that token.
+    """
     if not url:
         raise RuntimeError(missing)
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     if authorization:
         headers["Authorization"] = authorization
+    if api_key:
+        headers["X-Gravitee-Api-Key"] = api_key
     request = Request(url, data=json.dumps(a2a_body(question)).encode(), headers=headers, method="POST")
     with opener(request, timeout=timeout) as response:
         payload = json.loads(response.read().decode())
@@ -202,12 +212,14 @@ def authorization_for(tool, authorization):
 
 def ask_booking_desk(question, authorization, opener=urlopen):
     """One turn with the booking desk, through the gateway."""
-    return ask_agent(A2A_URL, question, authorization, opener, A2A_TIMEOUT, "BOOKING_A2A_URL is not set")
+    return ask_agent(A2A_URL, question, authorization, opener, A2A_TIMEOUT, "BOOKING_A2A_URL is not set", A2A_API_KEY)
 
 
 def ask_loyalty_desk(question, authorization, opener=urlopen):
     """One turn with the loyalty desk, through the gateway."""
-    return ask_agent(LOYALTY_A2A_URL, question, authorization, opener, LOYALTY_A2A_TIMEOUT, "LOYALTY_A2A_URL is not set")
+    return ask_agent(
+        LOYALTY_A2A_URL, question, authorization, opener, LOYALTY_A2A_TIMEOUT,
+        "LOYALTY_A2A_URL is not set", LOYALTY_A2A_API_KEY)
 
 
 def prompt_get(name, arguments):

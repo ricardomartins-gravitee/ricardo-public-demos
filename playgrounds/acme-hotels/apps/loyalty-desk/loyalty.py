@@ -18,6 +18,7 @@ from urllib.request import Request, urlopen
 PORT = int(os.environ.get("LOYALTY_PORT", "8080"))
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "http://apim-gateway:8082/llm-proxy")
 LLM_MODEL = os.environ.get("LLM_MODEL", "ollama:gemma4:12b")
+LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
 HOTELS_MCP_URL = os.environ.get("HOTELS_MCP_URL", "http://apim-gateway:8082/hotels/mcp")
 AM_TOKEN_URL = os.environ.get("AM_TOKEN_URL", "http://am-gateway:8092/acme-hotels/oauth/token")
 AM_CLIENT_ID = os.environ.get("AM_CLIENT_ID", "acme-hotels-loyalty-desk")
@@ -272,6 +273,14 @@ def exchange(subject, opener=urlopen):
     })
 
 
+def llm_headers():
+    """The model call. The key is the loyalty desk's subscription. A guest token is not sent here."""
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    if LLM_API_KEY:
+        headers["Authorization"] = f"Bearer {LLM_API_KEY}"
+    return headers
+
+
 def screen(question, opener=urlopen):
     """The guest's words go to the LLM proxy before any search, so the guard rails can reject them."""
     if not LLM_BASE_URL:
@@ -285,7 +294,7 @@ def screen(question, opener=urlopen):
     request = Request(
         LLM_BASE_URL.rstrip("/") + "/chat/completions",
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        headers=llm_headers(),
         method="POST",
     )
     try:
@@ -316,7 +325,7 @@ def llm_phrase(facts, opener=urlopen):
     request = Request(
         LLM_BASE_URL.rstrip("/") + "/chat/completions",
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        headers=llm_headers(),
         method="POST",
     )
     with opener(request, timeout=LLM_TIMEOUT) as response:

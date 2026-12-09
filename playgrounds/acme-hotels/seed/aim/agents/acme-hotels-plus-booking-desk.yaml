@@ -1,5 +1,7 @@
-# The booking desk, registered from its card. On 4.14 admin sponsors it, and its identity is the client id of
-# ACME Hotels Access Management. Its calls to the hotels API go through the application Agent Management makes for it.
+# The booking desk, registered from its card. On 4.14 admin sponsors it. Its identity is the existing
+# Access Management client, linked through Gamma's platform connection. The seed does not register an
+# Agent Identity Provider. Its calls to the hotels API go through the application Agent Management makes for it.
+# Models is its LLM key. Tools is the MCP proxy in front of the hotels' tools. It does not call another agent.
 entityId: acme-hotels-plus-booking-desk
 source: ACME Hotels
 url: ${BOOKING_CARD_URL}
@@ -8,7 +10,8 @@ metadata:
 sponsor:
   user: admin
 identity:
-  provider: ACME Hotels Access Management
   clientId: acme-hotels-booking-desk
 access:
   - {api: ACME Hotels API, plan: AI Agent}
+  - {api: ACME Hotels LLMs, plan: Open, apiKey: "${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_BOOKING_LLM_KEY:-acme-hotels-booking-llm}"}
+  - {mcpProxy: ACME Hotels MCP, plan: Booking desk}
