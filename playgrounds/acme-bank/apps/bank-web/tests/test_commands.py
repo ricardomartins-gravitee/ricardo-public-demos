@@ -154,7 +154,7 @@ class Running(AppCase):
         for e in refused["evidence"]:                   # three routes of this app, which find the item in Gamma when its button is pressed
             found = asked(e["url"])
             self.assertEqual((found["kind"], found["request"], found["api"]), (e["kind"], refused["request_id"], "mcp"), e["kind"])
-            self.assertTrue(int(found["at"]) > 1_700_000_000_000)
+            self.assertGreater(int(found["at"]), 1_700_000_000_000)
             self.assertNotIn("since", found)
 
     async def test_every_tool_call_has_a_decisions_button_the_policy_engine_decides_each_and_the_hops_before_it_have_none(self):
