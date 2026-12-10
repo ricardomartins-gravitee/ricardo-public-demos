@@ -201,6 +201,8 @@ services:
     pull_policy: ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_PULL_POLICY:-missing}
     container_name: gio-acme-hotels-plus-desk
     restart: unless-stopped
+    volumes:
+      - ./apps/booking-desk/desk.py:/app/desk.py:ro # The file the process runs, so the call sends the plan key the container already has
     environment:
       BOOKING_A2A_URL: http://apim-gateway:8082/booking-desk/ # The booking desk's A2A proxy, so the call shows on the gateway
       BOOKING_A2A_API_KEY: *booking-a2a-key # The concierge's subscription on that proxy. The guest token stays in Authorization
