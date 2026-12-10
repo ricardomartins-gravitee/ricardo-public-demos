@@ -22,4 +22,4 @@ The list is a JSON array, or `{"agents": [ ... ]}`. `match` is the part of the g
 ]
 ```
 
-A flow shows every listed agent whose path appears in that flow. The first one, the call that entered the gateway, is also drawn on the agent cards. When one agent calls another, that call is drawn on the caller's timeline instead of as another request in the list. Click the bar to open the called agent's own steps.
+A flow shows every listed agent whose path appears in that flow. The first one, the call that entered the gateway, is also drawn on the agent cards. A gateway call made while that request is open is drawn inside the agent, including another agent, a tool call and a model call. The MCP session setup is left out: initialize, the initialized notification, the event-stream GET and the session DELETE. A row is titled with the guest's words only when the guest sent them. Click a bar to open the called agent's own steps.

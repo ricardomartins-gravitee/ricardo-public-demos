@@ -1,11 +1,157 @@
 /* Loaded by node before the inspector, through NODE_OPTIONS. The image keeps its own command.
-   The playground's agent list is read when a call arrives. With no list, the page is the public one plus the octopus. */
+   The playground's agent list is read when a call arrives. With no list, the page is the public one plus the octopus.
+   A gateway call is titled from the guest's words, the agent, or the tool. The MCP session setup is not a request. */
 const fs = require("fs");
 const Module = require("module");
 
 const DIR = "/opt/agent-inspector-agents";
 const AGENTS = process.env.AGENT_INSPECTOR_AGENTS || DIR + "/agents.json";
 const MARK = "agent-inspector-agents";
+
+function requestBody(evt) {
+  const log = (evt && evt.log) || {};
+  return String((log.entrypointRequest || {}).body || (log.endpointRequest || {}).body || "");
+}
+
+function headerValue(evt, name) {
+  const log = (evt && evt.log) || {};
+  const bags = [
+    (log.entrypointRequest || {}).headers,
+    (log.endpointRequest || {}).headers,
+    (log.entrypointResponse || {}).headers,
+    (log.endpointResponse || {}).headers,
+  ];
+  const want = String(name || "").toLowerCase();
+  for (const headers of bags) {
+    if (!headers) continue;
+    for (const key of Object.keys(headers)) {
+      if (key.toLowerCase() !== want) continue;
+      const value = headers[key];
+      if (Array.isArray(value)) return value.join(",");
+      return value == null ? "" : String(value);
+    }
+  }
+  return "";
+}
+
+function rpcMethods(evt) {
+  const body = requestBody(evt).trim();
+  if (!body) return [];
+  try {
+    const parsed = JSON.parse(body);
+    const items = Array.isArray(parsed) ? parsed : [parsed];
+    return items.map((item) => (item && typeof item.method === "string" ? item.method : "")).filter(Boolean);
+  } catch (err) {
+    const found = body.match(/"method"\s*:\s*"([^"]+)"/);
+    return found ? [found[1]] : [];
+  }
+}
+
+/* The streamable HTTP session: initialize, the initialized notification, the event-stream GET, and DELETE. */
+function mcpEndpoint(uri) {
+  const path = String(uri || "").split("?")[0];
+  return /\/mcp(?:\/|$)/i.test(path) || /(?:^|\/)[^/]*mcp$/i.test(path);
+}
+
+function sessionNoise(evt) {
+  if (!evt || typeof evt !== "object") return false;
+  const methods = rpcMethods(evt);
+  if (methods.length && methods.every((method) => method === "initialize" || method === "notifications/initialized")) return true;
+  const http = String(evt.httpMethod || "").toUpperCase();
+  const mcp = mcpEndpoint(evt.uri);
+  if (http === "GET" && mcp) return true;
+  if (http === "GET" && headerValue(evt, "accept").toLowerCase().indexOf("text/event-stream") >= 0 && (mcp || headerValue(evt, "mcp-session-id"))) return true;
+  if (http === "DELETE" && (headerValue(evt, "mcp-session-id") || mcp)) return true;
+  return false;
+}
+
+function detailsOf(entry) {
+  const protocol = (entry && entry._classifyParams && entry._classifyParams.protocol) || {};
+  return { protocol: protocol, details: protocol.details || {} };
+}
+
+function labelOf(entry) {
+  if (!entry) return "";
+  const found = detailsOf(entry);
+  if (entry.protocol === "mcp" && found.details.toolName) return String(found.details.toolName);
+  if (entry.protocol === "mcp" && (found.protocol.subtype === "tool-call" || found.details.method === "tools/call")) return "Tool call";
+  if (entry.protocol === "llm") return found.details.model ? String(found.details.model) : "Model call";
+  return "";
+}
+
+function callTitle(outermost, innerEvents) {
+  const own = labelOf(outermost);
+  if (own) return own;
+  const events = innerEvents || [];
+  for (let i = 0; i < events.length; i++) {
+    const label = labelOf(events[i]);
+    if (label) return label;
+  }
+  const name = outermost && outermost.apiName;
+  if (name && name !== "Complete Flow" && name !== "Blocked Request") return name;
+  if (outermost && outermost.uri) return outermost.uri;
+  return "Gateway call";
+}
+
+function kindOf(outermost) {
+  if (!outermost) return "http";
+  const found = detailsOf(outermost);
+  if (outermost.protocol === "a2a" && !outermost.standalone) return "agent";
+  if (outermost.protocol === "mcp" && (found.protocol.subtype === "tool-call" || found.details.method === "tools/call")) return "tool";
+  if (outermost.protocol === "llm") return "model";
+  return outermost.protocol || "http";
+}
+
+function listedCall(evt, ts) {
+  if (!evt || evt.standalone) return null;
+  const found = detailsOf(evt);
+  const end = evt.timestamp || ts || 0;
+  const ms = evt.responseTimeMs || 0;
+  const base = { uri: evt.uri || "", start: end - ms, end: end, ms: ms, agent: null, label: "" };
+  if (evt.protocol === "a2a") return Object.assign(base, { kind: "agent" });
+  if (evt.protocol === "mcp" && (found.protocol.subtype === "tool-call" || found.details.method === "tools/call")) {
+    return Object.assign(base, { kind: "tool", label: found.details.toolName || "Tool call" });
+  }
+  if (evt.protocol === "llm") return Object.assign(base, { kind: "model", label: found.details.model || "Model call" });
+  return null;
+}
+
+function methodOf(entry) {
+  const found = detailsOf(entry);
+  if (found.details.method) return found.details.method;
+  const raw = entry && entry._classifyParams && entry._classifyParams.evt;
+  const methods = raw ? rpcMethods(raw) : [];
+  return methods[0] || "";
+}
+
+function httpMethodOf(entry) {
+  const raw = entry && entry._classifyParams && entry._classifyParams.evt;
+  return (raw && raw.httpMethod) || (entry && entry.httpMethod) || "";
+}
+
+function hiddenFlow(outermost, innerEvents) {
+  if (outermost && outermost.protocol === "a2a" && !outermost.standalone) return false;
+  const events = [outermost].concat(innerEvents || []).filter(Boolean);
+  if (!events.length) return false;
+  return events.every((entry) => {
+    if (entry.protocol === "a2a" && !entry.standalone) return false;
+    const raw = entry._classifyParams && entry._classifyParams.evt;
+    if (raw && sessionNoise(raw)) return true;
+    const method = methodOf(entry);
+    return method === "initialize" || method === "notifications/initialized";
+  });
+}
+
+const inspector = {
+  sessionNoise: sessionNoise,
+  callTitle: callTitle,
+  kind: kindOf,
+  listedCall: listedCall,
+  methodOf: methodOf,
+  httpMethodOf: httpMethodOf,
+  hidden: hiddenFlow,
+};
+global.__agentInspector = inspector;
 
 function listedBody() {
   return [
@@ -25,14 +171,32 @@ function patchServer(source) {
   if (source.includes(MARK)) return source;
   const user = "      const userText = outermost.userText || 'User request to agent';";
   const hook = "function isNoise(evt) {";
+  const noise = [
+    "function isNoise(evt) {",
+    "  const method = (evt.httpMethod || '').toUpperCase();",
+    "  if (method === 'OPTIONS' || method === 'HEAD' || method === 'CONNECT') return true;",
+    "  if (evt.status === 499) return true;",
+    "  return false;",
+    "}",
+  ].join("\n");
   const broadcast = "    ws.broadcast({\n      type:      'live-steps',\n      apiName:   flowName,";
-  if (!source.includes(user) || !source.includes(hook) || !source.includes(broadcast)) {
+  if (!source.includes(user) || !source.includes(noise) || !source.includes(broadcast)) {
     console.error("[agent-inspector-agents] the inspector server has moved; names stay off");
     return source;
   }
   source = source.replace(user, [
     "      const speaker = agentOf(outermost && outermost.uri);",
-    "      const userText = outermost.userText || (speaker && speaker.name) || 'User request to agent';",
+    "      const guestText = (outermost && outermost.userText) || '';",
+    "      const userText = guestText || (speaker && speaker.name) || global.__agentInspector.callTitle(outermost, innerEvents);",
+  ].join("\n"));
+  source = source.replace(noise, [
+    "function isNoise(evt) {",
+    "  const method = (evt.httpMethod || '').toUpperCase();",
+    "  if (method === 'OPTIONS' || method === 'HEAD' || method === 'CONNECT') return true;",
+    "  if (evt.status === 499) return true;",
+    "  if (global.__agentInspector.sessionNoise(evt)) return true;",
+    "  return false;",
+    "}",
   ].join("\n"));
   source = source.replace(hook, [
     "/* " + MARK + " */",
@@ -59,20 +223,22 @@ function patchServer(source) {
   return source.replace(broadcast, [
     "    const agentUris = [outermost && outermost.uri].concat(innerEvents.map((evt) => evt && evt.uri));",
     "    const agents = agentsIn(agentUris);",
-    "    const agent = agentOf(outermost && outermost.uri) || agents[0] || null;",
+    "    const speakerNow = agentOf(outermost && outermost.uri);",
+    "    const agent = speakerNow || agents[0] || null;",
+    "    const guestTextNow = (outermost && outermost.userText) || '';",
+    "    const dur = (outermost && (outermost.totalMs || outermost.responseTimeMs)) || 0;",
     "    const span = {",
-    "      start: ts - ((outermost && outermost.totalMs) || 0),",
+    "      start: ts - dur,",
     "      end: ts,",
-    "      ms: (outermost && outermost.totalMs) || 0,",
+    "      ms: dur,",
     "      uri: (outermost && outermost.uri) || '',",
     "    };",
-    "    const calls = innerEvents.filter((evt) => evt && evt.protocol === 'a2a' && !evt.standalone && evt !== outermost).map((evt) => ({",
-    "      uri: evt.uri || '',",
-    "      start: (evt.timestamp || ts) - (evt.responseTimeMs || 0),",
-    "      end: evt.timestamp || ts,",
-    "      ms: evt.responseTimeMs || 0,",
-    "      agent: agentOf(evt.uri),",
-    "    }));",
+    "    const calls = innerEvents.map((evt) => {",
+    "      const call = evt && evt !== outermost ? global.__agentInspector.listedCall(evt, ts) : null;",
+    "      if (call && call.kind === 'agent') call.agent = agentOf(evt.uri);",
+    "      return call;",
+    "    }).filter(Boolean);",
+    "    if (global.__agentInspector.hidden(outermost, innerEvents)) return;",
     "    ws.broadcast({",
     "      type:      'live-steps',",
     "      apiName:   flowName,",
@@ -80,6 +246,11 @@ function patchServer(source) {
     "      agents,",
     "      span,",
     "      calls,",
+    "      guest: Boolean(guestTextNow),",
+    "      kind: (speakerNow || (outermost && outermost.protocol === 'a2a' && !outermost.standalone)) ? 'agent' : global.__agentInspector.kind(outermost),",
+    "      title: guestTextNow || (speakerNow && speakerNow.name) || global.__agentInspector.callTitle(outermost, innerEvents),",
+    "      method: global.__agentInspector.methodOf(outermost),",
+    "      httpMethod: global.__agentInspector.httpMethodOf(outermost),",
   ].join("\n"));
 }
 
@@ -92,7 +263,7 @@ function patchApp(source) {
     console.error("[agent-inspector-agents] the inspector page has moved; names stay off");
     return source;
   }
-  source = source.replace(summary, summary + "\n      agent: msg.agent || null,\n      agents: msg.agents || [],\n      span: msg.span || null,\n      calls: msg.calls || [],");
+  source = source.replace(summary, summary + "\n      agent: msg.agent || null,\n      agents: msg.agents || [],\n      span: msg.span || null,\n      calls: msg.calls || [],\n      guest: msg.guest === true,\n      kind: msg.kind || '',\n      title: msg.title || '',\n      method: msg.method || '',\n      httpMethod: msg.httpMethod || '',\n      hidden: msg.hidden === true,");
   const badges = status + "\n      ${(summary.agents && summary.agents.length ? summary.agents : (summary.agent ? [summary.agent] : [])).map((agent) => `<span class=\"flow-agent\" style=\"color:${agent.color || 'inherit'}\">${agent.icon ? `<i class=\"ph ${agent.icon}\"></i>` : ''}${escapeHtml(agent.name || agent.id || '')}</span>`).join('')}";
   source = source.replace(status, badges);
   return source.replace(drawn, drawn + "\n    if (summary.agent && window.decorateFlowAgent) window.decorateFlowAgent(wrapper, summary.agent);\n    if (window.nestAgentCalls) window.nestAgentCalls(wrapper, summary);\n    /* " + MARK + " */");
@@ -142,3 +313,7 @@ fs.readFile = function (file, options, callback) {
     callback(err, data);
   });
 };
+
+module.exports = inspector;
+module.exports.patchServer = patchServer;
+module.exports.patchApp = patchApp;
