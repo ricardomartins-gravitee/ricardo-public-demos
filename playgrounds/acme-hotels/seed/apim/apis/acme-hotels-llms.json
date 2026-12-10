@@ -155,7 +155,7 @@
               "rate": {
                 "useKeyOnly": false,
                 "periodTime": 15,
-                "limit": 2000,
+                "limit": 2010,
                 "periodTimeUnit": "SECONDS",
                 "key": ""
               },
