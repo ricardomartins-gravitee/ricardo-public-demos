@@ -1,7 +1,7 @@
 {
   "form": "inline",
   "lab": {
-    "ref": "0e15dd6f4a7e34d5e67fc065fbfc2dbd81763b9a",
+    "ref": "ed2100c94bb91f8179b91cff1c6f89fa54314a8e",
     "repository": "ricardomartins-gravitee/gravitee-lab"
   },
   "needs": {
@@ -14,5 +14,5 @@
   "platforms": [
     "linux/amd64"
   ],
-  "standard": 18
+  "standard": 19
 }
