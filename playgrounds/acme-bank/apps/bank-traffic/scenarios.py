@@ -8,7 +8,7 @@ Three kinds of calls go through the gateway, as the bank's own apps would make t
 """
 import random
 from dataclasses import dataclass, field, replace
-from typing import Any, Awaitable, Callable, Mapping
+from typing import Any, Awaitable, Callable, Mapping, cast
 
 from cast import CUSTOMER_IDS, TEST_ACCOUNT, TEST_CARD, TEST_CUSTOMER, USERNAMES
 from checks import (DENIED, FAILED, GUARDED, OK, OUTCOME_OF, PERMITTED, SKIPPED, UNAUTHORIZED, Check, Result, accepts, all_of,
@@ -77,7 +77,7 @@ def chat(persona: str, prompt: str, check: Check) -> Run:
         if session := session_limited(reply.trace):
             return Result(SKIPPED, session)
         tokens = tokens_of(reply.trace)
-        return replace(check(reply), tokens=tokens, charges={"ace": tokens})
+        return cast(Result, replace(check(reply), tokens=tokens, charges={"ace": tokens}))
     return run
 
 

@@ -42,7 +42,7 @@ class Flow(AppCase):
     def outcome(response: httpx.Response) -> str:
         return parse_qs(urlsplit(response.headers["location"]).query)["outcome"][0]
 
-    def held(self) -> list[str]:
+    def _held(self) -> list[str]:
         """The people whose tokens the server holds, by session."""
         return [person for session in self.web.sessions._items.values() for person in session.signed]
 
@@ -151,20 +151,20 @@ class Finishing(Flow):
         await self.start("alice")                    # the same browser is on its way again; the first state is not the one that comes back
         self.assertEqual(self.outcome(await self.back(address)), "expired")
         self.assertEqual(len(self.world.am.log), 1, "the replay was refused before anything was asked of Access Management")
-        self.assertEqual(self.held(), [])
+        self.assertEqual(self._held(), [])
 
     async def test_a_state_nobody_started_is_refused_and_so_is_a_return_with_none(self):
         for query in ("code=code-1&state=made-up", "code=code-1", "state=", "", "code=code-1&state=" + "x" * 5000):
             await self.start("alice")
             self.assertEqual(self.outcome(await self.go(f"/callback?{query}", **{"Sec-Fetch-Site": "same-site"})), "expired", query[:40])
-        self.assertEqual((self.world.am.log, self.held()), ([], []))
+        self.assertEqual((self.world.am.log, self._held()), ([], []))
 
     async def test_a_return_with_the_right_state_and_no_code_or_a_code_too_long_to_be_one_is_refused_without_asking_access_management(self):
         for query in ("", "&code=", "&code=" + "c" * 3000):
             started = await self.start("alice")
             state = parse_qs(urlsplit(started.headers["location"]).query)["state"][0]
             self.assertEqual(self.outcome(await self.go(f"/callback?state={state}{query}", **{"Sec-Fetch-Site": "same-site"})), "refused", query[:20])
-        self.assertEqual((self.world.am.log, self.held()), ([], []))
+        self.assertEqual((self.world.am.log, self._held()), ([], []))
 
     async def test_a_sign_in_belongs_to_the_browser_that_started_it(self):
         """Somebody who is sent a link that carries a code and a state (a login CSRF) is not signed in as the person who made it, whether they have a session of
@@ -174,7 +174,7 @@ class Finishing(Flow):
         for client in (stranger, await self.second_session()):
             address = await self.login_page(await self.start("alice"))
             self.assertEqual(self.outcome(await self.back(address, client)), "expired")
-        self.assertEqual((self.world.am.log, self.held()), ([], []))
+        self.assertEqual((self.world.am.log, self._held()), ([], []))
 
     async def second_session(self) -> httpx.AsyncClient:
         """A browser that has a session of its own."""
@@ -202,7 +202,7 @@ class Finishing(Flow):
         state = parse_qs(urlsplit(started.headers["location"]).query)["state"][0]
         self.web.signins._items[state] = dataclasses.replace(self.web.signins._items[state], verifier="x" * 43)
         self.assertEqual(self.outcome(await self.back(await self.login_page(started))), "failed")
-        self.assertEqual(self.held(), [])
+        self.assertEqual(self._held(), [])
 
     async def test_a_code_is_used_once(self):
         address = await self.login_page(await self.start("alice"))
@@ -215,20 +215,20 @@ class Finishing(Flow):
     async def test_access_management_that_sends_the_person_back_with_an_error_is_a_refusal_and_nothing_is_asked_of_it(self):
         self.world.am.refuses_login = True
         self.assertEqual(self.outcome(await self.back(await self.login_page(await self.start("alice")))), "refused")
-        self.assertEqual((self.world.am.log, self.held()), ([], []))
+        self.assertEqual((self.world.am.log, self._held()), ([], []))
 
     async def test_a_person_who_is_not_one_of_the_three_is_not_signed_in_whatever_the_login_page_said(self):
         self.world.am.signs_in_as = "mallory@example.test"                      # a user of the domain, with a good token, who is nobody the app knows
         done = await self.back(await self.login_page(await self.start("alice")))
         self.assertEqual(self.outcome(done), "stranger")
         self.assertEqual((await self.http.get("/api/session")).json(), {"persona": None, "signed": []})
-        self.assertEqual(self.held(), [])
+        self.assertEqual(self._held(), [])
 
     async def test_one_of_the_three_who_is_not_the_one_that_was_asked_for_is_not_signed_in_either(self):
         self.world.am.signs_in_as = "bob@acme-bank.test"                        # the hint was Alice's; the person who typed their password is Bob
         self.assertEqual(self.outcome(await self.back(await self.login_page(await self.start("alice")))), "other")
         self.assertEqual((await self.http.get("/api/session")).json(), {"persona": None, "signed": []})
-        self.assertEqual(self.held(), [])
+        self.assertEqual(self._held(), [])
 
     async def test_access_management_that_does_not_answer_the_exchange_is_a_failure_and_says_so_in_the_log(self):
         address = await self.login_page(await self.start("alice"))
@@ -236,7 +236,7 @@ class Finishing(Flow):
         with self.assertLogs("bank-web", level="WARNING") as logs:
             self.assertEqual(self.outcome(await self.back(address)), "failed")
         self.assertIn("Access Management refused the sign-in (HTTP 503)", "\n".join(logs.output))
-        self.assertEqual(self.held(), [])
+        self.assertEqual(self._held(), [])
 
     async def test_every_outcome_is_one_the_page_has_a_sentence_for(self):
         """The window's small page says how it ended with the words of `OUTCOMES`; the server never sends another."""
@@ -308,11 +308,11 @@ class Choosing(Flow):
     async def test_signing_out_forgets_every_token_and_the_cookie(self):
         await self.sign_in("alice")
         await self.sign_in("tina")
-        self.assertEqual(sorted(self.held()), ["alice", "tina"])
+        self.assertEqual(sorted(self._held()), ["alice", "tina"])
         response = await self.http.delete("/api/session")
         self.assertEqual(response.json(), {"persona": None, "signed": []})
         self.assertIn("acme_sid=", response.headers["set-cookie"])
-        self.assertEqual(self.held(), [])
+        self.assertEqual(self._held(), [])
         self.assertEqual((await self.http.get("/api/session")).json(), {"persona": None, "signed": []})
         self.assertEqual((await self.http.post("/api/session", json={"persona": "alice"})).status_code, 401)
 
@@ -321,7 +321,7 @@ class Choosing(Flow):
         first = self.http.cookies["acme_sid"]
         await self.sign_in("bob")
         self.assertEqual(self.http.cookies["acme_sid"], first)
-        self.assertEqual(self.held(), ["alice", "bob"])
+        self.assertEqual(self._held(), ["alice", "bob"])
         other = self.browser()
         other.cookies = httpx.Cookies(self.http.cookies)                        # another tab of the same browser: one cookie jar
         self.assertEqual((await other.get("/api/session")).json()["signed"], ["alice", "bob"])
@@ -352,7 +352,7 @@ class Choosing(Flow):
         with unittest.mock.patch.object(type(self.web), "turn", side_effect=RuntimeError("boom")):
             with self.assertRaises(RuntimeError):
                 await self.http.post("/api/commands/ask-ace-accounts/run", json={})
-        self.assertEqual(self.held(), ["alice"])
+        self.assertEqual(self._held(), ["alice"])
 
     async def test_the_user_token_has_a_route_of_its_own_and_is_never_with_the_claims(self):
         await self.sign_in("alice")
@@ -385,7 +385,7 @@ class TokenLifetime(Flow):
         tokens = await asyncio.gather(*(self.web.am.valid_token(session) for _ in range(5)))
         self.assertEqual(len(set(tokens)), 1)
         self.assertEqual([g["form"]["grant_type"] for g in self.world.am.log], ["authorization_code", "refresh_token"], "one refresh, not five")
-        self.assertEqual(self.held(), ["alice"])
+        self.assertEqual(self._held(), ["alice"])
 
     async def test_a_refresh_token_access_management_forgets_ends_the_sign_in_and_nothing_signs_the_person_in_behind_their_back(self):
         await self.sign_in("alice")
@@ -406,7 +406,7 @@ class TokenLifetime(Flow):
         self.world.am.down = True
         response = await self.http.post("/api/chat", json={"message": "hi"})
         self.assertEqual(response.status_code, 502)
-        self.assertEqual(self.held(), ["alice"])
+        self.assertEqual(self._held(), ["alice"])
         self.world.am.down = False
         self.assertEqual((await self.chat())["who"]["persona"], "alice")
 
