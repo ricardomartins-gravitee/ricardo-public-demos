@@ -11,7 +11,7 @@ import json
 import os
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -302,10 +302,16 @@ def screen(question, opener=urlopen):
             read_body(response)
     except HTTPError as error:
         detail = error.read().decode(errors="replace")
-        if error.code in (400, 403) or "MALICIOUS" in detail:
+        if error.code == 400 or "MALICIOUS" in detail:
             raise Blocked("Your request was blocked because it was deemed invalid or unsafe.") from None
-        # A 401, a limit, and any other refusal of this call are one sentence for the guest.
-        raise RuntimeError("The model is not available right now. Please try again.") from None
+        # A 403 reaches here when the guard rails did not mark the body.
+        if error.code in (401, 403):
+            raise RuntimeError("The guest does not have permission.") from None
+        if error.code == 429:
+            raise RuntimeError("You are sending too many requests. Please try again shortly.") from None
+        raise RuntimeError("The model is not available right now.") from None
+    except (URLError, TimeoutError):
+        raise RuntimeError("The model is not available right now.") from None
 
 
 def llm_phrase(facts, opener=urlopen):
