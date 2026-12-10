@@ -306,7 +306,7 @@ def screen(question, opener=urlopen):
             raise Blocked("Your request was blocked because it was deemed invalid or unsafe.") from None
         # A 403 reaches here when the guard rails did not mark the body.
         if error.code in (401, 403):
-            raise RuntimeError("The guest does not have permission.") from None
+            raise RuntimeError("You don't have permission.") from None
         if error.code == 429:
             raise RuntimeError("You are sending too many requests. Please try again shortly.") from None
         raise RuntimeError("The model is not available right now.") from None
