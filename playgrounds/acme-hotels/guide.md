@@ -69,7 +69,7 @@ A model bills by the token. The gateway can stop a caller before the model is re
 
 - The second request is rejected with a `429`.
 - The limit counts the concierge, the booking desk and the loyalty desk together. In the inspector, the **Token Rate Limit** policy turns red on the model call that crosses it. The gateway stopped that call before it reached the model.
-- The limit is 2,000 tokens every 15 seconds. In the **APIM Console** tab, open the API **ACME Hotels LLMs**, then **Policies**: it is the token rate limit step of the flow `POST /chat/completions`.
+- The limit is 8,000 tokens every 15 seconds. In the **APIM Console** tab, open the API **ACME Hotels LLMs**, then **Policies**: it is the token rate limit step of the flow `POST /chat/completions`.
 
 ## 3. Block risky prompts
 
