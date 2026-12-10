@@ -1,7 +1,9 @@
 /* Names an agent lane, and draws one timeline when an agent calls another.
-   A call that happened during another call is taken off the main list and placed on that call's clock. */
+   A gateway call made while an agent request is open is taken off the main list and placed on that agent.
+   The clock alone misses it: a row is often 0ms, and the call is recorded later. */
 (function () {
   var SLACK_MS = 400;
+  var turn = null;
 
   function list() {
     return document.getElementById("stepsContainer");
@@ -23,6 +25,63 @@
     return childStart >= parentStart - SLACK_MS && childEnd <= parentEnd + SLACK_MS && child < parent;
   }
 
+  function isAgent(wrapper) {
+    if (!wrapper) return false;
+    if (wrapper._kind && wrapper._kind !== "agent") return false;
+    return !!(wrapper._agent && (wrapper._agent.id || wrapper._agent.match || wrapper._agent.name));
+  }
+
+  function sameAgent(a, b) {
+    var left = a && a._agent && (a._agent.id || a._agent.match);
+    var right = b && b._agent && (b._agent.id || b._agent.match);
+    return !!(left && right && left === right);
+  }
+
+  /* A call belongs to an agent when it starts with that request, even if the recorded duration is 0. */
+  function startedDuring(child, parent) {
+    if (!parent) return false;
+    var opened = Number(parent.dataset.start);
+    if (!opened) return true;
+    return Number(child.dataset.start) >= opened - SLACK_MS;
+  }
+
+  function mcpUri(wrapper) {
+    return /mcp/i.test(wrapper.dataset.uri || "");
+  }
+
+  function dropped(wrapper, summary) {
+    if (summary.hidden) return true;
+    var method = summary.method || "";
+    if (method === "initialize" || method === "notifications/initialized") return true;
+    var http = String(summary.httpMethod || wrapper.dataset.http || "").toUpperCase();
+    if ((http === "GET" || http === "DELETE") && mcpUri(wrapper) && !isAgent(wrapper) && wrapper._kind !== "tool" && wrapper._kind !== "model") return true;
+    return false;
+  }
+
+  function retitle(wrapper, summary) {
+    if (summary.guest) return;
+    var el = wrapper.querySelector(".flow-user-text");
+    if (!el || el.textContent !== "User request to agent") return;
+    el.textContent = summary.title || "Gateway call";
+  }
+
+  function freshTurn() {
+    if (turn && turn.root && turn.root.isConnected === false) turn = null;
+  }
+
+  /* Another message to the same agent starts a new row. A different agent is a call the open one made. */
+  function sameGuestAgain(wrapper) {
+    freshTurn();
+    return isAgent(wrapper) && turn && wrapper.dataset.guest === "1" && sameAgent(wrapper, turn.root);
+  }
+
+  function opensTurn(wrapper) {
+    freshTurn();
+    if (!isAgent(wrapper)) return false;
+    if (!turn) return true;
+    return false;
+  }
+
   window.decorateFlowAgent = function (wrapper, agent) {
     if (!wrapper || !agent) return;
     wrapper.querySelectorAll(".msg-agent").forEach(function (card) {
@@ -39,25 +98,94 @@
   window.nestAgentCalls = function (wrapper, summary) {
     var span = summary && summary.span;
     if (!wrapper || !span || !span.end) return;
+    summary = summary || {};
     wrapper.dataset.start = String(span.start);
     wrapper.dataset.end = String(span.end);
     wrapper.dataset.ms = String(span.ms || (span.end - span.start) || 0);
+    wrapper.dataset.uri = span.uri || "";
+    wrapper.dataset.http = String(summary.httpMethod || "").toUpperCase();
+    if (summary.guest) wrapper.dataset.guest = "1";
     wrapper._agent = summary.agent || null;
+    wrapper._kind = summary.kind || (summary.agent ? "agent" : "");
     wrapper._calls = Array.isArray(summary.calls) ? summary.calls.slice() : [];
     wrapper._children = wrapper._children || [];
+    wrapper._label = isAgent(wrapper) ? agentName(wrapper._agent, "") : (summary.title || "");
+
+    if (dropped(wrapper, summary)) {
+      wrapper.remove();
+      return;
+    }
+    retitle(wrapper, summary);
 
     var tags = summary.tags || [];
     if (tags.indexOf("agent-card") >= 0 && tags.indexOf("complete-flow") < 0) return;
 
-    var parent = smallestParent(wrapper);
+    freshTurn();
+    if (sameGuestAgain(wrapper)) {
+      turn = { root: wrapper, inner: wrapper };
+      draw(wrapper);
+      return;
+    }
+
+    var timed = smallestParent(wrapper);
+    if (timed) {
+      adopt(timed, wrapper);
+      if (isAgent(wrapper)) {
+        if (!turn) turn = { root: timed, inner: wrapper };
+        else turn.inner = wrapper;
+        adoptLoose(wrapper);
+      }
+      draw(timed);
+      return;
+    }
+
+    if (opensTurn(wrapper)) {
+      turn = { root: wrapper, inner: wrapper };
+      adoptLoose(wrapper);
+      draw(wrapper);
+      return;
+    }
+
+    var parent = openParent(wrapper);
     if (parent) {
       adopt(parent, wrapper);
+      if (isAgent(wrapper)) {
+        turn.inner = wrapper;
+        adoptLoose(wrapper);
+      }
       draw(parent);
       return;
     }
-    adoptContained(wrapper);
+
+    // This agent started first, but its row arrived after a call it made.
+    if (isAgent(wrapper) && turn && !sameAgent(wrapper, turn.root) && startedDuring(turn.root, wrapper)) {
+      var previousInner = turn.inner;
+      adopt(wrapper, turn.root);
+      turn = {
+        root: wrapper,
+        inner: previousInner && previousInner !== wrapper && previousInner.isConnected !== false ? previousInner : wrapper,
+      };
+      adoptLoose(turn.inner);
+      draw(wrapper);
+      return;
+    }
+
+    if (isAgent(wrapper)) turn = { root: wrapper, inner: wrapper };
+    adoptLoose(isAgent(wrapper) ? wrapper : null);
     draw(wrapper);
   };
+
+  /* The guest's agent stays the root. A tool or model call goes to the agent that is working. */
+  function openParent(wrapper) {
+    freshTurn();
+    if (!turn) return null;
+    if (isAgent(wrapper)) {
+      return startedDuring(wrapper, turn.root) ? turn.root : null;
+    }
+    if (turn.inner && turn.inner !== turn.root && turn.inner.isConnected !== false && startedDuring(wrapper, turn.inner)) return turn.inner;
+    if (startedDuring(wrapper, turn.root)) return turn.root;
+    return null;
+  }
 
   function smallestParent(wrapper) {
     var start = Number(wrapper.dataset.start);
@@ -78,26 +206,33 @@
     return best;
   }
 
-  function adoptContained(parent) {
-    var start = Number(parent.dataset.start);
-    var end = Number(parent.dataset.end);
+  function adoptLoose(parent) {
+    if (!parent || !list()) return;
     var rows = list().querySelectorAll(".flow-wrapper");
     for (var i = 0; i < rows.length; i++) {
       var other = rows[i];
-      if (other === parent || other.dataset.nested === "1") continue;
-      if (inside(Number(other.dataset.start), Number(other.dataset.end), start, end)) adopt(parent, other);
+      if (other === parent || other.dataset.nested === "1" || isAgent(other)) continue;
+      if (startedDuring(other, parent)) adopt(parent, other);
     }
   }
 
   function adopt(parent, child) {
-    if (child.dataset.nested === "1") return;
+    if (!parent || !child || child === parent || child.dataset.nested === "1") return;
     child.dataset.nested = "1";
     child.open = false;
     child.classList.add("flow-nested");
     parent._children = parent._children || [];
     parent._children.push(child);
     hold(parent).appendChild(child);
-    parent.open = true;
+    openAncestors(parent);
+  }
+
+  function openAncestors(node) {
+    var box = node;
+    while (box) {
+      if (box.classList && box.classList.contains("flow-wrapper")) box.open = true;
+      box = box.parentElement;
+    }
   }
 
   function hold(parent) {
@@ -115,8 +250,10 @@
       var name = agentName(agent, "");
       if (name && names.indexOf(name) < 0) names.push(name);
     }
-    (parent._calls || []).forEach(function (call) { add(call.agent); });
-    (parent._children || []).forEach(function (child) { add(child._agent); });
+    (parent._calls || []).forEach(function (call) { add(call.label ? { name: call.label } : call.agent); });
+    (parent._children || []).forEach(function (child) {
+      add(isAgent(child) ? child._agent : { name: child._label || "" });
+    });
     return names;
   }
 
@@ -152,7 +289,7 @@
         agent: call.agent,
         start: call.start,
         end: call.end,
-        label: agentName(call.agent, "Agent"),
+        label: call.label || agentName(call.agent, call.kind === "model" ? "Model call" : call.kind === "tool" ? "Tool call" : "Agent"),
         kind: "call"
       });
     });
@@ -161,7 +298,7 @@
         agent: child._agent,
         start: Number(child.dataset.start),
         end: Number(child.dataset.end),
-        label: agentName(child._agent, "Agent"),
+        label: child._label || agentName(child._agent, "Gateway call"),
         kind: "child",
         index: index
       });
