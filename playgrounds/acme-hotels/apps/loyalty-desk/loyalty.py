@@ -304,7 +304,8 @@ def screen(question, opener=urlopen):
         detail = error.read().decode(errors="replace")
         if error.code in (400, 403) or "MALICIOUS" in detail:
             raise Blocked("Your request was blocked because it was deemed invalid or unsafe.") from None
-        raise RuntimeError(f"The model refused the question ({error.code})") from None
+        # A 401, a limit, and any other refusal of this call are one sentence for the guest.
+        raise RuntimeError("The model is not available right now. Please try again.") from None
 
 
 def llm_phrase(facts, opener=urlopen):

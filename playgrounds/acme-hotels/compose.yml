@@ -274,6 +274,8 @@ services:
     depends_on:
       acme-hotels-plus-ministack:
         condition: service_healthy # The runtime is created in the local AWS account
+    volumes:
+      - ./apps/loyalty-desk/loyalty.py:/app/loyalty.py:ro # The file the process runs, so a model failure is the sentence in this file
     environment:
       AWS_ENDPOINT_URL: http://acme-hotels-plus-ministack:4566 # MiniStack, as this process reaches it
       AWS_DEFAULT_REGION: us-east-1 # The region the loyalty runtime is created in
