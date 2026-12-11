@@ -1,0 +1,10 @@
+hrid: acme-hotels-theme
+name: ACME Hotels
+definition:
+  color:
+    primary: "#1d4ed8"
+    secondary: "#0f766e"
+    pageBackground: "#F7F5F2"
+    cardBackground: "#FFFFFF"
+  font:
+    fontFamily: "Helvetica, Arial, sans-serif"
