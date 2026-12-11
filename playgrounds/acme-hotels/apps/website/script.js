@@ -710,9 +710,9 @@ function addMessage(sender, content) {
     
     // Simple markdown-like parsing
     let formattedContent = content;
-    formattedContent = formattedContent.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-    formattedContent = formattedContent.replace(/\*(.*?)\*/g, '<em>$1</em>');
-    formattedContent = formattedContent.replace(/\n/g, '<br>');
+    formattedContent = formattedContent.replaceAll(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    formattedContent = formattedContent.replaceAll(/\*(.*?)\*/g, '<em>$1</em>');
+    formattedContent = formattedContent.replaceAll('\n', '<br>');
     
     contentDiv.innerHTML = `<p>${formattedContent}</p>`;
     
@@ -1051,7 +1051,7 @@ function updateUserDisplay() {
 // JWT Helper
 function parseJwt(token) {
     const base64Url = token.split('.')[1];
-    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const base64 = base64Url.replaceAll('-', '+').replaceAll('_', '/');
     const jsonPayload = decodeURIComponent(
         atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join('')
     );
@@ -1204,9 +1204,9 @@ async function generateCodeChallenge(verifier) {
 function base64URLEncode(buffer) {
     const base64 = btoa(String.fromCharCode(...buffer));
     return base64
-        .replace(/\+/g, '-')
-        .replace(/\//g, '_')
-        .replace(/=/g, '');
+        .replaceAll('+', '-')
+        .replaceAll('/', '_')
+        .replaceAll('=', '');
 }
 
 function generateRandomString(length) {
@@ -1468,7 +1468,7 @@ function decodeJwt(token) {
         const parts = token.split('.');
         if (parts.length !== 3) return null;
         // base64url → base64 → decode
-        const payload = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const payload = parts[1].replaceAll('-', '+').replaceAll('_', '/');
         const json = atob(payload);
         return JSON.parse(json);
     } catch { return null; }
@@ -1478,9 +1478,9 @@ function formatJwtClaims(claims) {
     const lines = JSON.stringify(claims, null, 2);
     // Syntax-highlight keys, strings, numbers
     const highlighted = escapeHtml(lines)
-        .replace(/"([^"]+)":/g, '<span class="jwt-claim-key">"$1"</span>:')
-        .replace(/: "([^"]*)"/g, ': <span class="jwt-claim-str">"$1"</span>')
-        .replace(/: (\d+)/g, ': <span class="jwt-claim-num">$1</span>');
+        .replaceAll(/"([^"]+)":/g, '<span class="jwt-claim-key">"$1"</span>:')
+        .replaceAll(/: "([^"]*)"/g, ': <span class="jwt-claim-str">"$1"</span>')
+        .replaceAll(/: (\d+)/g, ': <span class="jwt-claim-num">$1</span>');
     return highlighted;
 }
 

@@ -381,7 +381,7 @@ def respond(method, path, raw, offer_fn=offer, authorization=""):
     if method == "POST" and path in ("/invocations", "/"):
         try:
             body = json.loads(raw.decode() or "{}")
-        except (ValueError, UnicodeDecodeError):
+        except ValueError:
             body = {}
         try:
             text = offer_fn(question_of(body), authorization=authorization)

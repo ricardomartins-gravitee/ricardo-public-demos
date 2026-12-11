@@ -189,7 +189,7 @@ def _http_json(url, authorization):
             return response.status, json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         return error.code, {}
-    except (urllib.error.URLError, json.JSONDecodeError, TimeoutError, ValueError):
+    except (urllib.error.URLError, TimeoutError, ValueError):
         return 0, {}
 
 

@@ -341,7 +341,7 @@ class MCPMultiClient:
             try:
                 await asyncio.wait_for(client.connect(max_retries=max_retries), timeout=connection_timeout)
                 self.clients[url] = client
-            except (asyncio.TimeoutError, asyncio.CancelledError, Exception) as e:
+            except (asyncio.CancelledError, Exception) as e:
                 logger.error(f"Failed to connect to {url}: {e}")
                 try:
                     await client.cleanup()

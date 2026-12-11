@@ -111,7 +111,7 @@ function answered(result, { select = false } = {}) {
   addTurn(subject, { select });
   addToFeed(answerRow(subject, result, previous));
   markSelected('teams', feed());
-  say(`Answer ${answers} of ${nameOf(result.team)}: ${result.status === 200 ? String(result.answer || '').replace(/\s+/g, ' ').slice(0, 200) : result.message}`);
+  say(`Answer ${answers} of ${nameOf(result.team)}: ${result.status === 200 ? String(result.answer || '').replaceAll(/\s+/g, ' ').slice(0, 200) : result.message}`);
   return subject;
 }
 

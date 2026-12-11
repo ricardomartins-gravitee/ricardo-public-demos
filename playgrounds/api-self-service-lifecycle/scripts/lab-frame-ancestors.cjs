@@ -97,8 +97,8 @@ proto.end = function (chunk, encoding, cb) {
   if (part) list.push(part);
   let body = Buffer.concat(list).toString("utf8");
   if (kind(this) === "boot") body = body.split(FRAMED).join(SHOWN);
-  if (kind(this) === "index") body = body.replace(/app-bootstrap-[A-Za-z0-9_-]+\.js(?!\?)/g, "$&?embed=lab");
-  if (kind(this) === "html") body = body.replace(/src="(\/assets\/index-[^"]+\.js)"/g, 'src="$1?embed=lab"');
+  if (kind(this) === "index") body = body.replaceAll(/app-bootstrap-[A-Za-z0-9_-]+\.js(?!\?)/g, "$&?embed=lab");
+  if (kind(this) === "html") body = body.replaceAll(/src="(\/assets\/index-[^"]+\.js)"/g, 'src="$1?embed=lab"');
   fresh(this);
   return end.call(this, body, "utf8", typeof encoding === "function" ? encoding : cb);
 };

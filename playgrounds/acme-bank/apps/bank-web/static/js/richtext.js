@@ -75,7 +75,7 @@ function headingText(text) {
 export function blocks(text) {
   const all = String(text);
   const clipped = all.length > MAX_TEXT ? `${all.slice(0, MAX_TEXT)}... ${SHORTENED}` : all;
-  const lines = clipped.replace(/\r\n?/g, '\n').trim().split('\n');
+  const lines = clipped.replaceAll(/\r\n?/g, '\n').trim().split('\n');
   const out = [];
   let i = 0;
   while (i < lines.length) {

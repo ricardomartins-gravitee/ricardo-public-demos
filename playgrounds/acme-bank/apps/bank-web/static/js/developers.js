@@ -41,7 +41,7 @@ function addAnswer(result, question, { asked = null } = {}) {
   if (first && first.classList.contains('empty')) first.remove();
   const text = result.status === 200 ? result.answer : result.message;
   const subject = { id: `d${answers}`, view: 'developers', kind: 'dev', n: answers, at: Date.now(), ms: result.ms, gateway: true,
-    line: `#${answers} · ${String(question).replace(/\s+/g, ' ').slice(0, 120)}`, rows: result.rows };
+    line: `#${answers} · ${String(question).replaceAll(/\s+/g, ' ').slice(0, 120)}`, rows: result.rows };
   addTurn(subject);
   box.append(h('article', { class: 'answer', 'data-turn': subject.id, onclick: (event) => clicked(event, subject.id) },
     h('div', { class: 'answer-top' }, h('strong', { class: 'num', text: `#${answers}` }),
@@ -51,7 +51,7 @@ function addAnswer(result, question, { asked = null } = {}) {
   markSelected('developers', box);
   toEnd(box);
   if (result.limits) { limits = result.limits; renderLimit(); }
-  say(`Answer ${answers}: ${String(text || '').replace(/\s+/g, ' ').slice(0, 200)}`);
+  say(`Answer ${answers}: ${String(text || '').replaceAll(/\s+/g, ' ').slice(0, 200)}`);
 }
 
 /* The call on its way: a few dots at the end of the feed, as in the others, until the answer comes. */

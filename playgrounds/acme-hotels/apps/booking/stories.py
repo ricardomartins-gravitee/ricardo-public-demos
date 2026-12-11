@@ -69,7 +69,7 @@ def guest_of(token):
     payload = token.split(".")[1]
     try:
         claims = json.loads(urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-    except (json.JSONDecodeError, ValueError):
+    except ValueError:
         return None
     email = claims.get("email")
     if not isinstance(email, str) or "@" not in email:

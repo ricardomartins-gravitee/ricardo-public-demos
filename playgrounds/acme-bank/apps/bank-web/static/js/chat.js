@@ -87,7 +87,7 @@ function aceMessage(subject, result) {
 
 /* What a screen reader says of an answer: Ace's own words first (the first 200 characters, as plain text). */
 export function spoken(answer) {
-  const reply = String(answer || '').replace(/[*`#|]/g, '').replace(/\s+/g, ' ').trim();
+  const reply = String(answer || '').replaceAll(/[*`#|]/g, '').replaceAll(/\s+/g, ' ').trim();
   return reply ? `Ace says: ${reply.length > 200 ? `${reply.slice(0, 200)}...` : reply}` : 'Ace answered.';
 }
 
