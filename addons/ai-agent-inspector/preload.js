@@ -1,6 +1,7 @@
 /* Loaded by node before the inspector, through NODE_OPTIONS. The image keeps its own command.
    The playground's agent list is read when a call arrives. With no list, the page is the public one plus the octopus.
-   A gateway call is titled from the guest's words, the agent, or the tool. The MCP session setup is not a request. */
+   One guest question is the gateway request id it started with. Calls that forward that id stay in it.
+   The MCP session setup is not a request. */
 const fs = require("fs");
 const Module = require("module");
 
@@ -136,17 +137,72 @@ function httpMethodOf(entry) {
   return (raw && raw.httpMethod) || (entry && entry.httpMethod) || "";
 }
 
+/* The id of one guest question. The gateway keeps X-Gravitee-Transaction-Id on every call
+   the agent forwards, and that id is the guest's own request id. */
+function groupId(evt) {
+  if (!evt || typeof evt !== "object") return "";
+  const header = headerValue(evt, "x-gravitee-transaction-id").trim();
+  if (header) return header;
+  return String(evt.transactionId || evt.requestId || "");
+}
+
+function noiseEntry(entry) {
+  if (!entry) return true;
+  if (entry.protocol === "a2a" && !entry.standalone) return false;
+  if (entry.protocol === "a2a" && entry.standalone) return true;
+  const raw = entry._classifyParams && entry._classifyParams.evt;
+  if (raw && sessionNoise(raw)) return true;
+  const method = methodOf(entry);
+  if (method === "initialize" || method === "notifications/initialized" || method === "ping") return true;
+  const http = String(httpMethodOf(entry) || "").toUpperCase();
+  if ((http === "GET" || http === "DELETE") && mcpEndpoint(entry.uri)) return true;
+  return false;
+}
+
 function hiddenFlow(outermost, innerEvents) {
-  if (outermost && outermost.protocol === "a2a" && !outermost.standalone) return false;
   const events = [outermost].concat(innerEvents || []).filter(Boolean);
   if (!events.length) return false;
-  return events.every((entry) => {
-    if (entry.protocol === "a2a" && !entry.standalone) return false;
-    const raw = entry._classifyParams && entry._classifyParams.evt;
-    if (raw && sessionNoise(raw)) return true;
-    const method = methodOf(entry);
-    return method === "initialize" || method === "notifications/initialized";
+  return events.every(noiseEntry);
+}
+
+function actorOf(entry, agentFor) {
+  if (!entry || noiseEntry(entry)) return [];
+  const uri = String(entry.uri || "").split("?")[0];
+  const line = requestLineOf(entry) || uri;
+  const ms = Number(entry.totalMs || entry.responseTimeMs || 0);
+  const agent = typeof agentFor === "function" ? agentFor(uri) : null;
+  const found = [];
+  if (entry.userText) found.push({ role: "human", who: "Guest", what: String(entry.userText), line: line, ms: ms });
+  if (agent || (entry.protocol === "a2a" && !entry.standalone)) {
+    found.push({ role: "agent", who: (agent && (agent.name || agent.id)) || "Agent", what: line, line: line, ms: ms });
+  } else if (entry.protocol === "llm") {
+    found.push({ role: "agent", who: labelOf(entry) || "Model", what: line || "Model call", line: line, ms: ms });
+  } else if (entry.protocol === "mcp" || mcpEndpoint(uri)) {
+    const tool = labelOf(entry);
+    found.push({ role: "mcp", who: tool && tool !== "Tool call" ? tool : "MCP", what: line, line: line, ms: ms });
+  } else if (line) {
+    found.push({ role: "api", who: "API", what: line, line: line, ms: ms });
+  }
+  return found;
+}
+
+function actors(outermost, innerEvents, agentFor) {
+  const events = [];
+  if (outermost) events.push(outermost);
+  (innerEvents || []).forEach((entry) => {
+    if (entry && entry !== outermost) events.push(entry);
   });
+  const seen = new Set();
+  const list = [];
+  events.forEach((entry) => {
+    actorOf(entry, agentFor).forEach((actor) => {
+      const key = actor.role + "\n" + actor.who + "\n" + actor.what;
+      if (seen.has(key)) return;
+      seen.add(key);
+      list.push(actor);
+    });
+  });
+  return list;
 }
 
 const inspector = {
@@ -157,6 +213,8 @@ const inspector = {
   methodOf: methodOf,
   httpMethodOf: httpMethodOf,
   hidden: hiddenFlow,
+  groupId: groupId,
+  actors: actors,
 };
 global.__agentInspector = inspector;
 
@@ -218,6 +276,10 @@ function patchServer(source) {
     "  return false;",
     "}",
   ].join("\n"));
+  const grouped = "    transactionId: evt.transactionId || evt.requestId,";
+  if (source.includes(grouped)) {
+    source = source.replace(grouped, "    transactionId: global.__agentInspector.groupId(evt),");
+  }
   source = source.replace(hook, [
     "/* " + MARK + " */",
     listedBody(),
@@ -260,8 +322,14 @@ function patchServer(source) {
     "      return call;",
     "    }).filter(Boolean);",
     "    if (global.__agentInspector.hidden(outermost, innerEvents)) return;",
+    "    const groupId = (outermost && outermost.transactionId) || (innerEvents[0] && innerEvents[0].transactionId) || '';",
+    "    const requestId = (outermost && outermost.requestId) || groupId;",
+    "    const who = global.__agentInspector.actors(outermost, innerEvents, agentOf);",
     "    ws.broadcast({",
     "      type:      'live-steps',",
+    "      groupId,",
+    "      requestId,",
+    "      who,",
     "      apiName:   flowName,",
     "      agent,",
     "      agents,",
@@ -284,7 +352,7 @@ function patchApp(source) {
     console.error("[agent-inspector-agents] the inspector page has moved; names stay off");
     return source;
   }
-  source = source.replace(summary, "      userText: userText === 'User request to agent' && msg.title ? msg.title : userText, totalTime, status, phases,\n      agent: msg.agent || null,\n      agents: msg.agents || [],\n      span: msg.span || null,\n      calls: msg.calls || [],\n      guest: msg.guest === true,\n      kind: msg.kind || '',\n      title: msg.title || '',\n      method: msg.method || '',\n      httpMethod: msg.httpMethod || '',\n      hidden: msg.hidden === true,");
+  source = source.replace(summary, "      userText: userText === 'User request to agent' && msg.title ? msg.title : userText, totalTime, status, phases,\n      agent: msg.agent || null,\n      agents: msg.agents || [],\n      span: msg.span || null,\n      calls: msg.calls || [],\n      guest: msg.guest === true,\n      kind: msg.kind || '',\n      title: msg.title || '',\n      method: msg.method || '',\n      httpMethod: msg.httpMethod || '',\n      hidden: msg.hidden === true,\n      groupId: msg.groupId || '',\n      requestId: msg.requestId || '',\n      who: Array.isArray(msg.who) ? msg.who : [],");
   const badges = status + "\n      ${(summary.agents && summary.agents.length ? summary.agents : (summary.agent ? [summary.agent] : [])).map((agent) => `<span class=\"flow-agent\" style=\"color:${agent.color || 'inherit'}\">${agent.icon ? `<i class=\"ph ${agent.icon}\"></i>` : ''}${escapeHtml(agent.name || agent.id || '')}</span>`).join('')}";
   source = source.replace(status, badges);
   const shown = "    currentGroup = null;\n\n    eventCountEl.textContent = liveCount;";
@@ -292,7 +360,18 @@ function patchApp(source) {
     console.error("[agent-inspector-agents] the inspector page has moved; names stay off");
     return source;
   }
-  return source.replace(shown, "    currentGroup = null;\n    if (summary.agent && window.decorateFlowAgent) window.decorateFlowAgent(wrapper, summary.agent);\n    if (window.nestAgentCalls) window.nestAgentCalls(wrapper, summary);\n    /* " + MARK + " */\n\n    eventCountEl.textContent = liveCount;");
+  return source.replace(shown, "    currentGroup = null;\n    if (summary.agent && window.decorateFlowAgent) window.decorateFlowAgent(wrapper, summary.agent);\n    if (window.groupByRequest) window.groupByRequest(wrapper, summary);\n    /* " + MARK + " */\n\n    eventCountEl.textContent = liveCount;");
+}
+
+/* A nested agent call forwards the guest's request id. It must not flush that request on its own. */
+function patchBuffer(source) {
+  if (source.includes(MARK + "-buffer")) return source;
+  const root = "    if (entry.isOutermost || entry.requestId === txId) {";
+  if (!source.includes(root)) {
+    console.error("[agent-inspector-agents] the transaction buffer has moved; requests stay split");
+    return source;
+  }
+  return source.replace(root, "    /* " + MARK + "-buffer */\n    if (entry.requestId === txId) {");
 }
 
 function patchHtml(source) {
@@ -307,9 +386,9 @@ function patchHtml(source) {
     const style = '<style>.flow-agent{display:inline-flex;align-items:center;gap:.25rem;font-weight:600}.flow-agent-mark{display:flex;align-items:center;gap:.25rem;font-size:12px;font-weight:600;margin-bottom:.25rem}</style>';
     source = source.replace("</head>", style + "\n</head>");
   }
-  if (!source.includes(".agent-timeline")) {
-    const timeline = '<style>.agent-timeline{display:flex;flex-direction:column;gap:6px;padding:10px 12px 2px}.tl-row{display:grid;grid-template-columns:132px 1fr;gap:8px;align-items:center}.tl-name{display:flex;align-items:center;gap:.3rem;font-size:12px;font-weight:600;overflow:hidden;white-space:nowrap}.tl-track{position:relative;height:18px;border-radius:999px;background:var(--bg);border:1px solid var(--border)}.tl-bar{position:absolute;top:2px;height:12px;border-radius:999px;min-width:4px}.tl-bar.is-child{cursor:pointer}.flow-called{font-size:12px;color:var(--text-2)}.agent-nested{padding:0 8px 8px}.flow-nested{margin:6px 4px;border:1px solid var(--border);border-radius:8px}</style>';
-    source = source.replace("</head>", timeline + "\n</head>");
+  if (!source.includes(".who-list")) {
+    const who = "<style>.who-list{display:flex;flex-direction:column;padding:4px 0 8px}.who{display:grid;grid-template-columns:4.5rem minmax(0,9rem) minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:6px 2px;border-top:1px solid var(--border)}.who-role{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}.who-human .who-role{color:#c2410c}.who-agent .who-role{color:#1d4ed8}.who-mcp .who-role{color:#0f766e}.who-api .who-role{color:#475569}.who-name,.who-what{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who-time{font-size:12px;color:var(--text-2)}</style>";
+    source = source.replace("</head>", who + "\n</head>");
   }
   return source;
 }
@@ -328,7 +407,9 @@ function listedAgentsSource() {
 
 const compile = Module.prototype._compile;
 Module.prototype._compile = function (content, filename) {
-  if (String(filename).endsWith("/server.js")) content = patchServer(String(content));
+  const name = String(filename);
+  if (name.endsWith("/server.js")) content = patchServer(String(content));
+  else if (name.endsWith("/transaction-buffer.js")) content = patchBuffer(String(content));
   return compile.call(this, content, filename);
 };
 
@@ -366,3 +447,4 @@ fs.readFile = function (file, options, callback) {
 module.exports = inspector;
 module.exports.patchServer = patchServer;
 module.exports.patchApp = patchApp;
+module.exports.patchBuffer = patchBuffer;
