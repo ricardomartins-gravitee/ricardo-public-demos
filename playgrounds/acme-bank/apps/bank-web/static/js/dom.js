@@ -35,8 +35,9 @@ export async function api(path, { method = 'GET', body, timeout = 0, controller 
     response = await fetch(path, options);
   } catch {
     const aborted = controller.signal.aborted && !timedOut;
-    return { ok: false, status: 0, timedOut, aborted,
-      data: { error: timedOut ? `No answer after ${Math.round(timeout / 1000)} s` : aborted ? 'Stopped' : 'The app is not answering' } };
+    const failure = aborted ? 'Stopped' : 'The app is not answering';
+    const error = timedOut ? `No answer after ${Math.round(timeout / 1000)} s` : failure;
+    return { ok: false, status: 0, timedOut, aborted, data: { error } };
   } finally {
     if (timer) clearTimeout(timer);
   }

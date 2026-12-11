@@ -196,6 +196,14 @@ function edges(item, origin) {
   };
 }
 
+function ends(pair, origin) {
+  const from = edges(pair.from, origin);
+  const to = edges(pair.to, origin);
+  if (pair.way === "down") return [from.midX, from.bottom, to.midX, to.top, colorOf(pair.kind), colorOf(pair.kind)];
+  if (pair.way === "back") return [from.left, from.midY, to.right, to.midY, colorOf(pair.fromKind), colorOf(pair.toKind)];
+  return [from.right, from.midY, to.left, to.midY, colorOf(pair.fromKind), colorOf(pair.toKind)];
+}
+
 function connect(stage, pairs) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
@@ -219,13 +227,6 @@ function connect(stage, pairs) {
 
   let shown = 0;
   let animateFrom = 0;
-  function ends(pair, origin) {
-    const from = edges(pair.from, origin);
-    const to = edges(pair.to, origin);
-    if (pair.way === "down") return [from.midX, from.bottom, to.midX, to.top, colorOf(pair.kind), colorOf(pair.kind)];
-    if (pair.way === "back") return [from.left, from.midY, to.right, to.midY, colorOf(pair.fromKind), colorOf(pair.toKind)];
-    return [from.right, from.midY, to.left, to.midY, colorOf(pair.fromKind), colorOf(pair.toKind)];
-  }
   function paint(animate) {
     const origin = stage.getBoundingClientRect();
     const visible = pairs.slice(0, shown);
@@ -401,6 +402,8 @@ function placeFlight(stage, pair, node) {
   node.style.top = y + "px";
 }
 
+function reveal(item) { item.classList.remove("held"); }
+
 async function draw(payload, replay) {
   const participants = payload.trace.participants;
   renderLanes(participants, pathOf(payload.request.url));
@@ -486,7 +489,6 @@ async function draw(payload, replay) {
   }
   boxes.forEach((item) => item.classList.add("held"));
   let cursor = 0;
-  function reveal(item) { item.classList.remove("held"); }
   reveal(requests[0]);
   for (let index = 0; index < last; index += 1) {
     if (!await step()) return false;
@@ -674,7 +676,7 @@ function refreshGravitee(payload) {
 }
 
 function watchGravitee(payload) {
-  if (!payload.trace || !payload.trace.participants.includes("gravitee")) return;
+  if (!payload.trace?.participants.includes("gravitee")) return;
   const requestId = headerValue(payload.responseHeaders, "x-gravitee-request-id");
   if (!requestId) return;
   const path = pathOf(payload.request.url);
@@ -831,4 +833,4 @@ async function load() {
   }
 }
 
-load();
+await load();

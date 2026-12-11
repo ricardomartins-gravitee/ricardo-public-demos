@@ -154,13 +154,9 @@ class Ace:
             used_tools = True
             messages.append(assistant_message(completion))
             for call in completion.tool_calls:
-                arguments = parse_arguments(call.arguments)
-                if arguments is None:
-                    bad_arguments += 1
-                    result = ToolResult("error", INVALID_ARGUMENTS, NOT_AN_OBJECT, 0)
-                else:
-                    result = await call_tool(mcp, recorder, call.name, arguments)
+                arguments, result = await resolved_call(mcp, recorder, call)
                 add_tool_row(trace, call.name, result, arguments or {})
+                bad_arguments += int(arguments is None)
                 if bad_arguments > 1:               # the model had its one retry
                     return GAVE_UP
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": result.content})
@@ -171,6 +167,13 @@ class Ace:
                 missing_argument = False
                 messages.append({"role": "user", "content": CALL_AGAIN})
         return GAVE_UP
+
+
+async def resolved_call(mcp, recorder, call):
+    arguments = parse_arguments(call.arguments)
+    if arguments is None:
+        return None, ToolResult("error", INVALID_ARGUMENTS, NOT_AN_OBJECT, 0)
+    return arguments, await call_tool(mcp, recorder, call.name, arguments)
 
 
 def assistant_message(completion: Completion) -> dict[str, Any]:

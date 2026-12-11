@@ -2,7 +2,7 @@
 
 // MCPJam sends frame-ancestors 'self', so the Lab UI on port 9000 cannot show it.
 // This runs inside that process and lets those two pages frame it.
-const http = require("http");
+const http = require("node:http");
 const ANCESTORS = "frame-ancestors 'self' http://localhost:9000 http://127.0.0.1:9000";
 
 function loosen(value) {
@@ -53,7 +53,7 @@ const SHOWN = "(!1)";
 const chunks = new WeakMap();
 
 function kind(res) {
-  const path = ((res.req && res.req.url) || "").split("?")[0];
+  const path = (res.req?.url || "").split("?")[0];
   if (path.includes("app-bootstrap") && path.endsWith(".js")) return "boot";
   if (path.includes("/assets/index-") && path.endsWith(".js")) return "index";
   if (path === "/" || path === "/index.html") return "html";
@@ -72,7 +72,8 @@ function fresh(res) {
 
 function take(chunk, encoding) {
   if (chunk == null) return null;
-  return Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, typeof encoding === "string" ? encoding : "utf8");
+  if (Buffer.isBuffer(chunk)) return chunk;
+  return Buffer.from(chunk, typeof encoding === "string" ? encoding : "utf8");
 }
 
 const write = proto.write;

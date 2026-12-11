@@ -22,7 +22,7 @@ JSON_MEDIA_TYPE = "application/json"
 HERE = Path(__file__).resolve().parent
 CALLS_FILE = Path(os.environ.get("CALLS_FILE", HERE / "calls.json"))
 PORT = int(os.environ.get("HTTP_PORT", "8080"))
-SETTING = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+SETTING = re.compile(r"\$\{([A-Za-z_]\w*)\}", flags=re.ASCII)
 SECRET = re.compile(r"key|token|secret|password|authorization", re.I)
 REQUEST_ID = re.compile(r"^[A-Za-z0-9-]{8,80}$")
 API_ID = re.compile(r"^[A-Za-z0-9-]+$")

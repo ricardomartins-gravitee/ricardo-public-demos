@@ -218,7 +218,7 @@ textarea.mono { font: var(--fs-1)/1.55 var(--mono); resize: none; overflow-wrap:
 .rail { grid-area: rail; display: none; min-width: 0; min-height: 0; overflow: hidden; }          /* the groups scroll inside it, under its head and over its foot */
 .rail:focus-visible { outline: none; }
 .main { grid-area: main; min-width: 0; min-height: 0; overflow-y: auto; outline: none; scrollbar-width: thin; }
-.inspector { grid-area: insp; display: none; min-width: 0; min-height: 0; }
+.inspector { grid-area: insp; display: none; min-width: 0; min-height: 0; flex-direction: column; gap: var(--s3); overflow: hidden; }
 .inspector:focus-visible { outline: none; }
 .view { min-height: 100%; animation: rise var(--t-slow) var(--ease); }
 .view[data-view="assistant"], .view[data-view="teams"], .view[data-view="developers"] { height: 100%; min-height: 0; }
@@ -389,7 +389,6 @@ code { padding: 1px 5px; border-radius: 5px; background: var(--surface-3); font:
 .send svg.icon { width: 20px; height: 20px; }
 
 /* ---- behind the answer: the selected answer's call. A pinned head, and the hops, which are the only thing that scrolls --- */
-.inspector { flex-direction: column; gap: var(--s3); overflow: hidden; }
 .behind { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .behind-head { padding: var(--s1) var(--s2) var(--s3); border-bottom: 1px solid var(--line); }
 .behind-title { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
@@ -503,7 +502,6 @@ code { padding: 1px 5px; border-radius: 5px; background: var(--surface-3); font:
 .answer-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .answer-top > * { min-width: 0; }
 .answer-top .hops-open { margin-left: auto; }
-.num { font-variant-numeric: tabular-nums; }
 .answer-ask { margin: 0; font-size: var(--fs-2); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .feed .msg.problem { padding: 4px 4px; }
 .progress-line { font-size: var(--fs-2); color: var(--text-2); display: flex; align-items: center; gap: var(--s2); min-height: 32px; }

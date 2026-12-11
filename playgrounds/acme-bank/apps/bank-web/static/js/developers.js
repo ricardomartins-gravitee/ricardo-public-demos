@@ -33,7 +33,7 @@ function renderLimit() {
   box.replaceChildren(
     h('div', { class: 'budget-top' }, h('span', { class: 'budget-figure' }, count(limits.remaining), ' ', h('small', { text: `left of ${count(limits.limit)}` }))),
     meter,
-    seconds !== null ? h('div', { class: 'budget-foot' }, h('span', { text: seconds ? 'Resets in ' : 'Resets ' }), h('b', { text: seconds ? `${seconds} s` : 'now' })) : null);
+    seconds === null ? null : h('div', { class: 'budget-foot' }, h('span', { text: seconds ? 'Resets in ' : 'Resets ' }), h('b', { text: seconds ? `${seconds} s` : 'now' })));
 }
 
 function addAnswer(result, question, { asked = null } = {}) {
@@ -73,7 +73,7 @@ async function call(body) {
     return null;
   }
   /* What was asked is under the number of its answer: the cached FAQ is a question the server picks, and it says which. A burst asks one question ten times. */
-  addAnswer(response.data, body.faq !== undefined ? 'The cached FAQ' : body.message, { asked: body.variation === undefined ? response.data.question || null : null });
+  addAnswer(response.data, body.faq === undefined ? body.message : 'The cached FAQ', { asked: body.variation === undefined ? response.data.question || null : null });
   return response.data;
 }
 

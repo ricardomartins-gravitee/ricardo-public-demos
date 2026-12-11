@@ -135,7 +135,7 @@ class Web:
     def commands(self, _request: Request) -> JSONResponse:
         return JSONResponse({"groups": commands.describe(), "budget_calls": commands.BUDGET_CALLS})
 
-    def personas(self, request: Request) -> JSONResponse:
+    def personas(self, _request: Request) -> JSONResponse:
         """The three people, with the demo user name and password of each: the login page of Access Management asks for the password (the user name is filled in)."""
         return JSONResponse([{**describe(p), "username": p.username, "password": self.settings.demo_password} for p in PERSONAS.values()])
 

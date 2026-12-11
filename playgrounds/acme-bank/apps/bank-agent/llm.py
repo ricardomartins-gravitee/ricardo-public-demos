@@ -3,7 +3,7 @@ import json
 import re
 import time
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import Any, cast
 
 import httpx2
 import openai
@@ -120,4 +120,4 @@ def repair_text_tool_call(completion: Completion, offered: set[str]) -> Completi
     name, arguments = call.get("name"), call.get("arguments", {})
     if name not in offered or not isinstance(arguments, dict):
         return completion
-    return replace(completion, content="", tool_calls=[ToolCall("call_repaired", name, json.dumps(arguments))])
+    return cast(Completion, replace(completion, content="", tool_calls=[ToolCall("call_repaired", name, json.dumps(arguments))]))

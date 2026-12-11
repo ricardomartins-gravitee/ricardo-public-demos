@@ -161,7 +161,7 @@ class Configuration(unittest.TestCase):
         settings = Settings.from_env(
             {
                 **self.SECRETS,
-                "ACE_URL": "http://x/ace/",
+                "ACE_URL": "https://x/ace/",
                 "HTTP_PORT": "9000",
                 "ALLOWED_HOSTS": " a.test , B.test ",
                 "TRAFFIC_URL": " ",
@@ -169,12 +169,19 @@ class Configuration(unittest.TestCase):
         )
         self.assertEqual(
             (settings.ace_url, settings.http_port, settings.allowed_hosts),
-            ("http://x/ace/", 9000, ("a.test", "b.test")),
+            ("https://x/ace/", 9000, ("a.test", "b.test")),
         )
         self.assertEqual(settings.traffic_url, "http://bank-traffic:8000")  # an empty variable is not set
         self.assertEqual(settings.web_client_id, "acme-bank-web")
         defaults = Settings.from_env(self.SECRETS)
         self.assertEqual((defaults.allowed_hosts, defaults.http_port), (("localhost", "127.0.0.1", "[::1]"), 8000))
+
+    def test_remote_cleartext_endpoints_are_refused(self):
+        for address in ("http://example.test/ace", "http://apim-gateway.example.test/ace", "https://user@example.test/ace"):
+            with self.subTest(address=address), self.assertRaisesRegex(ConfigError, "ACE_URL must be a valid HTTPS URL"):
+                Settings.from_env({**self.SECRETS, "ACE_URL": address})
+        local = Settings.from_env({**self.SECRETS, "ACE_DIRECT_URL": "http://acme-bank-plus-agent-direct:8000/"})
+        self.assertEqual(local.ace_direct_url, "http://acme-bank-plus-agent-direct:8000/")
 
     def test_a_port_that_is_not_a_number_is_one_line_not_a_traceback(self):
         for port in ("http", "80.80", "-1", "\u00b2"):

@@ -8,7 +8,7 @@ import base64
 import json
 import time
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, cast
 
 import httpx
 
@@ -59,7 +59,7 @@ class Delegation:
     async def delegated(self, user_token: str) -> Delegated:
         found = self.cache.get(user_token)
         if found and found.expires_at > time.monotonic():
-            return replace(found, cached=True)
+            return cast(Delegated, replace(found, cached=True))
         reused = self.agent_token is not None and self.agent_token[1] > time.monotonic()
         try:
             answer = await self._exchange(user_token, await self._agent_token())

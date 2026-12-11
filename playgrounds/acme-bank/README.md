@@ -85,6 +85,8 @@ Set them before the first start. The seed writes the passwords, secrets and API 
 
 ## Settings
 
+The Bank Web and traffic generator require HTTPS for remote endpoints. HTTP remains available for loopback and the designated services on the Lab network.
+
 Set them from the key button of the playground in the Lab UI. Compose reads a setting from the shell first, then the root `.env`, then the playground's own `.env`, then the default. The **Details** tab follows the same order.
 
 | Setting | Default | Meaning |
