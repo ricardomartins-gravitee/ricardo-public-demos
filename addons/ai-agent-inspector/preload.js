@@ -79,17 +79,24 @@ function labelOf(entry) {
   return "";
 }
 
+function requestLineOf(entry) {
+  if (!entry || !entry.uri) return "";
+  const http = String(entry.httpMethod || "").toUpperCase();
+  const path = String(entry.uri).split("?")[0];
+  return (http ? http + " " : "") + path;
+}
+
 function callTitle(outermost, innerEvents) {
-  const own = labelOf(outermost);
-  if (own) return own;
+  const line = requestLineOf(outermost);
+  let named = labelOf(outermost);
   const events = innerEvents || [];
-  for (let i = 0; i < events.length; i++) {
-    const label = labelOf(events[i]);
-    if (label) return label;
-  }
+  for (let i = 0; !named && i < events.length; i++) named = labelOf(events[i]);
+  if (named === "Tool call" || named === "Model call") named = "";
+  if (line && named) return line + " · " + named;
+  if (line) return line;
+  if (named) return named;
   const name = outermost && outermost.apiName;
   if (name && name !== "Complete Flow" && name !== "Blocked Request") return name;
-  if (outermost && outermost.uri) return outermost.uri;
   return "Gateway call";
 }
 
