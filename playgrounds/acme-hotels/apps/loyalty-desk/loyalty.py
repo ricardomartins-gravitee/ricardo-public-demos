@@ -15,6 +15,9 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+PLAIN_TEXT_MEDIA_TYPE = "text/plain"
+JSON_MEDIA_TYPE = "application/json"
+
 PORT = int(os.environ.get("LOYALTY_PORT", "8080"))
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "http://apim-gateway:8082/llm-proxy")
 LLM_MODEL = os.environ.get("LLM_MODEL", "ollama:gemma4:12b")
@@ -44,8 +47,8 @@ CARD = {
         "description": "Offers the loyalty program, and points on a booking when the guest is signed in.",
         "tags": ["hotel", "loyalty"],
     }],
-    "defaultInputModes": ["text/plain"],
-    "defaultOutputModes": ["text/plain"],
+    "defaultInputModes": [PLAIN_TEXT_MEDIA_TYPE],
+    "defaultOutputModes": [PLAIN_TEXT_MEDIA_TYPE],
 }
 
 
@@ -184,7 +187,7 @@ def mcp_call(url, name, arguments, opener=urlopen, authorization=""):
 
     def post(payload, note=False):
         headers = {
-            "Content-Type": "application/json",
+            "Content-Type": JSON_MEDIA_TYPE,
             "Accept": "application/json, text/event-stream",
             "MCP-Protocol-Version": PROTOCOL,
         }
@@ -246,7 +249,7 @@ def exchange(subject, opener=urlopen):
             data=urlencode(fields).encode(),
             headers={
                 "Content-Type": "application/x-www-form-urlencoded",
-                "Accept": "application/json",
+                "Accept": JSON_MEDIA_TYPE,
                 "Authorization": f"Basic {basic}",
             },
             method="POST",
@@ -275,7 +278,7 @@ def exchange(subject, opener=urlopen):
 
 def llm_headers():
     """The model call. The key is the loyalty desk's subscription. A guest token is not sent here."""
-    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    headers = {"Content-Type": JSON_MEDIA_TYPE, "Accept": JSON_MEDIA_TYPE}
     if LLM_API_KEY:
         headers["Authorization"] = f"Bearer {LLM_API_KEY}"
     return headers
@@ -373,11 +376,11 @@ def respond(method, path, raw, offer_fn=offer, authorization=""):
     """The status and body for one request the gateway or AgentCore would send."""
     path = path.split("?", 1)[0]
     if method == "GET" and path == "/ping":
-        return 200, json.dumps({"status": "Healthy"}).encode(), "application/json"
+        return 200, json.dumps({"status": "Healthy"}).encode(), JSON_MEDIA_TYPE
     if method == "GET" and path == "/health":
-        return 200, b"ok", "text/plain"
+        return 200, b"ok", PLAIN_TEXT_MEDIA_TYPE
     if method == "GET" and path == "/.well-known/agent-card.json":
-        return 200, json.dumps(CARD).encode(), "application/json"
+        return 200, json.dumps(CARD).encode(), JSON_MEDIA_TYPE
     if method == "POST" and path in ("/invocations", "/"):
         try:
             body = json.loads(raw.decode() or "{}")
@@ -386,11 +389,11 @@ def respond(method, path, raw, offer_fn=offer, authorization=""):
         try:
             text = offer_fn(question_of(body), authorization=authorization)
         except Blocked as error:
-            return 200, json.dumps(a2a_result(body, str(error))).encode(), "application/json"
+            return 200, json.dumps(a2a_result(body, str(error))).encode(), JSON_MEDIA_TYPE
         except Exception as error:
-            return 200, json.dumps(a2a_error(body, str(error))).encode(), "application/json"
-        return 200, json.dumps(a2a_result(body, text)).encode(), "application/json"
-    return 404, b"not found", "text/plain"
+            return 200, json.dumps(a2a_error(body, str(error))).encode(), JSON_MEDIA_TYPE
+        return 200, json.dumps(a2a_result(body, text)).encode(), JSON_MEDIA_TYPE
+    return 404, b"not found", PLAIN_TEXT_MEDIA_TYPE
 
 
 class Handler(BaseHTTPRequestHandler):

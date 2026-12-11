@@ -15,6 +15,8 @@ from dotenv import load_dotenv
 from agent.api_key import with_api_key
 from agent.logger import get_mcp_logger
 
+UNKNOWN_TOOL = "unknown tool"
+
 load_dotenv()
 logger = get_mcp_logger(__name__)
 
@@ -48,7 +50,7 @@ def _missing_tool(status: int, body: str) -> bool:
     retry on the same server cancels the call before the next server runs.
     """
     lowered = body.lower()
-    if "tool not found" in lowered or "unknown tool" in lowered:
+    if "tool not found" in lowered or UNKNOWN_TOOL in lowered:
         return True
     compact = "".join(lowered.split())
     return status == 500 and '"message":"internalservererror"' in compact
@@ -256,7 +258,7 @@ class MCPClient:
                             err_body = (await response.aread()).decode("utf-8", errors="replace")
                             if _missing_tool(response.status_code, err_body):
                                 logger.info(f"Tool {tool_name} is not on {self.mcp_http_url}")
-                                raise ToolError("unknown tool", response.status_code)
+                                raise ToolError(UNKNOWN_TOOL, response.status_code)
                             raise RuntimeError(f"HTTP {response.status_code}")
 
                         content_type = response.headers.get("content-type", "")
@@ -274,7 +276,7 @@ class MCPClient:
                             message = data["error"].get("message", "Unknown error")
                             if _missing_tool(200, message):
                                 logger.info(f"Tool {tool_name} is not on {self.mcp_http_url}")
-                                raise ToolError("unknown tool")
+                                raise ToolError(UNKNOWN_TOOL)
                             raise RuntimeError(message)
                         return data.get("result", {}), dict(response.headers)
             except ToolError:
@@ -301,7 +303,7 @@ class MCPClient:
             except BaseException as e:
                 if _missing_tool(0, str(e)):
                     logger.info(f"Tool {tool_name} is not on {self.mcp_http_url}")
-                    raise ToolError("unknown tool") from e
+                    raise ToolError(UNKNOWN_TOOL) from e
                 if attempt == 0:
                     logger.warning(f"call_tool session failed ({type(e).__name__}: {e}), reconnecting…")
                     await self.reconnect()
@@ -368,7 +370,7 @@ class MCPMultiClient:
             try:
                 return await client.call_tool(tool_name, arguments, extra_headers)
             except ToolError as e:
-                if "unknown tool" in str(e).lower():
+                if UNKNOWN_TOOL in str(e).lower():
                     last_error = e
                     continue
                 raise

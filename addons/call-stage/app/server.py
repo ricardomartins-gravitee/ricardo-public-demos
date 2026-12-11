@@ -17,6 +17,8 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+JSON_MEDIA_TYPE = "application/json"
+
 HERE = Path(__file__).resolve().parent
 CALLS_FILE = Path(os.environ.get("CALLS_FILE", HERE / "calls.json"))
 PORT = int(os.environ.get("HTTP_PORT", "8080"))
@@ -118,7 +120,7 @@ def access_token(token):
         headers={
             "Authorization": "Basic " + base64.b64encode(
                 f"{token['clientId']}:{token['clientSecret']}".encode()).decode("ascii"),
-            "Accept": "application/json",
+            "Accept": JSON_MEDIA_TYPE,
             "Content-Type": "application/x-www-form-urlencoded",
         })
     try:
@@ -183,7 +185,7 @@ def _authorization(settings):
 
 
 def _http_json(url, authorization):
-    request = urllib.request.Request(url, headers={"Authorization": authorization, "Accept": "application/json"})
+    request = urllib.request.Request(url, headers={"Authorization": authorization, "Accept": JSON_MEDIA_TYPE})
     try:
         with urllib.request.urlopen(request, timeout=8) as response:
             return response.status, json.loads(response.read().decode("utf-8"))
@@ -356,7 +358,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def _json(self, status, payload):
-        self._send(status, json.dumps(payload), "application/json")
+        self._send(status, json.dumps(payload), JSON_MEDIA_TYPE)
 
     def _file(self, name, content_type):
         path = HERE / name

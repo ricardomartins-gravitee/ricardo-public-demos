@@ -13,6 +13,10 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import Request, urlopen
 
+PLAIN_TEXT_MEDIA_TYPE = "text/plain"
+JSON_MEDIA_TYPE = "application/json"
+NOT_FOUND_BODY = b"not found"
+
 MCP_PORT = int(os.environ.get("DESK_MCP_PORT", "8088"))
 CARD_PORT = int(os.environ.get("DESK_CARD_PORT", "8089"))
 SERVER_NAME = "acme-hotels-booking-desk"
@@ -36,8 +40,8 @@ CONCIERGE_CARD = {
         "description": "Talks to the guest and hands a hotel search, a booking, a date change or a cancellation to the booking desk.",
         "tags": ["hotel", "concierge"],
     }],
-    "defaultInputModes": ["text/plain"],
-    "defaultOutputModes": ["text/plain"],
+    "defaultInputModes": [PLAIN_TEXT_MEDIA_TYPE],
+    "defaultOutputModes": [PLAIN_TEXT_MEDIA_TYPE],
 }
 BOOKING_CARD = {
     "name": "ACME Hotels Booking Desk",
@@ -51,8 +55,8 @@ BOOKING_CARD = {
         "description": "Finds hotels with the hotels' tools.",
         "tags": ["hotel", "search"],
     }],
-    "defaultInputModes": ["text/plain"],
-    "defaultOutputModes": ["text/plain"],
+    "defaultInputModes": [PLAIN_TEXT_MEDIA_TYPE],
+    "defaultOutputModes": [PLAIN_TEXT_MEDIA_TYPE],
 }
 CARDS = {"/concierge": CONCIERGE_CARD, "/booking": BOOKING_CARD}
 
@@ -186,7 +190,7 @@ def ask_agent(url, question, authorization, opener=urlopen, timeout=A2A_TIMEOUT,
     """
     if not url:
         raise RuntimeError(missing)
-    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    headers = {"Content-Type": JSON_MEDIA_TYPE, "Accept": JSON_MEDIA_TYPE}
     if authorization:
         headers["Authorization"] = authorization
     if api_key:
@@ -287,19 +291,19 @@ class DeskHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path.split("?", 1)[0] == "/health":
-            self._send(200, b"ok", "text/plain")
+            self._send(200, b"ok", PLAIN_TEXT_MEDIA_TYPE)
             return
-        self._send(404, b"not found", "text/plain")
+        self._send(404, NOT_FOUND_BODY, PLAIN_TEXT_MEDIA_TYPE)
 
     def do_POST(self):
         if self.path.split("?", 1)[0] != "/mcp":
-            self._send(404, b"not found", "text/plain")
+            self._send(404, NOT_FOUND_BODY, PLAIN_TEXT_MEDIA_TYPE)
             return
         length = int(self.headers.get("Content-Length", "0"))
         try:
             body = json.loads(self.rfile.read(length).decode() or "{}")
         except json.JSONDecodeError:
-            self._send(400, b"not json", "text/plain")
+            self._send(400, b"not json", PLAIN_TEXT_MEDIA_TYPE)
             return
         authorization = self.headers.get("Authorization")
 
@@ -311,13 +315,13 @@ class DeskHandler(BaseHTTPRequestHandler):
 
         answered = rpc_result(body, booking, loyalty)
         if answered is None:
-            self._send(202, b"", "application/json")
+            self._send(202, b"", JSON_MEDIA_TYPE)
             return
         if "error" in answered and "content" not in answered:
             payload = {"jsonrpc": "2.0", "id": body.get("id"), "error": answered["error"]}
         else:
             payload = {"jsonrpc": "2.0", "id": body.get("id"), "result": answered}
-        self._send(200, json.dumps(payload).encode(), "application/json")
+        self._send(200, json.dumps(payload).encode(), JSON_MEDIA_TYPE)
 
     def log_message(self, fmt, *args):
         return
@@ -336,13 +340,13 @@ class CardHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?", 1)[0]
         if path == "/health":
-            self._send(200, b"ok", "text/plain")
+            self._send(200, b"ok", PLAIN_TEXT_MEDIA_TYPE)
             return
         for prefix, card in CARDS.items():
             if path == f"{prefix}/.well-known/agent-card.json":
-                self._send(200, json.dumps(card).encode(), "application/json")
+                self._send(200, json.dumps(card).encode(), JSON_MEDIA_TYPE)
                 return
-        self._send(404, b"not found", "text/plain")
+        self._send(404, NOT_FOUND_BODY, PLAIN_TEXT_MEDIA_TYPE)
 
     def log_message(self, fmt, *args):
         return

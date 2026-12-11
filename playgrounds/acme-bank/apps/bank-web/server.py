@@ -42,6 +42,9 @@ from sign_in import SignIns
 from teams import PROMPTS, TeamKeys, Teams
 from upstream import Clients, UpstreamError
 
+OIDC_CALLBACK_PATH = "/callback"
+SESSION_API_PATH = "/api/session"
+
 log = logging.getLogger("bank-web")
 
 COOKIE = "acme_sid"
@@ -406,15 +409,15 @@ def build_app(settings: Settings, clients: Clients | None = None, static_dir: Pa
         routes=[
             Route("/health", web.health, methods=["GET"]),
             Route("/login", web.login, methods=["GET"]),
-            Route("/callback", web.callback, methods=["GET"]),
+            Route(OIDC_CALLBACK_PATH, web.callback, methods=["GET"]),
             Route("/api/config", web.config, methods=["GET"]),
             Route("/api/personas", web.personas, methods=["GET"]),
             Route("/api/commands", web.commands, methods=["GET"]),
             Route("/api/commands/{command}/run", web.run_command, methods=["POST"]),
             Route("/api/evidence", web.find, methods=["GET"]),
-            Route("/api/session", web.session, methods=["GET"]),
-            Route("/api/session", web.choose, methods=["POST"]),
-            Route("/api/session", web.sign_out, methods=["DELETE"]),
+            Route(SESSION_API_PATH, web.session, methods=["GET"]),
+            Route(SESSION_API_PATH, web.choose, methods=["POST"]),
+            Route(SESSION_API_PATH, web.sign_out, methods=["DELETE"]),
             Route("/api/tokens", web.tokens, methods=["GET"]),
             Route("/api/token", web.token, methods=["POST"]),
             Route("/api/chat", web.ask_ace, methods=["POST"]),
@@ -443,8 +446,8 @@ class RedactedAccessLog(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
-        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str) and args[2].startswith("/callback"):
-            record.args = (*args[:2], "/callback", *args[3:])
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str) and args[2].startswith(OIDC_CALLBACK_PATH):
+            record.args = (*args[:2], OIDC_CALLBACK_PATH, *args[3:])
         return True
 
 
