@@ -7,6 +7,7 @@ one place a token is shown is the Tokens drawer, to the user it belongs to, when
 import asyncio
 import contextlib
 import logging
+import os
 import time
 from pathlib import Path
 
@@ -459,7 +460,7 @@ def main() -> None:
         settings = Settings.from_env()
     except ConfigError as e:
         raise SystemExit(f"bank-web: {e}") from e
-    uvicorn.run(build_app(settings), host="0.0.0.0", port=settings.http_port, log_level="info")
+    uvicorn.run(build_app(settings), host=(os.getenv("HTTP_HOST") or "127.0.0.1"), port=settings.http_port, log_level="info")
 
 
 if __name__ == "__main__":

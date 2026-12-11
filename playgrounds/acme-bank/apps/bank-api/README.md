@@ -34,12 +34,13 @@ is `{"error": <code>, "message": <text>}`.
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `HTTP_PORT` | Port the server listens on, on every interface | `8000` |
+| `HTTP_PORT` | Port the server listens on | `8000` |
+| `HTTP_HOST` | Address to listen on. Compose sets `0.0.0.0` inside the container. | `127.0.0.1` |
 
 ## Run
 
 ```bash
-docker build -q -t acme-bank-plus-api . && docker run --rm -p 127.0.0.1:8000:8000 acme-bank-plus-api   # http://localhost:8000/openapi.json
+docker build -q -t acme-bank-plus-api . && docker run --rm -e HTTP_HOST=0.0.0.0 -p 127.0.0.1:8000:8000 acme-bank-plus-api   # http://localhost:8000/openapi.json
 ```
 
 Uvicorn's access log is the log: one line per request.

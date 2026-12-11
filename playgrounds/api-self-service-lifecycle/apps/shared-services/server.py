@@ -123,7 +123,7 @@ app.add_middleware(NormalizeSharedServicesPrefix)
 
 def main():
     port = int(os.environ.get("HTTP_PORT", "8000"))
-    uvicorn.run(app, host="0.0.0.0", port=port, access_log=True, log_level="info")
+    uvicorn.run(app, host=(os.getenv("HTTP_HOST") or "127.0.0.1"), port=port, access_log=True, log_level="info")
 
 
 if __name__ == "__main__":

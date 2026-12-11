@@ -4,6 +4,7 @@ import asyncio
 import base64
 import json
 import unittest
+from unittest import mock
 
 import httpx
 
@@ -13,6 +14,7 @@ import mcp_rpc
 from claims import jwt_claims
 from links import Links
 from management import Management
+import server
 from settings import ConfigError, Settings
 from upstream import Clients, UpstreamError, recording
 from tests.fakes import fake_jwt
@@ -135,6 +137,18 @@ class Claims(unittest.TestCase):
 
 
 class Configuration(unittest.TestCase):
+    def test_the_listener_requires_an_explicit_setting_to_bind_beyond_loopback(self):
+        for settings, host in (({}, "127.0.0.1"), ({"HTTP_HOST": ""}, "127.0.0.1"), ({"HTTP_HOST": "0.0.0.0"}, "0.0.0.0")):
+            with (
+                self.subTest(settings=settings),
+                mock.patch.dict("os.environ", {**self.SECRETS, **settings}, clear=True),
+                mock.patch.object(server, "build_app"),
+                mock.patch.object(server, "logging"),
+                mock.patch.object(server.uvicorn, "run") as serve,
+            ):
+                server.main()
+            self.assertEqual(serve.call_args.kwargs["host"], host)
+
     SECRETS = {"WEB_CLIENT_SECRET": "s", "BANK_DEMO_PASSWORD": "p"}
 
     def test_the_two_secrets_are_required(self):

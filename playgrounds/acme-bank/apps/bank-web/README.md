@@ -26,7 +26,7 @@ Compose starts it with the playground, at `http://localhost:8110`. On its own it
 page needs the platform behind it:
 
 ```bash
-docker build -q -t acme-bank-plus-web . && docker run --rm -p 127.0.0.1:8110:8000 \
+docker build -q -t acme-bank-plus-web . && docker run --rm -e HTTP_HOST=0.0.0.0 -p 127.0.0.1:8110:8000 \
   -e WEB_CLIENT_SECRET=<secret> -e BANK_DEMO_PASSWORD=<password> acme-bank-plus-web
 ```
 
@@ -56,6 +56,7 @@ the container with one line that says which.
 | `TRAFFIC_URL` | Control port of acme-bank-plus-traffic | `http://acme-bank-plus-traffic:8000` |
 | `ALLOWED_HOSTS` | Host names the page may be reached by, comma separated, without port | `localhost,127.0.0.1,[::1]` |
 | `HTTP_PORT` | Port to listen on | `8000` |
+| `HTTP_HOST` | Address to listen on. Compose sets `0.0.0.0` inside the container. | `127.0.0.1` |
 
 ## What it expects of the other services
 

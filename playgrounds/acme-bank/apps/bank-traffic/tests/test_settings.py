@@ -63,6 +63,19 @@ class FromEnvironment(unittest.TestCase):
 
 
 class Start(unittest.TestCase):
+    def test_the_listener_requires_an_explicit_setting_to_bind_beyond_loopback(self):
+        for settings, host in (({}, "127.0.0.1"), ({"HTTP_HOST": ""}, "127.0.0.1"), ({"HTTP_HOST": "0.0.0.0"}, "0.0.0.0")):
+            with (
+                self.subTest(settings=settings),
+                mock.patch.dict("os.environ", {**ENV, **settings}, clear=True),
+                mock.patch.object(server, "assemble", return_value=(mock.sentinel.runner, mock.sentinel.close)),
+                mock.patch.object(server, "build_app"),
+                mock.patch.object(server, "logging"),
+                mock.patch.object(server.uvicorn, "run") as serve,
+            ):
+                server.main()
+            self.assertEqual(serve.call_args.kwargs["host"], host)
+
     def test_a_container_without_its_secrets_stops_and_says_which(self):
         with mock.patch.dict("os.environ", {}, clear=True), self.assertRaises(SystemExit) as stopped:
             server.main()

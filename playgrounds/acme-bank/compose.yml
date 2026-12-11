@@ -120,6 +120,7 @@ services:
     ports:
       - "127.0.0.1:8112:8000"   # Ace, behind the gateway's A2A proxy
     environment:
+      HTTP_HOST: "0.0.0.0" # Listen on the container network for Compose peers and local port forwards
       LLM_URL: http://apim-gateway:8082/acme-bank/llm       # The LLM proxy
       LLM_MODEL: acme-chat                                  # Alias of qwen3:1.7b on the LLM proxy
       LLM_API_KEY: *ace-llm-key                             # RICARDO_PUBLIC_DEMOS_ACME_BANK_ACE_LLM_API_KEY
@@ -152,6 +153,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"   # Lets the container reach Ollama on this machine, also on Linux
     environment:
+      HTTP_HOST: "0.0.0.0" # Listen on the container network for Compose peers and local port forwards
       LLM_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}/v1   # Ollama itself, with no LLM proxy; OLLAMA_URL is where Ollama listens
       LLM_MODEL: qwen3:1.7b                                 # Ollama model name
       MCP_URL: http://acme-bank-plus-mcp:8000/                        # The MCP server itself, with no MCP proxy
@@ -189,6 +191,7 @@ services:
     ports:
       - "127.0.0.1:8110:8000"   # The web app
     environment:
+      HTTP_HOST: "0.0.0.0" # Listen on the container network for Compose peers and local port forwards
       <<: *platform-login
       BANK_DEMO_PASSWORD: *demo-password
       WEB_CLIENT_SECRET: *web-client-secret
@@ -224,6 +227,8 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8113:8000"   # The bank's open REST API, which MCP Studio can turn into tools
+    environment:
+      HTTP_HOST: "0.0.0.0" # Listen on the container network for Compose peers and local port forwards
     labels:
       io.gravitee.name: ACME Bank open API
       io.gravitee.description: The bank's open REST API, which MCP Studio can turn into tools
@@ -247,6 +252,7 @@ services:
       apim-management-api:
         condition: service_healthy
     environment:
+      HTTP_HOST: "0.0.0.0" # Listen on the container network for Compose peers and local port forwards
       <<: *platform-login
       BANK_DEMO_PASSWORD: *demo-password
       TRAFFIC_CLIENT_SECRET: *traffic-client-secret

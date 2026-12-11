@@ -1,6 +1,8 @@
 """The environment of the two Aces: through the gateway, and direct."""
 import unittest
+from unittest import mock
 
+import server
 from settings import ConfigError, Settings
 
 GATEWAY_ENV = {
@@ -14,6 +16,18 @@ DIRECT_ENV = {"LLM_URL": "http://host.docker.internal:11434/v1", "LLM_MODEL": "q
 
 
 class FromEnv(unittest.TestCase):
+    def test_the_listener_requires_an_explicit_setting_to_bind_beyond_loopback(self):
+        for settings, host in (({}, "127.0.0.1"), ({"HTTP_HOST": ""}, "127.0.0.1"), ({"HTTP_HOST": "0.0.0.0"}, "0.0.0.0")):
+            with (
+                self.subTest(settings=settings),
+                mock.patch.dict("os.environ", {**DIRECT_ENV, **settings}, clear=True),
+                mock.patch.object(server, "build_app"),
+                mock.patch.object(server, "logging"),
+                mock.patch.object(server.uvicorn, "run") as serve,
+            ):
+                server.main()
+            self.assertEqual(serve.call_args.kwargs["host"], host)
+
     def test_the_ace_behind_the_gateway(self):
         settings = Settings.from_env(GATEWAY_ENV)
         self.assertEqual((settings.llm_url, settings.llm_api_key, settings.llm_model, settings.mcp_url),

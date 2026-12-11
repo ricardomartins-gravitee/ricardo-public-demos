@@ -69,6 +69,7 @@ services:
     ports:
       - "127.0.0.1:8140:8000" # Shared Services API
     environment:
+      HTTP_HOST: "0.0.0.0" # Listen on the container network for Compose peers and local port forwards
       HTTP_PORT: "8000"
     labels:
       io.gravitee.name: Shared Services API
