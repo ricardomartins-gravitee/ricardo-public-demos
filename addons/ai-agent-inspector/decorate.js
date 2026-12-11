@@ -1,202 +1,137 @@
-/* Names an agent lane, and draws one timeline when an agent calls another.
-   A call that happened during another call is taken off the main list and placed on that call's clock. */
+/* One guest question is one row, grouped by the gateway request id.
+   Calls that forwarded that id are steps of the row: the guest, the agent, and MCP.
+   A different request id is a different question. Nothing is joined by time. */
 (function () {
-  var SLACK_MS = 400;
+  var ROLES = { human: "Human", agent: "Agent", mcp: "MCP", api: "API" };
 
   function list() {
     return document.getElementById("stepsContainer");
   }
 
-  function agentName(agent, fallback) {
-    return (agent && (agent.name || agent.id)) || fallback || "Agent";
+  function lineText(node) {
+    return String((node && node.textContent) || "").replace(/\s+/g, " ").trim();
   }
 
-  function esc(value) {
-    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
-    });
+  function pathOf(value) {
+    return String(value || "").split("?")[0];
   }
 
-  function inside(childStart, childEnd, parentStart, parentEnd) {
-    var child = childEnd - childStart;
-    var parent = parentEnd - parentStart;
-    return childStart >= parentStart - SLACK_MS && childEnd <= parentEnd + SLACK_MS && child < parent;
+  function untitled(text) {
+    return !text || text === "User request to agent" || text === "Request" || text === "Gateway call" || /^(GET|POST|PUT|DELETE|PATCH)\s+\//.test(text);
   }
 
-  window.decorateFlowAgent = function (wrapper, agent) {
-    if (!wrapper || !agent) return;
-    wrapper.querySelectorAll(".msg-agent").forEach(function (card) {
-      if (card.querySelector(".flow-agent-mark")) return;
-      var mark = document.createElement("div");
-      mark.className = "flow-agent-mark";
-      mark.style.color = agent.color || "inherit";
-      var icon = agent.icon ? '<i class="ph ' + agent.icon + '"></i> ' : "";
-      mark.innerHTML = icon + (agent.name || agent.id || "");
-      card.prepend(mark);
-    });
-  };
-
-  window.nestAgentCalls = function (wrapper, summary) {
-    var span = summary && summary.span;
-    if (!wrapper || !span || !span.end) return;
-    wrapper.dataset.start = String(span.start);
-    wrapper.dataset.end = String(span.end);
-    wrapper.dataset.ms = String(span.ms || (span.end - span.start) || 0);
-    wrapper._agent = summary.agent || null;
-    wrapper._calls = Array.isArray(summary.calls) ? summary.calls.slice() : [];
-    wrapper._children = wrapper._children || [];
-
+  function dropped(summary) {
+    if (!summary || summary.hidden) return true;
     var tags = summary.tags || [];
-    if (tags.indexOf("agent-card") >= 0 && tags.indexOf("complete-flow") < 0) return;
+    if (tags.indexOf("agent-card") >= 0 && tags.indexOf("complete-flow") < 0) return true;
+    return false;
+  }
 
-    var parent = smallestParent(wrapper);
-    if (parent) {
-      adopt(parent, wrapper);
-      draw(parent);
-      return;
-    }
-    adoptContained(wrapper);
-    draw(wrapper);
-  };
-
-  function smallestParent(wrapper) {
-    var start = Number(wrapper.dataset.start);
-    var end = Number(wrapper.dataset.end);
-    var best = null;
-    var bestSpan = Infinity;
-    var rows = list().querySelectorAll(".flow-wrapper");
+  function findRow(id, self) {
+    var box = list();
+    if (!box || !id) return null;
+    var rows = box.querySelectorAll(".flow-wrapper");
     for (var i = 0; i < rows.length; i++) {
-      var other = rows[i];
-      if (other === wrapper || other.dataset.nested === "1") continue;
-      var otherStart = Number(other.dataset.start);
-      var otherEnd = Number(other.dataset.end);
-      var span = otherEnd - otherStart;
-      if (!inside(start, end, otherStart, otherEnd) || span >= bestSpan) continue;
-      best = other;
-      bestSpan = span;
+      if (rows[i] !== self && rows[i].dataset.group === id) return rows[i];
     }
-    return best;
+    return null;
   }
 
-  function adoptContained(parent) {
-    var start = Number(parent.dataset.start);
-    var end = Number(parent.dataset.end);
-    var rows = list().querySelectorAll(".flow-wrapper");
-    for (var i = 0; i < rows.length; i++) {
-      var other = rows[i];
-      if (other === parent || other.dataset.nested === "1") continue;
-      if (inside(Number(other.dataset.start), Number(other.dataset.end), start, end)) adopt(parent, other);
-    }
-  }
-
-  function adopt(parent, child) {
-    if (child.dataset.nested === "1") return;
-    child.dataset.nested = "1";
-    child.open = false;
-    child.classList.add("flow-nested");
-    parent._children = parent._children || [];
-    parent._children.push(child);
-    hold(parent).appendChild(child);
-    parent.open = true;
-  }
-
-  function hold(parent) {
-    var found = parent.querySelector(".agent-nested");
+  function whoList(row) {
+    var found = row.querySelector(".who-list");
     if (found) return found;
     var box = document.createElement("div");
-    box.className = "agent-nested";
-    parent.querySelector(".flow-body").appendChild(box);
+    box.className = "who-list";
+    var body = row.querySelector(".flow-body");
+    if (!body) return box;
+    if (body.firstChild) body.insertBefore(box, body.firstChild);
+    else body.appendChild(box);
     return box;
   }
 
-  function calledNames(parent) {
-    var names = [];
-    function add(agent) {
-      var name = agentName(agent, "");
-      if (name && names.indexOf(name) < 0) names.push(name);
+  function peopleOf(summary) {
+    if (summary.who && summary.who.length) return summary.who;
+    var people = [];
+    var title = summary.title || "";
+    var line = pathOf((summary.span && summary.span.uri) || "");
+    var http = String(summary.httpMethod || "").toUpperCase();
+    if (http && line) line = http + " " + line;
+    if (summary.guest && title && !untitled(title)) people.push({ role: "human", who: "Guest", what: title });
+    if (summary.kind === "agent" && summary.agent) {
+      people.push({ role: "agent", who: summary.agent.name || summary.agent.id || "Agent", what: line });
+    } else if (summary.kind === "tool" || summary.kind === "mcp") {
+      people.push({ role: "mcp", who: title && title !== line ? title : "MCP", what: line || title });
+    } else if (summary.kind === "model") {
+      people.push({ role: "agent", who: title || "Model", what: line });
+    } else if (line || title) {
+      people.push({ role: "api", who: "API", what: line || title });
     }
-    (parent._calls || []).forEach(function (call) { add(call.agent); });
-    (parent._children || []).forEach(function (child) { add(child._agent); });
-    return names;
+    return people;
   }
 
-  function noteCalled(parent) {
-    var names = calledNames(parent);
-    var summary = parent.querySelector(".flow-summary");
-    if (!summary) return;
-    var note = summary.querySelector(".flow-called");
-    if (!names.length) {
-      if (note) note.remove();
+  function addPerson(row, person) {
+    if (!person || !person.role) return;
+    var role = ROLES[person.role] ? person.role : "api";
+    var who = person.who || "";
+    var what = String(person.what || person.line || "");
+    if (role !== "human") what = pathOf(what);
+    if (!what && role !== "human") return;
+    var key = role + "\n" + who + "\n" + what;
+    row._whoKeys = row._whoKeys || {};
+    if (row._whoKeys[key]) return;
+    row._whoKeys[key] = true;
+    var step = document.createElement("div");
+    step.className = "who who-" + role;
+    var roleEl = document.createElement("span");
+    roleEl.className = "who-role";
+    roleEl.textContent = ROLES[role];
+    var nameEl = document.createElement("span");
+    nameEl.className = "who-name";
+    nameEl.textContent = who;
+    var whatEl = document.createElement("span");
+    whatEl.className = "who-what";
+    whatEl.textContent = what;
+    step.appendChild(roleEl);
+    step.appendChild(nameEl);
+    step.appendChild(whatEl);
+    if (person.ms) {
+      var timeEl = document.createElement("span");
+      timeEl.className = "who-time";
+      timeEl.textContent = String(person.ms) + "ms";
+      step.appendChild(timeEl);
+    }
+    whoList(row).appendChild(step);
+    if (role === "human" && what) {
+      var title = row.querySelector(".flow-user-text");
+      if (title) title.textContent = what;
+      row.dataset.guest = "1";
+    }
+  }
+
+  function nameTheRow(row) {
+    var title = row.querySelector(".flow-user-text");
+    if (!title || row.dataset.guest === "1") return;
+    var what = row.querySelector(".who-what");
+    if (what && lineText(what)) title.textContent = lineText(what);
+  }
+
+  window.groupByRequest = function (wrapper, summary) {
+    if (!wrapper) return;
+    summary = summary || {};
+    if (dropped(summary)) {
+      wrapper.remove();
       return;
     }
-    if (!note) {
-      note = document.createElement("span");
-      note.className = "flow-called";
-      summary.appendChild(note);
+    var id = summary.groupId || "";
+    var row = findRow(id, wrapper);
+    if (row) {
+      peopleOf(summary).forEach(function (person) { addPerson(row, person); });
+      nameTheRow(row);
+      wrapper.remove();
+      return;
     }
-    note.textContent = "called " + names.join(", ");
-  }
-
-  function draw(parent) {
-    var origin = Number(parent.dataset.start);
-    var dur = Math.max(Number(parent.dataset.end) - origin, 1);
-    var rows = [{
-      agent: parent._agent,
-      start: origin,
-      end: Number(parent.dataset.end),
-      label: agentName(parent._agent, "Agent"),
-      kind: "self"
-    }];
-    (parent._calls || []).forEach(function (call) {
-      rows.push({
-        agent: call.agent,
-        start: call.start,
-        end: call.end,
-        label: agentName(call.agent, "Agent"),
-        kind: "call"
-      });
-    });
-    (parent._children || []).forEach(function (child, index) {
-      rows.push({
-        agent: child._agent,
-        start: Number(child.dataset.start),
-        end: Number(child.dataset.end),
-        label: agentName(child._agent, "Agent"),
-        kind: "child",
-        index: index
-      });
-    });
-    if (rows.length < 2) return;
-
-    var box = parent.querySelector(".agent-timeline");
-    if (!box) {
-      box = document.createElement("div");
-      box.className = "agent-timeline";
-      var body = parent.querySelector(".flow-body");
-      body.insertBefore(box, body.firstChild);
-    }
-    box.innerHTML = rows.map(function (row) { return bar(row, origin, dur); }).join("");
-    box.querySelectorAll(".tl-bar.is-child").forEach(function (el) {
-      el.addEventListener("click", function (event) {
-        event.preventDefault();
-        event.stopPropagation();
-        var child = parent._children[Number(el.getAttribute("data-child"))];
-        if (child) child.open = !child.open;
-      });
-    });
-    parent.open = true;
-    noteCalled(parent);
-  }
-
-  function bar(row, origin, dur) {
-    var left = Math.max(0, Math.min(98, ((row.start - origin) / dur) * 100));
-    var width = Math.max(2, Math.min(100 - left, ((row.end - row.start) / dur) * 100));
-    var color = (row.agent && row.agent.color) || "#64748b";
-    var icon = row.agent && /^ph-[\w-]+$/.test(row.agent.icon || "") ? '<i class="ph ' + row.agent.icon + '"></i>' : "";
-    var child = row.kind === "child" ? ' data-child="' + row.index + '" class="tl-bar is-child"' : ' class="tl-bar"';
-    var title = esc(row.label + (row.end > row.start ? " · " + (row.end - row.start) + "ms" : ""));
-    return '<div class="tl-row"><span class="tl-name" style="color:' + esc(color) + '">' + icon + esc(row.label) +
-      '</span><span class="tl-track"><span' + child + ' title="' + title + '" style="left:' + left.toFixed(2) +
-      '%;width:' + width.toFixed(2) + '%;background:' + esc(color) + '"></span></span></div>';
-  }
+    if (id) wrapper.dataset.group = id;
+    peopleOf(summary).forEach(function (person) { addPerson(wrapper, person); });
+    nameTheRow(wrapper);
+  };
 })();

@@ -22,4 +22,4 @@ The list is a JSON array, or `{"agents": [ ... ]}`. `match` is the part of the g
 ]
 ```
 
-A flow shows every listed agent whose path appears in that flow. The first one, the call that entered the gateway, is also drawn on the agent cards. When one agent calls another, that call is drawn on the caller's timeline instead of as another request in the list. Click the bar to open the called agent's own steps.
+One guest question is one row. The row's id is the gateway request id: the transaction id on the guest's call, which an agent forwards as `X-Gravitee-Transaction-Id` so the gateway keeps it on the calls that question caused. Open the row to see who did what, as separate steps: Human, Agent, and MCP. A later question has its own request id and its own row. The MCP session setup is left out: initialize, the initialized notification, the event-stream GET, the session DELETE, and an agent-card fetch. A row is titled with the guest's words only when the guest sent them.

@@ -39,10 +39,10 @@ x-gravitee:
       - gamma-authz-service-pdp # The policy engine in the gateway
       - gamma-authz-policy-authzen-pdp # The endpoint the hotels API asks for each booking
     host:
-      - name: Ollama with gemma4:12b
-        check: http://localhost:11434/api/tags
+      - name: llama.cpp with gemma4:12b
+        check: http://localhost:9931/v1/models
         expect: gemma4:12b
-        help: Install Ollama (ollama.com/download), then run `ollama pull gemma4:12b` and `ollama pull qwen3:1.7b`; the containers must be able to reach it (Troubleshooting, Ollama)
+        help: Run llama.cpp (llama-server) on port 9931 with the model alias gemma4:12b, bound so containers can reach it. A server on 127.0.0.1 only is invisible to containers
       - name: Hugging Face (the gateway's AI models)
         check: https://huggingface.co
         help: The gateway downloads its AI models (129 MB) from huggingface.co when it first deploys the LLM proxy. Without access the seed ends with a timeout
@@ -316,6 +316,7 @@ services:
         condition: service_healthy # The seed reads the loyalty desk's card, and its runtime exists
     volumes:
       - ./seed:/seed:ro
+      - ./portal-seed:/seed/apim/portal:ro # Developer Portal content the seeder reads; kept beside seed/ because this Lab's contract does not list that folder
       - ./.state:/state # What the seed created, to remove it later
       - ./apps/seed/before-seed.sh:/acme-hotels-plus-before-seed.sh:ro # The public playground leaves a service application in this domain
       - ./apps/seed/guest_logins.py:/acme-hotels-plus-guest-logins.py:ro # Guest buttons on the website sign-in page only
@@ -351,7 +352,7 @@ services:
       LOYALTY_AGENT_URL: http://acme-hotels-plus-loyalty:8090 # The loyalty desk, behind its A2A proxy
       LOYALTY_CARD_URL: http://acme-hotels-plus-loyalty:8090 # Where the seed reads the loyalty desk's card
       HOTELS_WEB_URL: http://localhost:8130 # The website, as your browser reaches it
-      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434} # Ollama, as the gateway reaches it
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:9931} # llama.cpp on port 9931, as the gateway reaches it
       REDIS_URL: redis://redis:6379 # The core's Redis
       REDIS_PASSWORD: ${REDIS_PASSWORD:-redispassword} # The core's Redis password
       GEMINI_API_KEY: ${RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_GEMINI_API_KEY:-} # Optional Google AI Studio key. Empty skips the Gemini provider
@@ -364,7 +365,7 @@ services:
       MCP_RESOURCE_SECRET: *mcp-resource-secret
     labels:
       io.gravitee.name: Playground seed
-      io.gravitee.description: Sets up the hotels' APIs, the three agents and the Agent Management catalog
+      io.gravitee.description: Sets up the hotels' APIs, the developer portal, the three agents and the Agent Management catalog
       io.gravitee.role: seed
     networks:
       - internal
@@ -375,7 +376,7 @@ services:
 
   apim-gateway:
     extra_hosts:
-      - "host.docker.internal:host-gateway" # Ollama on this machine, also on Linux
+      - "host.docker.internal:host-gateway" # llama.cpp on this machine, also on Linux
     volumes:
       - data-acme-hotels-plus-gateway-models:/opt/graviteeio-gateway/models # The AI models downloaded on first start (129 MB)
     environment:
