@@ -476,7 +476,7 @@ class Words(AppCase):
             body = declared(css, selector)
             self.assertRegex(body, r"var\(--(bank|on-bank)[\w-]*\)", selector)
             self.assertNotRegex(body, r"var\(--(accent|on-accent)[\w-]*\)", selector)
-        for selector in (".btn-platform", ".gateway-option[aria-checked=\"true\"] svg.icon"):
+        for selector in (".btn-platform", ".gateway input:checked + .gateway-option svg.icon"):
             self.assertRegex(declared(css, selector), r"var\(--accent[\w-]*\)", selector)
         # the buttons of evidence are quiet: the color of a hop is its badge's, and Gravitee's is the way into its console and the busy mark
         self.assertNotIn("var(--accent", declared(css, ".evidence svg.icon") + declared(css, ".evidence:hover") + declared(css, ".evidence"))
@@ -524,10 +524,10 @@ class Look(AppCase):
         forced = "(forced-colors: active)"
         selectors = {part.strip() for m, sel, _ in rules(self.css) if m == forced for part in sel.split(",")}
         # in forced colors a selection is an outline, and each thing told by its color has a border or a system color
-        for selector in (".gateway-option[aria-checked=\"true\"]", ".answer.sel", ".nav-link[aria-current=\"page\"]", ".tab[aria-current=\"page\"]",
+        for selector in (".gateway input:checked + .gateway-option", ".answer.sel", ".nav-link[aria-current=\"page\"]", ".tab[aria-current=\"page\"]",
                          ".meter", ".meter > i", ".msg.user .bubble", ".logo-tile", ".hop .stem", ".hop .dot", ".hop:not(.ok) .dot", ".chip", ".badge", ".evidence", ".msg.sel .reply", ".group-commands"):
             self.assertIn(selector, selectors, selector)
-        self.assertIn("outline: 3px solid Highlight", declared(self.css, ".gateway-option[aria-checked=\"true\"], .mode-option[aria-checked=\"true\"], .nav-link[aria-current=\"page\"], .tab[aria-current=\"page\"]", forced))
+        self.assertIn("outline: 3px solid Highlight", declared(self.css, ".gateway input:checked + .gateway-option, .modes input:checked + .mode-option, .nav-link[aria-current=\"page\"], .tab[aria-current=\"page\"]", forced))
         self.assertIn("forced-color-adjust: none", declared(self.css, ".meter > i", forced))      # the meter's fill is the one thing that must keep its own color
 
     def test_the_menu_of_a_phone_is_not_inside_anything_that_would_hold_it_off_the_screen(self):
@@ -599,8 +599,9 @@ class Structure(AppCase):
     async def test_a_payment_is_a_mode_of_the_composer_and_its_box_is_never_a_dead_one(self):
         page = (await self.http.get("/")).text
         switch = re.search(r'<div class="modes" id="modes" role="radiogroup".*?</div>', page, re.DOTALL).group(0)
-        self.assertEqual(re.findall(r'data-mode="(\w+)"[^>]*class="mode-option"><span data-icon="\w+"></span><span>([^<]+)</span>', switch),
-                         [("ask", "Ask Ace"), ("pay", "Send money")])
+        radios = re.findall(r'<input[^>]*id="([^"]+)" type="radio" name="composer-mode" value="([^"]+)"', switch)
+        labels = dict(re.findall(r'<label for="([^"]+)" class="mode-option"><span data-icon="\w+"></span><span>([^<]+)</span>', switch))
+        self.assertEqual([(value, labels[field_id]) for field_id, value in radios], [("ask", "Ask Ace"), ("pay", "Send money")])
         self.assertRegex(page, r'<form class="payform" id="money-form"[^>]*hidden>')   # the form of a payment is in the composer, and hidden until its mode
         self.assertNotRegex(page, r'<textarea id="message"[^>]*disabled', "where nobody is asking, Send opens the menu of who is asking")
 

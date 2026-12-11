@@ -25,7 +25,9 @@ function renderLimit() {
   }
   const percent = Math.round((100 * limits.remaining) / limits.limit);
   const seconds = limits.reset ? Math.max(0, Math.round((limits.reset - Date.now()) / 1000)) : null;
-  const meter = h('div', { class: `meter ${percent === 0 ? 'empty' : percent <= 25 ? 'low' : ''}`.trim(), role: 'meter', 'aria-label': 'Model tokens left this minute',
+  const amount = percent === 0 ? 'empty' : '';
+  const low = percent !== 0 && percent <= 25 ? 'low' : '';
+  const meter = h('div', { class: ['meter', amount, low].filter(Boolean).join(' '), role: 'meter', 'aria-label': 'Model tokens left this minute',
     'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(percent), 'aria-valuetext': `${count(limits.remaining)} of ${count(limits.limit)} tokens left` }, h('i'));
   meter.firstChild.style.setProperty('--w', percent);
   box.replaceChildren(

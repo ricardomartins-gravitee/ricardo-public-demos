@@ -69,29 +69,33 @@ def load_calls(environ=None):
     for call in spec["calls"]:
         if not isinstance(call, dict) or not call.get("id") or not call.get("url"):
             raise ValueError("Each call needs an id and a url")
-        url, missing = substitute(str(call["url"]), environ)
-        headers, header_gaps = {}, []
-        for name, value in (call.get("headers") or {}).items():
-            filled, gaps = substitute(str(value), environ)
-            headers[str(name)] = filled
-            header_gaps.extend(gaps)
-        token, token_gaps = read_token(call.get("token"), environ)
-        ready.append({
-            "id": str(call["id"]),
-            "name": str(call.get("name") or call["id"]),
-            "method": str(call.get("method") or "GET").upper(),
-            "url": url,
-            "show": str(call.get("show") or url),
-            "headers": headers,
-            "keyHeader": call.get("keyHeader") or "",
-            "keyFrom": str(call.get("keyFrom") or ""),
-            "token": token,
-            "group": str(call.get("group") or ""),
-            "panel": str(call.get("panel") or ""),
-            "hint": str(call.get("hint") or ""),
-            "missing": missing + header_gaps + token_gaps,
-        })
+        ready.append(resolve_call(call, environ))
     return {"title": str(spec.get("title") or "Call stage"), "calls": ready}
+
+
+def resolve_call(call, environ):
+    url, missing = substitute(str(call["url"]), environ)
+    headers, header_gaps = {}, []
+    for name, value in (call.get("headers") or {}).items():
+        filled, gaps = substitute(str(value), environ)
+        headers[str(name)] = filled
+        header_gaps.extend(gaps)
+    token, token_gaps = read_token(call.get("token"), environ)
+    return {
+        "id": str(call["id"]),
+        "name": str(call.get("name") or call["id"]),
+        "method": str(call.get("method") or "GET").upper(),
+        "url": url,
+        "show": str(call.get("show") or url),
+        "headers": headers,
+        "keyHeader": call.get("keyHeader") or "",
+        "keyFrom": str(call.get("keyFrom") or ""),
+        "token": token,
+        "group": str(call.get("group") or ""),
+        "panel": str(call.get("panel") or ""),
+        "hint": str(call.get("hint") or ""),
+        "missing": missing + header_gaps + token_gaps,
+    }
 
 
 def read_token(spec, environ):
@@ -286,7 +290,7 @@ def _poll_gravitee_log(base, authorization, request_id, opener, now_ms, sleep, a
     return None
 
 
-def trace(status, body, response_headers):
+def trace(body, response_headers):
     """Who took part in this call, read from the response. Nothing here is chosen before the call runs.
 
     A Gravitee header means Gravitee was on the path. A JSON body means the API answered. A Gravitee
@@ -339,7 +343,7 @@ def perform(call, key):
         "truncated": len(body) > BODY_LIMIT,
         "request": {"method": call["method"], "url": call["show"], "headers": mask(headers)},
         "responseHeaders": response_headers,
-        "trace": trace(status, text, response_headers),
+        "trace": trace(text, response_headers),
     }
 
 

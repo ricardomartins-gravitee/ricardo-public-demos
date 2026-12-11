@@ -148,12 +148,12 @@ async function startBankOver() {
    connection returns. */
 export async function loadCommands() {
   const response = await api('/api/commands');
-  if (!response.ok) {
-    state.commandsError = failure(response).text;
-  } else {
+  if (response.ok) {
     state.commandsError = '';
     state.groups = response.data.groups;
     state.budgetCalls = response.data.budget_calls;
+  } else {
+    state.commandsError = failure(response).text;
   }
   bus.emit('commands');
   return response.ok;

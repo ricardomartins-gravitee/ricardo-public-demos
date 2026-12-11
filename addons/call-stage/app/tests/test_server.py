@@ -51,11 +51,11 @@ class Calls(unittest.TestCase):
         self.assertNotIn("hops", plain)
 
     def test_the_diagram_is_read_from_the_response(self):
-        denied = server.trace(401, "Unauthorized", {"X-Gravitee-Request-Id": "abc"})
+        denied = server.trace("Unauthorized", {"X-Gravitee-Request-Id": "abc"})
         self.assertEqual(denied["participants"], ["client", "gravitee"])
-        served = server.trace(200, '{"count": 4}', {"X-Gravitee-Request-Id": "abc"})
+        served = server.trace('{"count": 4}', {"X-Gravitee-Request-Id": "abc"})
         self.assertEqual(served["participants"], ["client", "gravitee", "api"])
-        direct = server.trace(200, '{"count": 4}', {"Content-Type": "application/json"})
+        direct = server.trace('{"count": 4}', {"Content-Type": "application/json"})
         self.assertEqual(direct["participants"], ["client", "api"])
 
     def test_an_unknown_id_is_refused_and_a_key_is_not_stored(self):

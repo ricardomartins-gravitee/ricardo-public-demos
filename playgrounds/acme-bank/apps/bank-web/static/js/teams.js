@@ -49,7 +49,9 @@ function renderBudget() {
     return;
   }
   const { limit, left, percent_left: percent } = info.budget;
-  const meter = h('div', { class: `meter half ${percent === 0 ? 'empty' : percent <= 25 ? 'low' : ''}`.trim(), role: 'meter', 'aria-label': 'Budget left',
+  const amount = percent === 0 ? 'empty' : '';
+  const low = percent !== 0 && percent <= 25 ? 'low' : '';
+  const meter = h('div', { class: ['meter half', amount, low].filter(Boolean).join(' '), role: 'meter', 'aria-label': 'Budget left',
     'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(percent), 'aria-valuetext': `${usd(left)} left of ${usd(limit)}` }, h('i'));
   meter.firstChild.style.setProperty('--w', percent);
   box.replaceChildren(

@@ -126,13 +126,13 @@ class Web:
         return {"persona": session.persona.id, "name": session.persona.name, "role": session.persona.role, "signed": signed}
 
     # -- page -------------------------------------------------------------------------------------------------------
-    def health(self, request: Request) -> JSONResponse:
+    def health(self, _request: Request) -> JSONResponse:
         return JSONResponse({"status": "ok"})
 
-    def config(self, request: Request) -> JSONResponse:
+    def config(self, _request: Request) -> JSONResponse:
         return JSONResponse({"gamma_url": self.settings.gamma_url, "pages": self.links.pages()})
 
-    def commands(self, request: Request) -> JSONResponse:
+    def commands(self, _request: Request) -> JSONResponse:
         return JSONResponse({"groups": commands.describe(), "budget_calls": commands.BUDGET_CALLS})
 
     def personas(self, request: Request) -> JSONResponse:
@@ -227,11 +227,11 @@ class Web:
     # -- chat and money ---------------------------------------------------------------------------------------------
     async def ask_ace(self, request: Request) -> JSONResponse:
         session, body = self.signed_in(request), await self.body(request)
-        turn = await self.turn(request, session, self.text(body, "message"), self.gateway_on(body))
+        turn = await self.turn(session, self.text(body, "message"), self.gateway_on(body))
         # who answered: the session cookie is shared by the tabs of a browser, and another tab may have chosen somebody else
         return JSONResponse({**self.answers.turn(turn), "who": self.who(session)})
 
-    async def turn(self, request: Request, session: Session, message: str, gateway_on: bool) -> dict:
+    async def turn(self, session: Session, message: str, gateway_on: bool) -> dict:
         try:
             return await self.chat.turn(session, message, gateway_on)
         except UpstreamError as e:
@@ -267,7 +267,7 @@ class Web:
             return await self.without_token(request, command, persona)
         session.choose(persona)
         if command.kind == commands.CHAT:
-            found = self.answers.turn(await self.turn(request, session, command.message, not command.direct))
+            found = self.answers.turn(await self.turn(session, command.message, not command.direct))
         else:
             arguments = money.parse(command.transfer)
             token = await self.am.valid_token(session)
@@ -303,7 +303,7 @@ class Web:
         log.info("developer call %d in %d ms", result["status"], result["ms"])
         return JSONResponse({**self.answers.call(result, hops.developer(result)), "question": asked})
 
-    async def teams_list(self, request: Request) -> JSONResponse:
+    async def teams_list(self, _request: Request) -> JSONResponse:
         return JSONResponse({"teams": [{"id": team, "name": name} for team, name in TEAMS],
                              "spend": await self.teams.spend_link()})
 
@@ -342,13 +342,13 @@ class Web:
         return HTMLResponse((self.static / "follow.html").read_text(encoding="utf-8"))
 
     # -- presenter --------------------------------------------------------------------------------------------------
-    async def presenter_check(self, request: Request) -> JSONResponse:
+    async def presenter_check(self, _request: Request) -> JSONResponse:
         return JSONResponse(await self.presenter.check())
 
     async def presenter_warm_up(self, request: Request) -> JSONResponse:
         return JSONResponse(await self.presenter.warm_up(self.current(request)))
 
-    async def presenter_reset(self, request: Request) -> JSONResponse:
+    async def presenter_reset(self, _request: Request) -> JSONResponse:
         return JSONResponse(await self.presenter.reset())
 
     async def presenter_traffic(self, request: Request) -> JSONResponse:

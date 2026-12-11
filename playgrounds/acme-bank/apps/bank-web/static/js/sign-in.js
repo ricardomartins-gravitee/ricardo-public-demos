@@ -7,7 +7,8 @@ import { SIGN_IN, SIGN_IN_MESSAGE } from './words.js';
 
 /* The window is named, so that a second sign-in goes to the same window and not to another; the name is this page's own, so that a second tab of the app has a window of its
    own and not the first tab's. The size is that of Access Management's login page: its form, and nothing under it. */
-const NAME = `acme-bank-sign-in-${Math.random().toString(36).slice(2, 10)}`;
+const windowId = Array.from(globalThis.crypto.getRandomValues(new Uint32Array(2)), (part) => part.toString(16).padStart(8, "0")).join("");
+const NAME = `acme-bank-sign-in-${windowId}`;
 const FEATURES = 'popup,width=660,height=620';
 const WATCH = 500;          // ms between two looks at whether the window was closed
 

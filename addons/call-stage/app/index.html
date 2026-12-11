@@ -20,7 +20,7 @@
     </div>
   </header>
   <div class="tabs-bar">
-    <div id="tabs" class="tabs" role="tablist"></div>
+    <div id="tabs" class="tabs" role="tablist" aria-label="Calls"></div>
     <div class="run">
       <label class="slow"><input id="slow" type="checkbox" checked> Slow draw</label>
       <button type="button" id="draw" disabled>Call</button>
@@ -33,9 +33,9 @@
     <button type="button" class="edge edge-left" id="history-toggle" aria-pressed="false" title="History">
       <span class="edge-label">History</span>
     </button>
-    <aside class="history" id="history" hidden>
+    <aside class="history" id="history" aria-labelledby="history-title" hidden>
       <div class="history-top">
-        <h2>History</h2>
+        <h2 id="history-title">History</h2>
         <button type="button" id="history-close">Close</button>
       </div>
       <div id="history-list"></div>
@@ -60,7 +60,7 @@
         </div>
         <div id="network-rows"></div>
       </div>
-      <aside class="network-detail" id="network-detail">
+      <aside class="network-detail" id="network-detail" aria-label="Selected call details">
         <p class="network-hint">Select a call.</p>
       </aside>
     </section>
@@ -68,15 +68,15 @@
       <span class="edge-label">Network</span>
     </button>
   </div>
-  <div class="modal" id="modal" hidden>
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <dialog class="modal" id="modal" aria-labelledby="modal-title">
+    <div class="modal-card">
       <div class="modal-top">
         <h2 id="modal-title">Call</h2>
-        <button type="button" id="modal-close" aria-label="Close">Close</button>
+        <button type="button" id="modal-close" aria-label="Close" autofocus>Close</button>
       </div>
       <div id="modal-body"></div>
     </div>
-  </div>
+  </dialog>
   <script src="/app.js"></script>
 </body>
 </html>

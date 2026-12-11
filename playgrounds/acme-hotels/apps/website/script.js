@@ -1053,7 +1053,7 @@ function parseJwt(token) {
     const base64Url = token.split('.')[1];
     const base64 = base64Url.replaceAll('-', '+').replaceAll('_', '/');
     const jsonPayload = decodeURIComponent(
-        atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join('')
+        atob(base64).split('').map(c => '%' + ('00' + c.codePointAt(0).toString(16)).slice(-2)).join('')
     );
     return JSON.parse(jsonPayload);
 }
@@ -1202,7 +1202,7 @@ async function generateCodeChallenge(verifier) {
 }
 
 function base64URLEncode(buffer) {
-    const base64 = btoa(String.fromCharCode(...buffer));
+    const base64 = btoa(String.fromCodePoint(...buffer));
     return base64
         .replaceAll('+', '-')
         .replaceAll('/', '_')
@@ -1250,7 +1250,8 @@ function loadConfigFromStorage() {
 
 // Utility Functions
 function generateId() {
-    return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    const id = crypto.getRandomValues(new Uint32Array(2));
+    return Array.from(id, (part) => part.toString(16).padStart(8, "0")).join("");
 }
 
 // Inspector Panel Functions
@@ -1499,7 +1500,6 @@ function formatHeaders(headers) {
                 const token = value.replace(/^Bearer\s+/i, '');
                 const claims = decodeJwt(token);
                 if (claims) {
-                    const uid = 'jwt-' + Math.random().toString(36).slice(2, 8);
                     jwtBlock = `
                         <button class="jwt-claims-toggle" onclick="this.classList.toggle('open');this.nextElementSibling.style.display=this.classList.contains('open')?'block':'none'">
                             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg>

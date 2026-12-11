@@ -58,8 +58,10 @@
             <span class="tile" data-icon="ace"></span>
             <h2>Ace</h2>
             <div class="gateway" id="gateway" role="radiogroup" aria-label="How questions reach Ace">
-              <button type="button" role="radio" aria-checked="false" aria-label="Direct" data-mode="off" class="gateway-option"><span data-icon="direct"></span><span>Direct</span></button>
-              <button type="button" role="radio" aria-checked="true" aria-label="Through the Gravitee gateway" data-mode="on" class="gateway-option"><span data-icon="gateway"></span><span class="gateway-full">Through the Gravitee gateway</span><span class="gateway-short" aria-hidden="true">Gateway</span></button>
+              <input class="sr" id="gateway-direct" type="radio" name="gateway-route" value="off" data-mode="off">
+              <label for="gateway-direct" class="gateway-option"><span data-icon="direct"></span><span>Direct</span></label>
+              <input class="sr" id="gateway-through" type="radio" name="gateway-route" value="on" data-mode="on" aria-label="Through the Gravitee gateway" checked>
+              <label for="gateway-through" class="gateway-option"><span data-icon="gateway"></span><span class="gateway-full">Through the Gravitee gateway</span><span class="gateway-short" aria-hidden="true">Gateway</span></label>
             </div>
             <div class="head-end">
               <button type="button" class="btn btn-quiet btn-sm" id="open-tokens" aria-label="Tokens" title="Tokens" disabled><span data-icon="key"></span><span class="btn-text">Tokens</span></button>
@@ -88,8 +90,10 @@
               </form>
               <div class="composer-bar">
                 <div class="modes" id="modes" role="radiogroup" aria-label="What to send">
-                  <button type="button" role="radio" aria-checked="true" data-mode="ask" class="mode-option"><span data-icon="ace"></span><span>Ask Ace</span></button>
-                  <button type="button" role="radio" aria-checked="false" tabindex="-1" data-mode="pay" class="mode-option"><span data-icon="send"></span><span>Send money</span></button>
+                  <input class="sr" id="mode-ask" type="radio" name="composer-mode" value="ask" checked>
+                  <label for="mode-ask" class="mode-option"><span data-icon="ace"></span><span>Ask Ace</span></label>
+                  <input class="sr" id="mode-pay" type="radio" name="composer-mode" value="pay">
+                  <label for="mode-pay" class="mode-option"><span data-icon="send"></span><span>Send money</span></label>
                 </div>
                 <button type="submit" form="composer" class="btn btn-primary send" id="send" disabled aria-label="Send"><span data-icon="send"></span></button>
                 <button type="submit" form="money-form" class="btn btn-primary" id="money-send" disabled hidden><span data-icon="send"></span><span>Pay</span></button>

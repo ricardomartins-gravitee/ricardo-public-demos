@@ -101,8 +101,8 @@ function shortBody(body) {
   return text.length > 64 ? text.slice(0, 64) + "…" : text;
 }
 
-function pretty(body) {
-  const text = body || "";
+function pretty(body = "") {
+  const text = body ?? "";
   try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; }
 }
 
@@ -122,16 +122,15 @@ function openModal(title, blocks) {
     body.textContent = block.text;
     modalBody.append(heading, body);
   });
-  modal.hidden = false;
+  if (!modal.open) modal.showModal();
 }
 
 function closeModal() {
-  modal.hidden = true;
+  modal.close();
 }
 
 modal.addEventListener("click", (event) => { if (event.target === modal) closeModal(); });
 document.querySelector("#modal-close").addEventListener("click", closeModal);
-document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeModal(); });
 
 function graviteeLines(log) {
   const lines = [];
@@ -162,8 +161,7 @@ function detailBlocks(payload, note, includeLog) {
   blocks.push({
     label: "Request",
     text: payload.request.method + " " + payload.request.url + "\n\n" + headerLines(payload.request.headers),
-  });
-  blocks.push({
+  }, {
     label: "Response",
     text: payload.status + " · " + payload.elapsed + " ms\n\n" + headerLines(payload.responseHeaders) + "\n\n" + pretty(payload.body),
   });
@@ -676,7 +674,7 @@ function refreshGravitee(payload) {
 }
 
 function watchGravitee(payload) {
-  if (!payload.trace || payload.trace.participants.indexOf("gravitee") === -1) return;
+  if (!payload.trace || !payload.trace.participants.includes("gravitee")) return;
   const requestId = headerValue(payload.responseHeaders, "x-gravitee-request-id");
   if (!requestId) return;
   const path = pathOf(payload.request.url);

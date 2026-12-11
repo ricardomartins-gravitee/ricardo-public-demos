@@ -120,7 +120,7 @@ class Transfers:
     # --- Giving back ---------------------------------------------------------------------------------------------
 
     async def settle(self) -> None:
-        for debt in list(self.owed):
+        for debt in self.owed.copy():
             owner = ACCOUNT_OWNERS.get(debt.target)
             if owner is None:
                 log.warning("transfer of %s EUR from %s to %s cannot be given back: nobody of the cast owns %s",
