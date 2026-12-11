@@ -252,6 +252,7 @@
     "allowMultiJwtOauth2Subscriptions": false,
     "name": "ACME Hotels LLMs",
     "description": "ACME Hotels LLMs",
+    "crossId": "DEFAULT-acme-hotels-llms",
     "apiVersion": "1.0",
     "state": "STARTED",
     "visibility": "PRIVATE",

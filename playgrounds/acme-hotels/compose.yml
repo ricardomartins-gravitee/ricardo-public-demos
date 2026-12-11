@@ -316,6 +316,7 @@ services:
         condition: service_healthy # The seed reads the loyalty desk's card, and its runtime exists
     volumes:
       - ./seed:/seed:ro
+      - ./portal-seed:/seed/apim/portal:ro # Developer Portal content the seeder reads; kept beside seed/ because this Lab's contract does not list that folder
       - ./.state:/state # What the seed created, to remove it later
       - ./apps/seed/before-seed.sh:/acme-hotels-plus-before-seed.sh:ro # The public playground leaves a service application in this domain
       - ./apps/seed/guest_logins.py:/acme-hotels-plus-guest-logins.py:ro # Guest buttons on the website sign-in page only
@@ -364,7 +365,7 @@ services:
       MCP_RESOURCE_SECRET: *mcp-resource-secret
     labels:
       io.gravitee.name: Playground seed
-      io.gravitee.description: Sets up the hotels' APIs, the three agents and the Agent Management catalog
+      io.gravitee.description: Sets up the hotels' APIs, the developer portal, the three agents and the Agent Management catalog
       io.gravitee.role: seed
     networks:
       - internal

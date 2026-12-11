@@ -98,6 +98,7 @@
     "allowMultiJwtOauth2Subscriptions": false,
     "name": "Loyalty Desk Agent",
     "description": "The loyalty desk, an agent in AWS that the concierge asks for an offer",
+    "crossId": "DEFAULT-loyalty-desk-agent",
     "apiVersion": "1.0.0",
     "state": "STARTED",
     "visibility": "PRIVATE",
