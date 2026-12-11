@@ -14,9 +14,11 @@ const SKIPS = ['main', 'rail', 'inspector'];       // the targets of the skip li
 
 /* Whether a place of the page is there to be skipped to: the commands are beside the Assistant and Teams (a tab of their own on a phone), Behind the
    answer is beside the stage where it is docked. A skip link to a place that is not shown goes nowhere, so it is not offered. */
-const placeShown = (target, view = state.view) => (target === 'main' ? true
-  : target === 'rail' ? (PHONE.matches ? view === 'commands' : WITH_COMMANDS.includes(view))
-    : !PHONE.matches && DOCKED.matches && ['assistant', 'teams', 'developers'].includes(view));
+function placeShown(target, view = state.view) {
+  if (target === 'main') return true;
+  if (target === 'rail') return PHONE.matches ? view === 'commands' : WITH_COMMANDS.includes(view);
+  return !PHONE.matches && DOCKED.matches && ['assistant', 'teams', 'developers'].includes(view);
+}
 
 function offerSkips() {
   for (const link of $$('.skip')) link.hidden = !placeShown(link.getAttribute('href').slice(1));

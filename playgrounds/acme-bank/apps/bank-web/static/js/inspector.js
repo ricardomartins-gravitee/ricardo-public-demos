@@ -35,12 +35,14 @@ function statusBadge(row, tone) {
 function hopNode(row) {
   const tone = TONES.includes(row.tone) ? row.tone : 'error';
   const time = duration(row.ms);
+  const systemHint = row.direct ? 'Nothing is in front of this call, so nothing was recorded' : row.system;
+  const systemClass = row.direct ? 'system direct' : 'system';
   return h('li', { class: `hop ${tone}`, 'data-kind': row.kind },
     h('div', { class: 'hop-rail', 'aria-hidden': 'true' }, h('span', { class: 'stem' }), h('span', { class: 'dot' })),
     h('div', { class: 'hop-main' },
       h('div', { class: 'hop-title', text: row.title }),
       h('div', { class: 'badges' },
-        row.system ? badge(`system ${row.direct ? 'direct' : ''}`.trim(), row.system, { title: row.direct ? 'Nothing is in front of this call, so nothing was recorded' : row.system }) : null,
+        row.system ? badge(systemClass, row.system, { title: systemHint }) : null,
         statusBadge(row, tone),
         time ? badge('time', time) : null),
       h('p', { class: 'hop-summary', text: row.summary || '' }),

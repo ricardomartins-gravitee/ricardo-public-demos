@@ -27,7 +27,8 @@ function setTheme(theme) {
 function paintTheme() {
   const dark = showing() === 'dark';
   const button = $('#theme');
-  button.replaceChildren(icon(chosen() ? (dark ? 'moon' : 'sun') : 'monitor'));
+  const themeIcon = dark ? 'moon' : 'sun';
+  button.replaceChildren(icon(chosen() ? themeIcon : 'monitor'));
   button.setAttribute('aria-label', `Theme: ${chosen() || 'system'}`);
   button.title = `Theme: ${chosen() || 'system'}`;
   for (const bar of $$('meta[name="theme-color"]')) {

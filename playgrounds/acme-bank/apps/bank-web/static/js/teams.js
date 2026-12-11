@@ -70,11 +70,14 @@ function spentOf(budget) {
 function answerRow(subject, result, previous) {
   const text = result.status === 200 ? result.answer : result.message;
   const spent = spentOf(result.budget);
-  const model = result.model ? (previous && previous !== result.model ? `${previous} → ${result.model}` : result.model) : null;
+  const modelChanged = previous && result.model && previous !== result.model;
+  const model = modelChanged ? `${previous} → ${result.model}` : result.model;
+  const modelTone = result.model === 'lite' ? 'lite' : 'smart';
+  const spendTone = spent >= 50 ? 'limit' : 'note';
   return h('article', { class: 'answer', 'data-turn': subject.id, onclick: (event) => clicked(event, subject.id) },
     h('div', { class: 'answer-top' }, h('strong', { class: 'num', text: `#${subject.n}` }),
-      model ? chip(result.model === 'lite' ? 'lite' : 'smart', model) : null,
-      spent === null ? null : chip(spent >= 50 ? 'limit' : 'note', `${spent}% spent`),
+      model ? chip(modelTone, model) : null,
+      spent === null ? null : chip(spendTone, `${spent}% spent`),
       behindButton(subject.id)),
     clamped(text, result.status === 200 ? '' : 'muted'),
     pickButton(subject));

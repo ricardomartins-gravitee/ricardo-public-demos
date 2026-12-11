@@ -1,9 +1,9 @@
 // Configuration
 let config = {
-    agentCardUrl: window.APP_CONFIG?.agentCardUrl,
-    oidcUrl: window.APP_CONFIG?.oidcUrl,
-    clientId: window.APP_CONFIG?.clientId,
-    redirectUri: window.APP_CONFIG?.redirectUri,
+    agentCardUrl: globalThis.APP_CONFIG?.agentCardUrl,
+    oidcUrl: globalThis.APP_CONFIG?.oidcUrl,
+    clientId: globalThis.APP_CONFIG?.clientId,
+    redirectUri: globalThis.APP_CONFIG?.redirectUri,
     agentUrl: null,
     oidcConfig: null,
     isConnected: false,
@@ -91,13 +91,13 @@ document.addEventListener('DOMContentLoaded', () => {
     initializeEventListeners();
     loadConfigFromStorage();
     // The Lab shows this site in a frame. Sign-in finishes in another window and writes the token here.
-    window.addEventListener('storage', (event) => {
+    globalThis.addEventListener('storage', (event) => {
         if (event.key === 'access_token' || event.key === 'user_info') {
             checkStoredAuth();
         }
     });
-    window.addEventListener('message', (event) => {
-        if (event.origin !== window.location.origin) return;
+    globalThis.addEventListener('message', (event) => {
+        if (event.origin !== globalThis.location.origin) return;
         if (event.data?.type === 'acme-hotels-signed-in') {
             checkStoredAuth();
         }
@@ -783,7 +783,7 @@ async function login() {
         const authState = generateRandomString(16);
         sessionStorage.setItem('code_verifier', codeVerifier);
         sessionStorage.setItem('auth_state', authState);
-        if (window.top !== window.self) {
+        if (globalThis.top !== globalThis.self) {
             localStorage.setItem('code_verifier', codeVerifier);
             localStorage.setItem('auth_state', authState);
         }
@@ -803,14 +803,14 @@ async function login() {
         console.log('Redirecting to:', authUrl);
         
         // Access Management sends X-Frame-Options: DENY, so the Lab's frame cannot show the sign-in page.
-        if (window.top !== window.self) {
-            const popup = window.open(authUrl, 'acme-hotels-sign-in', 'popup,width=480,height=720');
+        if (globalThis.top !== globalThis.self) {
+            const popup = globalThis.open(authUrl, 'acme-hotels-sign-in', 'popup,width=480,height=720');
             if (!popup) {
                 alert('Allow pop-ups for this site, then click Sign In again. The Gravitee sign-in page cannot be shown inside the Lab.');
             }
             return;
         }
-        window.location.href = authUrl;
+        globalThis.location.href = authUrl;
     } catch (error) {
         console.error('Login error:', error);
         alert('Failed to initiate login. Please check your OIDC configuration in settings.');
@@ -818,7 +818,7 @@ async function login() {
 }
 
 async function handleOAuthCallback() {
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(globalThis.location.search);
     const code = params.get('code');
     const state = params.get('state');
     
@@ -826,7 +826,7 @@ async function handleOAuthCallback() {
         const oauthError = params.get('error');
         if (oauthError) {
             alert('Authentication failed: ' + (params.get('error_description') || oauthError));
-            window.history.replaceState({}, document.title, window.location.pathname);
+            globalThis.history.replaceState({}, document.title, globalThis.location.pathname);
         }
         // Not a callback, check if we have stored auth
         checkStoredAuth();
@@ -837,7 +837,7 @@ async function handleOAuthCallback() {
     const storedState = sessionStorage.getItem('auth_state') || localStorage.getItem('auth_state');
     if (state !== storedState) {
         console.error('State mismatch - possible CSRF attack');
-        window.history.replaceState({}, document.title, window.location.pathname);
+        globalThis.history.replaceState({}, document.title, globalThis.location.pathname);
         return;
     }
     
@@ -908,10 +908,10 @@ async function handleOAuthCallback() {
         sessionStorage.removeItem('auth_state');
         localStorage.removeItem('code_verifier');
         localStorage.removeItem('auth_state');
-        window.history.replaceState({}, document.title, window.location.pathname);
-        if (window.opener && !window.opener.closed) {
-            window.opener.postMessage({type: 'acme-hotels-signed-in'}, window.location.origin);
-            window.close();
+        globalThis.history.replaceState({}, document.title, globalThis.location.pathname);
+        if (globalThis.opener && !globalThis.opener.closed) {
+            globalThis.opener.postMessage({type: 'acme-hotels-signed-in'}, globalThis.location.origin);
+            globalThis.close();
         }
         
     } catch (error) {
@@ -921,7 +921,7 @@ async function handleOAuthCallback() {
         sessionStorage.removeItem('auth_state');
         localStorage.removeItem('code_verifier');
         localStorage.removeItem('auth_state');
-        window.history.replaceState({}, document.title, window.location.pathname);
+        globalThis.history.replaceState({}, document.title, globalThis.location.pathname);
     }
 }
 
@@ -1001,7 +1001,7 @@ function logout() {
         console.log('Redirecting to logout endpoint:', logoutUrl);
         
         // Redirect to IAM logout endpoint
-        window.location.href = logoutUrl;
+        globalThis.location.href = logoutUrl;
     } else {
         console.log('No end_session_endpoint available, local logout only');
     }
@@ -1223,7 +1223,7 @@ function saveConfigToStorage() {
 }
 
 function loadConfigFromStorage() {
-    const appVersion = window.APP_CONFIG?.version || '0';
+    const appVersion = globalThis.APP_CONFIG?.version || '0';
     const storedVersion = localStorage.getItem('app_version');
 
     // Clear stale config when app version changes
@@ -1299,7 +1299,7 @@ function initializeInspectorResize() {
     let startX = 0;
     let startWidth = 0;
     const minWidth = 320;
-    const maxWidth = () => window.innerWidth * 0.8;
+    const maxWidth = () => globalThis.innerWidth * 0.8;
     const overlay = elements.inspectorDragOverlay;
 
     elements.inspectorResizeHandle.addEventListener('mousedown', (e) => {
@@ -1337,7 +1337,7 @@ function initializeInspectorResize() {
         }
     });
 
-    window.addEventListener('resize', () => {
+    globalThis.addEventListener('resize', () => {
         if (!inspectorOpen) return;
         const currentWidth = elements.inspectorPanel.offsetWidth;
         const max = maxWidth();
@@ -1396,7 +1396,8 @@ function updateDebugPanel() {
     // Render request list
     elements.debugPanelList.innerHTML = requestHistory.map(request => {
         const duration = request.duration ? `${request.duration}ms` : 'Pending...';
-        const statusClass = request.status ? (request.status < 400 ? 'success' : 'error') : 'pending';
+        const statusTone = request.status < 400 ? 'success' : 'error';
+        const statusClass = request.status ? statusTone : 'pending';
         const statusText = request.status || 'Pending';
         
         const time = new Date(request.timestamp);
@@ -1585,5 +1586,5 @@ function escapeHtml(text) {
 }
 
 // Make functions globally accessible for onclick handlers
-window.toggleDebugRequest = toggleDebugRequest;
-window.switchDebugTab = switchDebugTab;
+globalThis.toggleDebugRequest = toggleDebugRequest;
+globalThis.switchDebugTab = switchDebugTab;

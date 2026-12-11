@@ -244,7 +244,7 @@ class TheLabUI(AppCase):
     def test_the_window_of_a_sign_in_is_heard_only_from_the_window_the_page_opened_and_from_its_own_origin_and_it_speaks_only_to_its_own_origin(self):
         signin, done = (STATIC / "js" / "sign-in.js").read_text(), (STATIC / "js" / "sign-in-done.js").read_text()
         heard = signin[signin.index("const heard = (event) => {"):signin.index("/* A window that closes itself")]
-        order = ["event.source !== popup", "event.origin !== ports.origin()", "message.type !== SIGN_IN_MESSAGE", "Object.hasOwn(SIGN_IN, message.outcome)"]
+        order = ["event.source !== popup", "event.origin !== ports.origin()", "message?.type !== SIGN_IN_MESSAGE", "Object.hasOwn(SIGN_IN, message.outcome)"]
         self.assertEqual([heard.index(needle) for needle in order], sorted(heard.index(needle) for needle in order), "source, origin, type, then the outcome")
         self.assertIn("origin: () => location.origin", signin, "the page's own origin, not a list")
         self.assertNotIn("'*'", signin + done)
@@ -288,13 +288,12 @@ class TheLabUI(AppCase):
         """A message the page acts on is the Lab UI's, for a command of the list: its source is the page's own parent, its origin one of the Lab UI's, its type
         and its id are what the contract says. Every check is made before anything runs, and nothing is run for what fails one."""
         actions = self.actions()
-        heard = function_of(actions, "actionOf")
-        order = ["event.source !== window.parent", "!LAB_ORIGINS.includes(event.origin)", ".type !== 'gravitee-lab:action'", "typeof message.id !== 'string'", "!ID.test(message.id)", "return message.id;"]
-        self.assertEqual([heard.index(needle) for needle in order], sorted(heard.index(needle) for needle in order), "source, origin, type, id, then the id")
-        self.assertIn("return null;", heard)
         wiring = function_of(actions, "initActions")
-        self.assertIn("const id = actionOf(event);", wiring)
-        self.assertLess(wiring.index("const id = actionOf(event);"), wiring.index("if (id) act(id, ports);"))
+        provenance = "if (!LAB_ORIGINS.includes(event.origin) || event.source !== window.parent) return;"
+        action = "if (message?.type !== 'gravitee-lab:action' || typeof message.id !== 'string' || !ID.test(message.id)) return;"
+        order = ["addEventListener('message'", provenance, "const message = event.data;", action, "act(message.id, ports);"]
+        positions = [wiring.index(needle) for needle in order]
+        self.assertEqual(positions, sorted(positions), "reject untrusted windows, origins and message data before dispatch")
         self.assertEqual(len(re.findall(r"ports\.run\(", actions)), 1, "one way to run a command")
         self.assertRegex(actions, r"(?m)^const ID = /\^\[a-z0-9\]\[a-z0-9-\]\{0,63\}\$/;", "the shape of an id the Lab UI draws as a button")
         self.assertNotIn("'*'", actions)

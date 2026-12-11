@@ -360,7 +360,8 @@ function responseCard(kind, payload) {
   const good = payload.status >= 200 && payload.status < 300;
   const tone = good ? "good" : "bad";
   const css = kind === "gravitee" ? "gateway" : kind;
-  const name = kind === "gravitee" ? "Gravitee" : kind === "api" ? "API" : "Client";
+  const serviceName = kind === "api" ? "API" : "Client";
+  const name = kind === "gravitee" ? "Gravitee" : serviceName;
   const box = card(css + " " + tone, "response", String(payload.status), shortBody(payload.body), () => openModal(name + " · response", detailBlocks(payload, "This response came back.", kind === "gravitee")));
   if (kind === "gravitee") box.dataset.kind = "gravitee";
   return box;
@@ -394,7 +395,8 @@ function placeFlight(stage, pair, node) {
   const from = edges(pair.from, origin);
   const to = edges(pair.to, origin);
   const down = pair.way === "down";
-  const x = down ? from.midX : (pair.way === "back" ? (from.left + to.right) / 2 : (from.right + to.left) / 2);
+  const horizontalMidpoint = pair.way === "back" ? (from.left + to.right) / 2 : (from.right + to.left) / 2;
+  const x = down ? from.midX : horizontalMidpoint;
   const y = down ? (from.bottom + to.top) / 2 : from.midY;
   node.classList.toggle("down", down);
   node.style.left = x + "px";

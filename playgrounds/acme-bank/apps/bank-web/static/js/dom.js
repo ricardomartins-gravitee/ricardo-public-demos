@@ -49,7 +49,10 @@ export async function api(path, { method = 'GET', body, timeout = 0, controller 
   return { ok: response.ok, status: response.status, data };
 }
 
-export const duration = (ms) => (ms === null || ms === undefined ? '' : ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`);
+export function duration(ms) {
+  if (ms === null || ms === undefined) return '';
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`;
+}
 export const count = (n) => (n === null || n === undefined ? '' : n.toLocaleString('en-US'));
 /* Dollars with their cents, and four decimals only for a sum under a cent (a few thousand tokens cost that little). */
 export const usd = (value) => value.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: value > 0 && value < 0.01 ? 4 : 2 });
