@@ -27,7 +27,7 @@ const money = await import('../../static/js/money.js');
 const commands = await import('../../static/js/commands.js');
 const inspector = await import('../../static/js/inspector.js');
 const { LAB_ORIGINS } = await import('../../static/js/embed.js');
-const { actionOf, initActions } = await import('../../static/js/actions.js');
+const { initActions } = await import('../../static/js/actions.js');
 const { state } = store;
 
 const PEOPLE = {
@@ -238,16 +238,19 @@ test('a message from another window, or from another origin, is not acted on, ho
   const frame = { postMessage() {} };
   for (const source of [frame, globalThis.window, null, undefined, {}]) {
     send(action('leak-an-iban'), { source });
-    assert.equal(actionOf({ source, origin: LAB_ORIGINS[0], data: action('leak-an-iban') }), null, `source ${String(source)}`);
   }
   for (const origin of ['https://evil.example', 'http://localhost:9001', 'http://localhost:9000.evil.example', 'http://localhost:8110', 'https://localhost:9000', 'http://127.0.0.1:9001',
     'http://evil.example:9000', 'null', '', undefined, null, '*']) {
     send(action('leak-an-iban'), { origin });
-    assert.equal(actionOf({ source: lab, origin, data: action('leak-an-iban') }), null, `origin ${String(origin)}`);
   }
   await settle();
   assert.deepEqual([asked, went, running, toasts()], [[], [], [], ''], 'nothing ran, nothing was said');
-  for (const origin of LAB_ORIGINS) assert.equal(actionOf({ source: lab, origin, data: action('leak-an-iban') }), 'leak-an-iban', origin);
+  for (const origin of LAB_ORIGINS) {
+    fresh();
+    send(action('leak-an-iban'), { origin });
+    await settle();
+    assert.match(text(page.ids.conversation), /answer to leak-an-iban/, origin);
+  }
 });
 
 test('what is not an action, or has no id the Lab UI could have drawn, is not acted on and says nothing', async () => {
@@ -256,10 +259,7 @@ test('what is not an action, or has no id the Lab UI could have drawn, is not ac
     { type: 'gravitee-lab:open', id: 'leak-an-iban' }, { type: 'gravitee-lab:ready', id: 'leak-an-iban' }, { type: 'gravitee-lab:Action', id: 'leak-an-iban' }, { type: ['gravitee-lab:action'], id: 'leak-an-iban' },
     action(5), action(null), action(['leak-an-iban']), action({ toString: () => 'leak-an-iban' }), action(''), action('Leak-An-IBAN'), action('-leak'), action('leak an iban'), action('leak_an_iban'),
     action('../leak'), action('leak-an-iban '), action(' leak-an-iban'), action('leak-an-iban\n'), action('__proto__'), action('<b>x</b>')];
-  for (const data of odd) {
-    send(data);
-    assert.equal(actionOf({ source: lab, origin: LAB_ORIGINS[0], data }), null, JSON.stringify(data));
-  }
+  for (const data of odd) send(data);
   await settle();
   assert.deepEqual([asked, went, running, toasts()], [[], [], [], '']);
 });
@@ -323,9 +323,10 @@ test('where Behind the answer is a sheet it is closed first, so that the answer 
 test('an id is 64 characters at most: a longer one is not an id the Lab UI could have drawn, and is not acted on or told', async () => {
   fresh();
   const long = `a${'b'.repeat(63)}`;
-  assert.equal(actionOf({ source: lab, origin: LAB_ORIGINS[0], data: action(long) }), long);
+  send(action(long));
+  assert.match(toasts(), /The app has no command/);
+  fresh();
   send(action(`${long}c`));
   await settle();
-  assert.equal(actionOf({ source: lab, origin: LAB_ORIGINS[0], data: action(`${long}c`) }), null);
   assert.equal(toasts(), '');
 });

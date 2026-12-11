@@ -8,6 +8,7 @@ It answers only to the names in ALLOWED_HOSTS and only to a JSON body (security.
 """
 import contextlib
 import logging
+import os
 from typing import Any, AsyncIterator
 
 import uvicorn
@@ -88,7 +89,7 @@ def build_card(public_url: str) -> AgentCard:
     )
 
 
-async def health(request: Request) -> JSONResponse:
+def health(request: Request) -> JSONResponse:
     return JSONResponse({"status": "ok"})
 
 
@@ -118,7 +119,7 @@ def main() -> None:
         raise SystemExit(f"bank-agent: {e}") from e
     logging.getLogger("bank-agent").info("Ace talks to %s and to %s, delegation %s", settings.llm_url, settings.mcp_url,
                                          "on" if settings.delegation else "off")
-    uvicorn.run(build_app(settings), host="0.0.0.0", port=settings.port, log_level="info",
+    uvicorn.run(build_app(settings), host=(os.getenv("HTTP_HOST") or "127.0.0.1"), port=settings.port, log_level="info",
                 timeout_graceful_shutdown=GRACEFUL_SHUTDOWN)
 
 

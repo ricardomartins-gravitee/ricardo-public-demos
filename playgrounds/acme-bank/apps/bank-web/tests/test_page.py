@@ -112,8 +112,11 @@ class TokensDrawer(AppCase):
         copy = function_of((await self.http.get("/js/tokens.js")).text, "copyToken")
         self.assertNotIn("await", copy)  # a browser refuses a clipboard write that comes after an await
         self.assertNotIn("api(", copy)
-        self.assertIn("navigator.clipboard.writeText(field.value)", copy)
-        self.assertIn("field.select()", copy)  # where the write is refused the token stays selected for the keyboard
+        self.assertIn("copyText(field.value, field)", copy)
+        self.assertLess(copy.index("field.select()"), copy.index("copyText("))
+        clipboard = function_of((await self.http.get("/js/clipboard.js")).text, "copyText")
+        self.assertEqual(clipboard.split("await ", 1)[1].split(";", 1)[0], "navigator.clipboard.writeText(text)")
+        self.assertIn("if (temporary) field.remove()", clipboard)  # leave the drawer's own field selected for the keyboard
 
 
 class Conversation(AppCase):
@@ -244,7 +247,7 @@ class TheLabUI(AppCase):
     def test_the_window_of_a_sign_in_is_heard_only_from_the_window_the_page_opened_and_from_its_own_origin_and_it_speaks_only_to_its_own_origin(self):
         signin, done = (STATIC / "js" / "sign-in.js").read_text(), (STATIC / "js" / "sign-in-done.js").read_text()
         heard = signin[signin.index("const heard = (event) => {"):signin.index("/* A window that closes itself")]
-        order = ["event.source !== popup", "event.origin !== ports.origin()", "message.type !== SIGN_IN_MESSAGE", "Object.hasOwn(SIGN_IN, message.outcome)"]
+        order = ["event.source !== popup", "event.origin !== ports.origin()", "message?.type !== SIGN_IN_MESSAGE", "Object.hasOwn(SIGN_IN, message.outcome)"]
         self.assertEqual([heard.index(needle) for needle in order], sorted(heard.index(needle) for needle in order), "source, origin, type, then the outcome")
         self.assertIn("origin: () => location.origin", signin, "the page's own origin, not a list")
         self.assertNotIn("'*'", signin + done)
@@ -288,13 +291,12 @@ class TheLabUI(AppCase):
         """A message the page acts on is the Lab UI's, for a command of the list: its source is the page's own parent, its origin one of the Lab UI's, its type
         and its id are what the contract says. Every check is made before anything runs, and nothing is run for what fails one."""
         actions = self.actions()
-        heard = function_of(actions, "actionOf")
-        order = ["event.source !== window.parent", "!LAB_ORIGINS.includes(event.origin)", ".type !== 'gravitee-lab:action'", "typeof message.id !== 'string'", "!ID.test(message.id)", "return message.id;"]
-        self.assertEqual([heard.index(needle) for needle in order], sorted(heard.index(needle) for needle in order), "source, origin, type, id, then the id")
-        self.assertIn("return null;", heard)
         wiring = function_of(actions, "initActions")
-        self.assertIn("const id = actionOf(event);", wiring)
-        self.assertLess(wiring.index("const id = actionOf(event);"), wiring.index("if (id) act(id, ports);"))
+        provenance = "if (!LAB_ORIGINS.includes(event.origin) || event.source !== window.parent) return;"
+        action = "if (message?.type !== 'gravitee-lab:action' || typeof message.id !== 'string' || !ID.test(message.id)) return;"
+        order = ["addEventListener('message'", provenance, "const message = event.data;", action, "act(message.id, ports);"]
+        positions = [wiring.index(needle) for needle in order]
+        self.assertEqual(positions, sorted(positions), "reject untrusted windows, origins and message data before dispatch")
         self.assertEqual(len(re.findall(r"ports\.run\(", actions)), 1, "one way to run a command")
         self.assertRegex(actions, r"(?m)^const ID = /\^\[a-z0-9\]\[a-z0-9-\]\{0,63\}\$/;", "the shape of an id the Lab UI draws as a button")
         self.assertNotIn("'*'", actions)
@@ -477,7 +479,7 @@ class Words(AppCase):
             body = declared(css, selector)
             self.assertRegex(body, r"var\(--(bank|on-bank)[\w-]*\)", selector)
             self.assertNotRegex(body, r"var\(--(accent|on-accent)[\w-]*\)", selector)
-        for selector in (".btn-platform", ".gateway-option[aria-checked=\"true\"] svg.icon"):
+        for selector in (".btn-platform", ".gateway input:checked + .gateway-option svg.icon"):
             self.assertRegex(declared(css, selector), r"var\(--accent[\w-]*\)", selector)
         # the buttons of evidence are quiet: the color of a hop is its badge's, and Gravitee's is the way into its console and the busy mark
         self.assertNotIn("var(--accent", declared(css, ".evidence svg.icon") + declared(css, ".evidence:hover") + declared(css, ".evidence"))
@@ -525,10 +527,10 @@ class Look(AppCase):
         forced = "(forced-colors: active)"
         selectors = {part.strip() for m, sel, _ in rules(self.css) if m == forced for part in sel.split(",")}
         # in forced colors a selection is an outline, and each thing told by its color has a border or a system color
-        for selector in (".gateway-option[aria-checked=\"true\"]", ".answer.sel", ".nav-link[aria-current=\"page\"]", ".tab[aria-current=\"page\"]",
+        for selector in (".gateway input:checked + .gateway-option", ".answer.sel", ".nav-link[aria-current=\"page\"]", ".tab[aria-current=\"page\"]",
                          ".meter", ".meter > i", ".msg.user .bubble", ".logo-tile", ".hop .stem", ".hop .dot", ".hop:not(.ok) .dot", ".chip", ".badge", ".evidence", ".msg.sel .reply", ".group-commands"):
             self.assertIn(selector, selectors, selector)
-        self.assertIn("outline: 3px solid Highlight", declared(self.css, ".gateway-option[aria-checked=\"true\"], .mode-option[aria-checked=\"true\"], .nav-link[aria-current=\"page\"], .tab[aria-current=\"page\"]", forced))
+        self.assertIn("outline: 3px solid Highlight", declared(self.css, ".gateway input:checked + .gateway-option, .modes input:checked + .mode-option, .nav-link[aria-current=\"page\"], .tab[aria-current=\"page\"]", forced))
         self.assertIn("forced-color-adjust: none", declared(self.css, ".meter > i", forced))      # the meter's fill is the one thing that must keep its own color
 
     def test_the_menu_of_a_phone_is_not_inside_anything_that_would_hold_it_off_the_screen(self):
@@ -600,8 +602,9 @@ class Structure(AppCase):
     async def test_a_payment_is_a_mode_of_the_composer_and_its_box_is_never_a_dead_one(self):
         page = (await self.http.get("/")).text
         switch = re.search(r'<div class="modes" id="modes" role="radiogroup".*?</div>', page, re.DOTALL).group(0)
-        self.assertEqual(re.findall(r'data-mode="(\w+)"[^>]*class="mode-option"><span data-icon="\w+"></span><span>([^<]+)</span>', switch),
-                         [("ask", "Ask Ace"), ("pay", "Send money")])
+        radios = re.findall(r'<input[^>]*id="([^"]+)" type="radio" name="composer-mode" value="([^"]+)"', switch)
+        labels = dict(re.findall(r'<label for="([^"]+)" class="mode-option"><span data-icon="\w+"></span><span>([^<]+)</span>', switch))
+        self.assertEqual([(value, labels[field_id]) for field_id, value in radios], [("ask", "Ask Ace"), ("pay", "Send money")])
         self.assertRegex(page, r'<form class="payform" id="money-form"[^>]*hidden>')   # the form of a payment is in the composer, and hidden until its mode
         self.assertNotRegex(page, r'<textarea id="message"[^>]*disabled', "where nobody is asking, Send opens the menu of who is asking")
 

@@ -35,8 +35,9 @@ export async function api(path, { method = 'GET', body, timeout = 0, controller 
     response = await fetch(path, options);
   } catch {
     const aborted = controller.signal.aborted && !timedOut;
-    return { ok: false, status: 0, timedOut, aborted,
-      data: { error: timedOut ? `No answer after ${Math.round(timeout / 1000)} s` : aborted ? 'Stopped' : 'The app is not answering' } };
+    const failure = aborted ? 'Stopped' : 'The app is not answering';
+    const error = timedOut ? `No answer after ${Math.round(timeout / 1000)} s` : failure;
+    return { ok: false, status: 0, timedOut, aborted, data: { error } };
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -49,7 +50,10 @@ export async function api(path, { method = 'GET', body, timeout = 0, controller 
   return { ok: response.ok, status: response.status, data };
 }
 
-export const duration = (ms) => (ms === null || ms === undefined ? '' : ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`);
+export function duration(ms) {
+  if (ms === null || ms === undefined) return '';
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`;
+}
 export const count = (n) => (n === null || n === undefined ? '' : n.toLocaleString('en-US'));
 /* Dollars with their cents, and four decimals only for a sum under a cent (a few thousand tokens cost that little). */
 export const usd = (value) => value.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: value > 0 && value < 0.01 ? 4 : 2 });
@@ -77,4 +81,4 @@ export const bus = {
   emit(name, detail) { (listeners.get(name) || []).forEach((fn) => fn(detail)); },
 };
 
-export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const reducedMotion = () => globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches;

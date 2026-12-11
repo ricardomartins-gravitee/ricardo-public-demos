@@ -194,6 +194,7 @@ The control port is `HTTP_PORT` (8000), inside the playground's network, with no
 | `TRAFFIC` | `off` starts paused, until `POST /resume` | `on` |
 | `TRAFFIC_RATE` | 1 is one scenario every 2 minutes; from 0.1 to 10 | `1` |
 | `HTTP_PORT` | the control port | `8000` |
+| `HTTP_HOST` | Address to listen on. Compose sets `0.0.0.0` inside the container. | `127.0.0.1` |
 
 A missing secret stops the container with one line that names them all.
 
@@ -203,7 +204,7 @@ Compose starts it with the playground, with the addresses and the secrets it nee
 settings of the table above, for example in an env file:
 
 ```bash
-docker build -q -t acme-bank-plus-traffic . && docker run --rm -p 127.0.0.1:8000:8000 --env-file traffic.env acme-bank-plus-traffic
+docker build -q -t acme-bank-plus-traffic . && docker run --rm -e HTTP_HOST=0.0.0.0 -p 127.0.0.1:8000:8000 --env-file traffic.env acme-bank-plus-traffic
 ```
 
 ## Tests

@@ -14,6 +14,8 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+MISSING_BOOKING_PREFIX = "No booking "
+
 HOTELS_API = os.environ.get("HOTELS_API_URL", "http://apim-gateway:8082/hotels").rstrip("/")
 AUTHZ_URL = os.environ.get(
     "AUTHZ_URL", "http://apim-gateway:8082/hotels-authz/access/v1/evaluation")
@@ -69,7 +71,7 @@ def guest_of(token):
     payload = token.split(".")[1]
     try:
         claims = json.loads(urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-    except (json.JSONDecodeError, ValueError):
+    except ValueError:
         return None
     email = claims.get("email")
     if not isinstance(email, str) or "@" not in email:
@@ -167,7 +169,7 @@ def failure(status, payload, signed_out):
     if status in (401, 403):
         return signed_out
     if status == 404:
-        return "No booking " + str(payload.get("detail") or "was found") + "."
+        return MISSING_BOOKING_PREFIX + str(payload.get("detail") or "was found") + "."
     if status >= 400:
         detail = payload.get("detail") or payload.get("message") or "the hotels service refused it"
         return str(detail)
@@ -227,7 +229,7 @@ def change(token, hotel_phrase, check_in, check_out, opener, hotels_url):
     }, opener)
     refused = failure(status, payload, "Sign in to change a booking.")
     if refused:
-        if refused.startswith("No booking "):
+        if refused.startswith(MISSING_BOOKING_PREFIX):
             STAYS.pop(hotel_id, None)
             return f"No stay at {hotel_name}."
         return refused
@@ -245,7 +247,7 @@ def cancel(token, hotel_phrase, opener, hotels_url):
     status, payload = call("DELETE", f"{hotels_url}/bookings/{booking_id}", token, None, opener)
     refused = failure(status, payload, "Sign in to cancel a booking.")
     if refused:
-        if refused.startswith("No booking "):
+        if refused.startswith(MISSING_BOOKING_PREFIX):
             STAYS.pop(hotel_id, None)
             return f"No stay at {hotel_name}."
         return refused

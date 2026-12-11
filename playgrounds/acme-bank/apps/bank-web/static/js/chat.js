@@ -20,7 +20,7 @@ let endWork = null;                       // ends the shared "something is runni
 /* A conversation with no message in it says so, in one line, whoever is asking and wherever the commands are. */
 function emptyNode() {
   const node = empty('ace', 'No message yet. Ask Ace a question, or run a command.');
-  node.setAttribute('data-empty', '');
+  node.dataset.empty = '';
   return node;
 }
 
@@ -87,15 +87,17 @@ function aceMessage(subject, result) {
 
 /* What a screen reader says of an answer: Ace's own words first (the first 200 characters, as plain text). */
 export function spoken(answer) {
-  const reply = String(answer || '').replace(/[*`#|]/g, '').replace(/\s+/g, ' ').trim();
-  return reply ? `Ace says: ${reply.length > 200 ? `${reply.slice(0, 200)}...` : reply}` : 'Ace answered.';
+  const reply = String(answer || '').replaceAll(/[*`#|]/g, '').replaceAll(/\s+/g, ' ').trim();
+  if (!reply) return 'Ace answered.';
+  const preview = reply.length > 200 ? reply.slice(0, 200) + '...' : reply;
+  return `Ace says: ${preview}`;
 }
 
 function retryAction(retry) {
   return h('button', { type: 'button', class: 'btn btn-sm', onclick: (event) => {
     const failed = event.currentTarget.closest('.msg');
     const asked = failed.previousElementSibling;            // the question that got no answer is asked again, not shown twice
-    if (asked && asked.classList.contains('user')) asked.remove();
+    if (asked?.classList.contains('user')) asked.remove();
     dropTurn(failed.dataset.turn);
     failed.remove();
     retry();

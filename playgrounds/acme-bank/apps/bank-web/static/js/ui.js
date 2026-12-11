@@ -21,13 +21,15 @@ export function say(text) {
 export function toast(message, tone = 'ok', ms = 6000) {
   const box = $('#toasts');
   const sticky = tone === 'error';
+  const nonErrorGlyph = tone === 'info' ? 'info' : 'check';
+  const glyph = sticky ? 'alert' : nonErrorGlyph;
   let timer = null;
   const close = () => { clearTimeout(timer); item.classList.add('leaving'); setTimeout(() => item.remove(), 220); };
   const start = () => { if (!sticky) timer = setTimeout(close, ms); };
   const pause = () => clearTimeout(timer);
   const item = h('div', { class: `toast ${tone === 'ok' ? '' : tone}`.trim(), role: sticky ? 'alert' : null,
     onmouseenter: pause, onmouseleave: start, onfocusin: pause, onfocusout: start },
-  icon(tone === 'error' ? 'alert' : tone === 'info' ? 'info' : 'check'), h('span', { class: 'toast-text', text: message }),
+  icon(glyph), h('span', { class: 'toast-text', text: message }),
   sticky ? h('button', { type: 'button', class: 'icon-btn toast-close', 'aria-label': 'Close the notice', onclick: close }, icon('x')) : null);
   box.append(item);
   while (box.children.length > 3) box.firstChild.remove();
@@ -68,7 +70,7 @@ function evidenceLink(item, hop) {
 
 /* The evidence of one call in Gamma, in one fixed order: the person finds Trace where Trace was. Only what exists, and only what is a way into Gamma. */
 export const EVIDENCE_ORDER = ['trace', 'logs', 'decisions', 'spend'];
-const ordered = (items) => EVIDENCE_ORDER.map((kind) => (Array.isArray(items) ? items : []).find((e) => e && e.kind === kind && safeUrl(e.url))).filter(Boolean);
+const ordered = (items) => EVIDENCE_ORDER.map((kind) => (Array.isArray(items) ? items : []).find((e) => e?.kind === kind && safeUrl(e.url))).filter(Boolean);
 
 /* The buttons of one hop, side by side: Trace, Logs, then Decisions or Spend. `hop` is its title. Nothing at all when the call has no evidence. */
 export function evidenceButtons(items, hop) {

@@ -17,7 +17,7 @@ Probe = Callable[[], Awaitable[None]]       # returns when the prerequisite hold
 class Readiness:
     def __init__(self, probes: dict[str, Probe]) -> None:
         self._probes = probes
-        self._reasons: dict[str, str | None] = {name: "not checked yet" for name in probes}
+        self._reasons: dict[str, str | None] = dict.fromkeys(probes, "not checked yet")
 
     @property
     def ready(self) -> set[str]:

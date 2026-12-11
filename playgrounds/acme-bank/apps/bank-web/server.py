@@ -7,6 +7,7 @@ one place a token is shown is the Tokens drawer, to the user it belongs to, when
 import asyncio
 import contextlib
 import logging
+import os
 import time
 from pathlib import Path
 
@@ -40,6 +41,9 @@ from settings import ConfigError, Settings
 from sign_in import SignIns
 from teams import PROMPTS, TeamKeys, Teams
 from upstream import Clients, UpstreamError
+
+OIDC_CALLBACK_PATH = "/callback"
+SESSION_API_PATH = "/api/session"
 
 log = logging.getLogger("bank-web")
 
@@ -122,16 +126,16 @@ class Web:
         return {"persona": session.persona.id, "name": session.persona.name, "role": session.persona.role, "signed": signed}
 
     # -- page -------------------------------------------------------------------------------------------------------
-    async def health(self, request: Request) -> JSONResponse:
+    def health(self, _request: Request) -> JSONResponse:
         return JSONResponse({"status": "ok"})
 
-    async def config(self, request: Request) -> JSONResponse:
+    def config(self, _request: Request) -> JSONResponse:
         return JSONResponse({"gamma_url": self.settings.gamma_url, "pages": self.links.pages()})
 
-    async def commands(self, request: Request) -> JSONResponse:
+    def commands(self, _request: Request) -> JSONResponse:
         return JSONResponse({"groups": commands.describe(), "budget_calls": commands.BUDGET_CALLS})
 
-    async def personas(self, request: Request) -> JSONResponse:
+    def personas(self, _request: Request) -> JSONResponse:
         """The three people, with the demo user name and password of each: the login page of Access Management asks for the password (the user name is filled in)."""
         return JSONResponse([{**describe(p), "username": p.username, "password": self.settings.demo_password} for p in PERSONAS.values()])
 
@@ -223,11 +227,11 @@ class Web:
     # -- chat and money ---------------------------------------------------------------------------------------------
     async def ask_ace(self, request: Request) -> JSONResponse:
         session, body = self.signed_in(request), await self.body(request)
-        turn = await self.turn(request, session, self.text(body, "message"), self.gateway_on(body))
+        turn = await self.turn(session, self.text(body, "message"), self.gateway_on(body))
         # who answered: the session cookie is shared by the tabs of a browser, and another tab may have chosen somebody else
         return JSONResponse({**self.answers.turn(turn), "who": self.who(session)})
 
-    async def turn(self, request: Request, session: Session, message: str, gateway_on: bool) -> dict:
+    async def turn(self, session: Session, message: str, gateway_on: bool) -> dict:
         try:
             return await self.chat.turn(session, message, gateway_on)
         except UpstreamError as e:
@@ -263,7 +267,7 @@ class Web:
             return await self.without_token(request, command, persona)
         session.choose(persona)
         if command.kind == commands.CHAT:
-            found = self.answers.turn(await self.turn(request, session, command.message, not command.direct))
+            found = self.answers.turn(await self.turn(session, command.message, not command.direct))
         else:
             arguments = money.parse(command.transfer)
             token = await self.am.valid_token(session)
@@ -299,7 +303,7 @@ class Web:
         log.info("developer call %d in %d ms", result["status"], result["ms"])
         return JSONResponse({**self.answers.call(result, hops.developer(result)), "question": asked})
 
-    async def teams_list(self, request: Request) -> JSONResponse:
+    async def teams_list(self, _request: Request) -> JSONResponse:
         return JSONResponse({"teams": [{"id": team, "name": name} for team, name in TEAMS],
                              "spend": await self.teams.spend_link()})
 
@@ -338,13 +342,13 @@ class Web:
         return HTMLResponse((self.static / "follow.html").read_text(encoding="utf-8"))
 
     # -- presenter --------------------------------------------------------------------------------------------------
-    async def presenter_check(self, request: Request) -> JSONResponse:
+    async def presenter_check(self, _request: Request) -> JSONResponse:
         return JSONResponse(await self.presenter.check())
 
     async def presenter_warm_up(self, request: Request) -> JSONResponse:
         return JSONResponse(await self.presenter.warm_up(self.current(request)))
 
-    async def presenter_reset(self, request: Request) -> JSONResponse:
+    async def presenter_reset(self, _request: Request) -> JSONResponse:
         return JSONResponse(await self.presenter.reset())
 
     async def presenter_traffic(self, request: Request) -> JSONResponse:
@@ -373,7 +377,7 @@ def who_says(request: Request) -> dict:
     return {"who": web.who(web.current(request))}
 
 
-async def bad_request(request: Request, e: BadRequest) -> JSONResponse:
+def bad_request(request: Request, e: BadRequest) -> JSONResponse:
     return error(str(e), 400)
 
 
@@ -381,7 +385,7 @@ async def not_signed_in(request: Request, e: NotSignedIn) -> JSONResponse:
     return JSONResponse({"error": str(e), **who_says(request)}, status_code=401)
 
 
-async def http_error(request: Request, e: HTTPException) -> JSONResponse:
+def http_error(request: Request, e: HTTPException) -> JSONResponse:
     """An unknown path or method is a JSON error like the others, not the framework's text."""
     return error(e.detail, e.status_code)
 
@@ -405,15 +409,15 @@ def build_app(settings: Settings, clients: Clients | None = None, static_dir: Pa
         routes=[
             Route("/health", web.health, methods=["GET"]),
             Route("/login", web.login, methods=["GET"]),
-            Route("/callback", web.callback, methods=["GET"]),
+            Route(OIDC_CALLBACK_PATH, web.callback, methods=["GET"]),
             Route("/api/config", web.config, methods=["GET"]),
             Route("/api/personas", web.personas, methods=["GET"]),
             Route("/api/commands", web.commands, methods=["GET"]),
             Route("/api/commands/{command}/run", web.run_command, methods=["POST"]),
             Route("/api/evidence", web.find, methods=["GET"]),
-            Route("/api/session", web.session, methods=["GET"]),
-            Route("/api/session", web.choose, methods=["POST"]),
-            Route("/api/session", web.sign_out, methods=["DELETE"]),
+            Route(SESSION_API_PATH, web.session, methods=["GET"]),
+            Route(SESSION_API_PATH, web.choose, methods=["POST"]),
+            Route(SESSION_API_PATH, web.sign_out, methods=["DELETE"]),
             Route("/api/tokens", web.tokens, methods=["GET"]),
             Route("/api/token", web.token, methods=["POST"]),
             Route("/api/chat", web.ask_ace, methods=["POST"]),
@@ -442,8 +446,8 @@ class RedactedAccessLog(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
-        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str) and args[2].startswith("/callback"):
-            record.args = (*args[:2], "/callback", *args[3:])
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str) and args[2].startswith(OIDC_CALLBACK_PATH):
+            record.args = (*args[:2], OIDC_CALLBACK_PATH, *args[3:])
         return True
 
 
@@ -459,7 +463,7 @@ def main() -> None:
         settings = Settings.from_env()
     except ConfigError as e:
         raise SystemExit(f"bank-web: {e}") from e
-    uvicorn.run(build_app(settings), host="0.0.0.0", port=settings.http_port, log_level="info")
+    uvicorn.run(build_app(settings), host=(os.getenv("HTTP_HOST") or "127.0.0.1"), port=settings.http_port, log_level="info")
 
 
 if __name__ == "__main__":

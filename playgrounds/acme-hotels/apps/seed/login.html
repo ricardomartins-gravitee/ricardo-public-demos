@@ -31,12 +31,12 @@
 <body>
 <div class="container">
     <div class="header">
-        <img class="logo" th:src="${theme.logoUrl} ?: @{assets/images/gravitee-logo.svg}">
+        <img class="logo" alt="" th:src="${theme.logoUrl} ?: @{assets/images/gravitee-logo.svg}">
         <div class="title">
             <span th:text="#{login.title} + ' ' + ${client.name}"></span>
         </div>
         <div th:if="${allowRegister && !identifierFirstLoginEnabled}" class="header-description">
-            <label th:text="#{login.description} + ' '" />
+            <span th:text="#{login.description} + ' '"></span>
             <a th:href="${registerAction}" th:text="#{login.signup}" />
         </div>
     </div>
@@ -47,7 +47,7 @@
         <div id="guest-logins"></div>
     </div>
     <div class="section">
-        <form class="form" id="form" role="form" th:action="${action}" th:if="${!hideLoginForm}" method="post">
+        <form class="form" id="form" th:action="${action}" th:if="${!hideLoginForm}" method="post">
             <div class="form-field">
                 <input class="input-field" type="text" id="username" name="username"
                        th:placeholder="#{login.label.username}"
@@ -71,7 +71,7 @@
             <div class="checkbox" th:if="${rememberMeEnabled}">
                 <label for="rememberMe">
                     <input type="checkbox" id="rememberMe" name="rememberMe" th:checked="${param.rememberMe}"/>
-                    <span th:text="#{login.label.remember.me}"/>
+                    <span th:text="#{login.label.remember.me}">Remember me</span>
                 </label>
             </div>
 
@@ -126,7 +126,7 @@
         <a th:href="${authorizeUrls.get(socialProvider.getId())}"
            th:class="${socialProvider.getType()} != 'franceconnect' ? 'button social btn-' + ${socialProvider.getType()} : ''"
            th:each="socialProvider : ${socialProviders}">
-            <img th:if="${socialProvider.getType()} == 'franceconnect'" th:src="@{assets/images/FCboutons-10.svg}" height="70">
+            <img alt="Sign in with FranceConnect" th:if="${socialProvider.getType()} == 'franceconnect'" th:src="@{assets/images/FCboutons-10.svg}" height="70">
             <span th:if="${socialProvider.getType()} != 'franceconnect'" th:text="#{login.social.before} + ' ' + ${socialProvider.getName()}"></span>
         </a>
     </div>

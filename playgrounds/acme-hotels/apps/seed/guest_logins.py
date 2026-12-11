@@ -73,7 +73,10 @@ def main():
 
     def raw(method, path, body=None, bearer=None):
         headers = {"Authorization": f"Bearer {bearer}" if bearer else f"Basic {basic}", "Content-Type": "application/json"}
-        data = json.dumps(body).encode() if body is not None else (b"" if method == "POST" else None)
+        if body is not None:
+            data = json.dumps(body).encode()
+        else:
+            data = b"" if method == "POST" else None
         request = urllib.request.Request(base + path, data=data, headers=headers, method=method)
         try:
             with urllib.request.urlopen(request, timeout=30) as response:

@@ -33,7 +33,7 @@ const LANES = {
 };
 
 function pathOf(url) {
-  try { return new URL(url).pathname; } catch (error) { return url; }
+  try { return new URL(url).pathname; } catch { return url; }
 }
 
 function wait(ms) {
@@ -97,13 +97,13 @@ function shortBody(body) {
     if (typeof data.count === "number") return data.count + (data.count === 1 ? " service" : " services");
     if (data.message) return String(data.message);
     if (data.error) return String(data.error);
-  } catch (error) { /* plain text */ }
+  } catch { /* A backend can return plain text rather than JSON. */ }
   return text.length > 64 ? text.slice(0, 64) + "…" : text;
 }
 
-function pretty(body) {
-  const text = body || "";
-  try { return JSON.stringify(JSON.parse(text), null, 2); } catch (error) { return text; }
+function pretty(body = "") {
+  const text = body ?? "";
+  try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; }
 }
 
 function headerLines(headers) {
@@ -122,16 +122,15 @@ function openModal(title, blocks) {
     body.textContent = block.text;
     modalBody.append(heading, body);
   });
-  modal.hidden = false;
+  if (!modal.open) modal.showModal();
 }
 
 function closeModal() {
-  modal.hidden = true;
+  modal.close();
 }
 
 modal.addEventListener("click", (event) => { if (event.target === modal) closeModal(); });
 document.querySelector("#modal-close").addEventListener("click", closeModal);
-document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeModal(); });
 
 function graviteeLines(log) {
   const lines = [];
@@ -146,7 +145,7 @@ function graviteeLines(log) {
 }
 
 function graviteeNote(payload) {
-  const accepted = payload.trace && payload.trace.apiAnswered;
+  const accepted = payload.trace?.apiAnswered;
   const fallback = accepted ? "Accepted" : "Rejected";
   const log = payload.gravitee;
   if (!log) return fallback;
@@ -162,8 +161,7 @@ function detailBlocks(payload, note, includeLog) {
   blocks.push({
     label: "Request",
     text: payload.request.method + " " + payload.request.url + "\n\n" + headerLines(payload.request.headers),
-  });
-  blocks.push({
+  }, {
     label: "Response",
     text: payload.status + " · " + payload.elapsed + " ms\n\n" + headerLines(payload.responseHeaders) + "\n\n" + pretty(payload.body),
   });
@@ -198,6 +196,14 @@ function edges(item, origin) {
   };
 }
 
+function ends(pair, origin) {
+  const from = edges(pair.from, origin);
+  const to = edges(pair.to, origin);
+  if (pair.way === "down") return [from.midX, from.bottom, to.midX, to.top, colorOf(pair.kind), colorOf(pair.kind)];
+  if (pair.way === "back") return [from.left, from.midY, to.right, to.midY, colorOf(pair.fromKind), colorOf(pair.toKind)];
+  return [from.right, from.midY, to.left, to.midY, colorOf(pair.fromKind), colorOf(pair.toKind)];
+}
+
 function connect(stage, pairs) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
@@ -221,13 +227,6 @@ function connect(stage, pairs) {
 
   let shown = 0;
   let animateFrom = 0;
-  function ends(pair, origin) {
-    const from = edges(pair.from, origin);
-    const to = edges(pair.to, origin);
-    if (pair.way === "down") return [from.midX, from.bottom, to.midX, to.top, colorOf(pair.kind), colorOf(pair.kind)];
-    if (pair.way === "back") return [from.left, from.midY, to.right, to.midY, colorOf(pair.fromKind), colorOf(pair.toKind)];
-    return [from.right, from.midY, to.left, to.midY, colorOf(pair.fromKind), colorOf(pair.toKind)];
-  }
   function paint(animate) {
     const origin = stage.getBoundingClientRect();
     const visible = pairs.slice(0, shown);
@@ -360,7 +359,8 @@ function responseCard(kind, payload) {
   const good = payload.status >= 200 && payload.status < 300;
   const tone = good ? "good" : "bad";
   const css = kind === "gravitee" ? "gateway" : kind;
-  const name = kind === "gravitee" ? "Gravitee" : kind === "api" ? "API" : "Client";
+  const serviceName = kind === "api" ? "API" : "Client";
+  const name = kind === "gravitee" ? "Gravitee" : serviceName;
   const box = card(css + " " + tone, "response", String(payload.status), shortBody(payload.body), () => openModal(name + " · response", detailBlocks(payload, "This response came back.", kind === "gravitee")));
   if (kind === "gravitee") box.dataset.kind = "gravitee";
   return box;
@@ -394,11 +394,46 @@ function placeFlight(stage, pair, node) {
   const from = edges(pair.from, origin);
   const to = edges(pair.to, origin);
   const down = pair.way === "down";
-  const x = down ? from.midX : (pair.way === "back" ? (from.left + to.right) / 2 : (from.right + to.left) / 2);
+  const horizontalMidpoint = pair.way === "back" ? (from.left + to.right) / 2 : (from.right + to.left) / 2;
+  const x = down ? from.midX : horizontalMidpoint;
   const y = down ? (from.bottom + to.top) / 2 : from.midY;
   node.classList.toggle("down", down);
   node.style.left = x + "px";
   node.style.top = y + "px";
+}
+
+function reveal(item) { item.classList.remove("held"); }
+
+function flightFor(stage, payload) {
+  let flight = null;
+  let flightKind = "";
+  function show(pair, kind) {
+    if (flight && flightKind !== kind) {
+      flight.remove();
+      flight = null;
+    }
+    flightKind = kind;
+    if (!flight) {
+      flight = document.createElement("div");
+      flight.className = "flight";
+      fillFlight(flight, payload, kind);
+      placeFlight(stage, pair, flight);
+      stage.append(flight);
+      return;
+    }
+    fillFlight(flight, payload, kind);
+    placeFlight(stage, pair, flight);
+  }
+  async function dismiss() {
+    if (!flight) return true;
+    const node = flight;
+    flight = null;
+    node.classList.add("leaving");
+    await wait(280);
+    node.remove();
+    return generation === drawing;
+  }
+  return { show, dismiss };
 }
 
 async function draw(payload, replay) {
@@ -443,74 +478,35 @@ async function draw(payload, replay) {
     sequence.append(summary(payload));
     return true;
   }
-  const boxes = requests.concat(responses);
-  let flight = null;
-  let flightKind = "";
-  function showFlight(pair, kind) {
-    if (flight && flightKind !== kind) {
-      flight.remove();
-      flight = null;
-    }
-    flightKind = kind;
-    if (!flight) {
-      flight = document.createElement("div");
-      flight.className = "flight";
-      fillFlight(flight, payload, kind);
-      placeFlight(stage, pair, flight);
-      stage.append(flight);
-      return;
-    }
-    fillFlight(flight, payload, kind);
-    placeFlight(stage, pair, flight);
-  }
-  async function dismissFlight() {
-    if (!flight) return true;
-    const node = flight;
-    flight = null;
-    node.classList.add("leaving");
-    await wait(280);
-    node.remove();
-    return generation === drawing;
-  }
-  if (!slowDraw) {
-    setShown(pairs.length, 0);
-    const outbound = pairs.find((pair) => pair.way === "forward") || pairs[0];
-    const inbound = pairs.find((pair) => pair.way === "down") || pairs[pairs.length - 1];
-    if (outbound) showFlight(outbound, "request");
-    if (!await step(800)) return false;
-    if (inbound) showFlight(inbound, "response");
-    if (!await step(800)) return false;
-    if (!await dismissFlight()) return false;
-    sequence.append(summary(payload));
-    return true;
-  }
-  boxes.forEach((item) => item.classList.add("held"));
-  let cursor = 0;
-  function reveal(item) { item.classList.remove("held"); }
-  reveal(requests[0]);
-  for (let index = 0; index < last; index += 1) {
-    if (!await step()) return false;
-    cursor += 1;
-    setShown(cursor, cursor - 1);
-    reveal(requests[index + 1]);
-    showFlight(pairs[cursor - 1], "request");
-  }
-  if (!await step()) return false;
-  cursor += 1;
-  setShown(cursor, cursor - 1);
-  reveal(responses[last]);
-  showFlight(pairs[cursor - 1], "response");
-  for (let index = last - 1; index >= 0; index -= 1) {
-    if (!await step()) return false;
-    cursor += 1;
-    setShown(cursor, cursor - 1);
-    reveal(responses[index]);
-    showFlight(pairs[cursor - 1], "response");
-  }
-  if (!await step()) return false;
-  if (!await dismissFlight()) return false;
+  const { show, dismiss } = flightFor(stage, payload);
+  const played = slowDraw
+    ? await revealPairs(pairs, requests, responses, setShown, show)
+    : await moveBetweenEnds(pairs, setShown, show);
+  if (!played || !await dismiss()) return false;
   sequence.append(summary(payload));
   return true;
+}
+
+async function moveBetweenEnds(pairs, setShown, show) {
+  setShown(pairs.length, 0);
+  const outbound = pairs.find((pair) => pair.way === "forward") || pairs[0];
+  const inbound = pairs.find((pair) => pair.way === "down") || pairs.at(-1);
+  if (outbound) show(outbound, "request");
+  if (!await step(800)) return false;
+  if (inbound) show(inbound, "response");
+  return step(800);
+}
+
+async function revealPairs(pairs, requests, responses, setShown, show) {
+  requests.concat(responses).forEach((item) => item.classList.add("held"));
+  reveal(requests[0]);
+  for (const [index, pair] of pairs.entries()) {
+    if (!await step()) return false;
+    setShown(index + 1, index);
+    reveal(pair.to);
+    show(pair, pair.way === "forward" ? "request" : "response");
+  }
+  return step();
 }
 
 const STEP = 1400;
@@ -561,7 +557,7 @@ function renderDetail(entry) {
     networkDetail.append(heading, pre);
   }
   block("URL", entry.url);
-  const logged = graviteeLines(entry.payload && entry.payload.gravitee);
+  const logged = graviteeLines(entry.payload?.gravitee);
   if (logged.length) block("Gravitee log", logged.join("\n"));
   block("Request headers", headerLines(entry.requestHeaders));
   block("Response headers", headerLines(entry.responseHeaders));
@@ -578,7 +574,7 @@ function renderNetwork() {
   const origin = entries[0].started;
   const span = Math.max(...entries.map((entry) => entry.started + entry.elapsed)) - origin || 1;
   networkScale.textContent = clock(span);
-  const chosen = entries.find((entry) => entry.id === selectedEntry) || entries[entries.length - 1];
+  const chosen = entries.find((entry) => entry.id === selectedEntry) || entries.at(-1);
   selectedEntry = chosen.id;
   entries.forEach((entry) => {
     const row = document.createElement("button");
@@ -670,18 +666,18 @@ function refreshGravitee(payload) {
     if (stage._repaint) stage._repaint();
   }
   const entry = entries.find((item) => item.payload === payload);
-  if (entry && entry.id === selectedEntry) renderDetail(entry);
+  if (entry?.id === selectedEntry) renderDetail(entry);
 }
 
 function watchGravitee(payload) {
-  if (!payload.trace || payload.trace.participants.indexOf("gravitee") === -1) return;
+  if (!payload.trace?.participants.includes("gravitee")) return;
   const requestId = headerValue(payload.responseHeaders, "x-gravitee-request-id");
   if (!requestId) return;
   const path = pathOf(payload.request.url);
   fetch("/api/gravitee?requestId=" + encodeURIComponent(requestId) + "&path=" + encodeURIComponent(path))
     .then((response) => response.json())
     .then((body) => {
-      if (!body || !body.log) return;
+      if (!body?.log) return;
       payload.gravitee = body.log;
       refreshGravitee(payload);
     })
@@ -705,7 +701,7 @@ function remember(payload, started, call) {
     body: payload.body,
     payload,
   });
-  selectedEntry = entries[entries.length - 1].id;
+  selectedEntry = entries.at(-1).id;
   renderNetwork();
   renderHistory();
 }
@@ -831,4 +827,4 @@ async function load() {
   }
 }
 
-load();
+await load();

@@ -15,6 +15,9 @@ from dotenv import load_dotenv
 from agent.api_key import with_api_key
 from agent.logger import get_mcp_logger
 
+UNKNOWN_TOOL = "unknown tool"
+CALL_TOOL = "tools/call"
+
 load_dotenv()
 logger = get_mcp_logger(__name__)
 
@@ -48,7 +51,7 @@ def _missing_tool(status: int, body: str) -> bool:
     retry on the same server cancels the call before the next server runs.
     """
     lowered = body.lower()
-    if "tool not found" in lowered or "unknown tool" in lowered:
+    if "tool not found" in lowered or UNKNOWN_TOOL in lowered:
         return True
     compact = "".join(lowered.split())
     return status == 500 and '"message":"internalservererror"' in compact
@@ -146,70 +149,68 @@ class MCPClient:
         logger.warning(f"Reconnecting to {self.mcp_http_url}…")
         try:
             await self.exit_stack.aclose()
-        except BaseException:
-            pass
+        except Exception as error:
+            logger.warning("Previous MCP session did not close cleanly: %s", error)
         self.exit_stack = AsyncExitStack()
         self.session = None
         self.is_connected = False
         await self.connect(max_retries=3)
 
+    async def _direct(self, method, params, headers, timeout):
+        """Read a complete JSON or SSE reply before interpreting the JSON-RPC result."""
+        request = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
+        headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", **headers}
+        async with httpx.AsyncClient(timeout=httpx.Timeout(timeout)) as client:
+            async with client.stream("POST", self.mcp_http_url.rstrip('/'), json=request, headers=headers) as response:
+                if response.status_code in (401, 403):
+                    raise ToolError(f"HTTP {response.status_code}", response.status_code)
+                body = (await response.aread()).decode("utf-8", errors="replace")
+                result = self._reply(method, response.status_code, response.headers.get("content-type", ""), body)
+                return result, dict(response.headers)
+
+    @staticmethod
+    def _reply(method, status, content_type, body):
+        if status != 200:
+            if method == CALL_TOOL and _missing_tool(status, body):
+                raise ToolError(UNKNOWN_TOOL, status)
+            raise RuntimeError(f"HTTP {status}")
+        data = _parse_sse_response(body) if "text/event-stream" in content_type else json.loads(body)
+        if not isinstance(data, dict):
+            raise RuntimeError("No JSON-RPC result")
+        if "error" not in data:
+            return data.get("result", {})
+        message = data["error"].get("message", "Unknown error")
+        if method == CALL_TOOL and _missing_tool(status, message):
+            raise ToolError(UNKNOWN_TOOL)
+        raise RuntimeError(message)
+
+    def _connected_session(self):
+        if not self.session or not self.is_connected:
+            raise RuntimeError("Not connected")
+        return self.session
+
     async def list_tools(self, extra_headers: Optional[Dict[str, str]] = None) -> List[Dict[str, Any]]:
         """List tools with auth headers via direct HTTP, or MCP session as fallback."""
-        # Direct HTTP path — handles both JSON and SSE responses
         if HAS_HTTPX and extra_headers:
             try:
-                async with httpx.AsyncClient() as client:
-                    mcp_request = {
-                        "jsonrpc": "2.0", "id": 1,
-                        "method": "tools/list",
-                        "params": {},
-                    }
-                    request_headers = {
-                        "Content-Type": "application/json",
-                        "Accept": "application/json, text/event-stream",
-                    }
-                    request_headers.update(extra_headers)
-
-                    async with client.stream(
-                        "POST", self.mcp_http_url.rstrip('/'),
-                        json=mcp_request, headers=request_headers, timeout=30.0,
-                    ) as response:
-                        if response.status_code in (401, 403):
-                            raise ToolError(f"HTTP {response.status_code}", response.status_code)
-                        if response.status_code != 200:
-                            raise RuntimeError(f"HTTP {response.status_code}")
-
-                        content_type = response.headers.get("content-type", "")
-                        body = await response.aread()
-                        body_text = body.decode("utf-8")
-
-                        if "text/event-stream" in content_type:
-                            data = _parse_sse_response(body_text)
-                            if not data:
-                                raise RuntimeError("No JSON-RPC result in SSE stream")
-                        else:
-                            data = json.loads(body_text)
-
-                        if "error" in data:
-                            raise RuntimeError(data["error"].get("message", "Unknown error"))
-                        tools = data.get("result", {}).get("tools", [])
-                        return [{
-                            "type": "function",
-                            "function": {
-                                "name": t["name"],
-                                "description": t.get("description", ""),
-                                "parameters": t.get("inputSchema", {}),
-                            },
-                        } for t in tools]
-            except Exception as e:
-                logger.warning(f"Direct HTTP list_tools failed, falling back to session: {e}")
+                result, _ = await self._direct("tools/list", {}, extra_headers, 30.0)
+                return [{
+                    "type": "function",
+                    "function": {
+                        "name": tool["name"],
+                        "description": tool.get("description", ""),
+                        "parameters": tool.get("inputSchema", {}),
+                    },
+                } for tool in result.get("tools", [])]
+            except ToolError:
+                raise
+            except (httpx.HTTPError, RuntimeError, ValueError) as error:
+                logger.warning("Direct HTTP list_tools failed, falling back to session: %s", error)
 
         # MCP session fallback with auto-reconnect
         for attempt in range(2):
             try:
-                if not self.session or not self.is_connected:
-                    raise RuntimeError("Not connected")
-                tools_response = await self.session.list_tools()
+                tools_response = await self._connected_session().list_tools()
                 return [{
                     "type": "function",
                     "function": {
@@ -218,7 +219,7 @@ class MCPClient:
                         "parameters": tool.inputSchema,
                     },
                 } for tool in tools_response.tools]
-            except BaseException as e:
+            except Exception as e:
                 if attempt == 0:
                     logger.warning(f"list_tools failed ({type(e).__name__}: {e}), reconnecting…")
                     await self.reconnect()
@@ -230,83 +231,41 @@ class MCPClient:
         """Call a tool via direct HTTP (with headers) or MCP session (with auto-reconnect)."""
         logger.info(f"Calling tool: {tool_name}")
 
-        # Direct HTTP path — stateless, handles both JSON and SSE responses
         if HAS_HTTPX and extra_headers:
             try:
-                async with httpx.AsyncClient() as client:
-                    mcp_request = {
-                        "jsonrpc": "2.0", "id": 1,
-                        "method": "tools/call",
-                        "params": {"name": tool_name, "arguments": arguments},
-                    }
-                    request_headers = {
-                        "Content-Type": "application/json",
-                        "Accept": "application/json, text/event-stream",
-                    }
-                    request_headers.update(extra_headers)
+                return await self._direct(CALL_TOOL, {"name": tool_name, "arguments": arguments}, extra_headers, 60.0)
+            except ToolError:
+                raise
+            except (httpx.HTTPError, RuntimeError, ValueError) as error:
+                logger.warning("Direct HTTP failed, falling back to session: %s", error)
 
-                    # Stream the response to handle SSE (Streamable HTTP MCP)
-                    async with client.stream(
-                        "POST", self.mcp_http_url.rstrip('/'),
-                        json=mcp_request, headers=request_headers, timeout=60.0,
-                    ) as response:
-                        if response.status_code in (401, 403):
-                            raise ToolError(f"HTTP {response.status_code}", response.status_code)
-                        if response.status_code != 200:
-                            err_body = (await response.aread()).decode("utf-8", errors="replace")
-                            if _missing_tool(response.status_code, err_body):
-                                logger.info(f"Tool {tool_name} is not on {self.mcp_http_url}")
-                                raise ToolError("unknown tool", response.status_code)
-                            raise RuntimeError(f"HTTP {response.status_code}")
+        return await self._call_via_session(tool_name, arguments)
 
-                        content_type = response.headers.get("content-type", "")
-                        body = await response.aread()
-                        body_text = body.decode("utf-8")
-
-                        if "text/event-stream" in content_type:
-                            data = _parse_sse_response(body_text)
-                            if not data:
-                                raise RuntimeError("No JSON-RPC result in SSE stream")
-                        else:
-                            data = json.loads(body_text)
-
-                        if "error" in data:
-                            message = data["error"].get("message", "Unknown error")
-                            if _missing_tool(200, message):
-                                logger.info(f"Tool {tool_name} is not on {self.mcp_http_url}")
-                                raise ToolError("unknown tool")
-                            raise RuntimeError(message)
-                        return data.get("result", {}), dict(response.headers)
+    async def _call_via_session(self, tool_name, arguments):
+        """Call through the connected MCP session, which supports elicitation callbacks."""
+        for attempt in range(2):
+            try:
+                result = await self._connected_session().call_tool(tool_name, arguments)
+                return self._session_result(result), {}
             except ToolError:
                 raise
             except Exception as e:
-                logger.warning(f"Direct HTTP failed, falling back to session: {e}")
-
-        # MCP session path (supports elicitation callbacks), with auto-reconnect
-        for attempt in range(2):
-            try:
-                if not self.session or not self.is_connected:
-                    raise RuntimeError("Not connected")
-                result = await self.session.call_tool(tool_name, arguments)
-                result_dict = {
-                    "content": [
-                        {"type": c.type, "text": c.text if hasattr(c, 'text') else str(c)}
-                        for c in result.content
-                    ] if result.content else [],
-                    "isError": result.isError if hasattr(result, 'isError') else False,
-                }
-                return result_dict, {}
-            except ToolError:
-                raise
-            except BaseException as e:
                 if _missing_tool(0, str(e)):
                     logger.info(f"Tool {tool_name} is not on {self.mcp_http_url}")
-                    raise ToolError("unknown tool") from e
+                    raise ToolError(UNKNOWN_TOOL) from e
                 if attempt == 0:
                     logger.warning(f"call_tool session failed ({type(e).__name__}: {e}), reconnecting…")
                     await self.reconnect()
                 else:
                     raise RuntimeError(f"call_tool failed after reconnect: {e}") from e
+
+    @staticmethod
+    def _session_result(result):
+        content = [
+            {"type": item.type, "text": item.text if hasattr(item, "text") else str(item)}
+            for item in result.content or ()
+        ]
+        return {"content": content, "isError": getattr(result, "isError", False)}
 
     async def cleanup(self):
         try:
@@ -329,7 +288,10 @@ class MCPMultiClient:
         else:
             urls_str = None
 
-        self.mcp_urls = [u.strip() for u in urls_str.split(',')] if urls_str else (mcp_urls if isinstance(mcp_urls, list) else [])
+        if urls_str:
+            self.mcp_urls = [url.strip() for url in urls_str.split(',')]
+        else:
+            self.mcp_urls = mcp_urls if isinstance(mcp_urls, list) else []
         self.clients: Dict[str, MCPClient] = {}
         self.retry_interval = retry_interval
         self._elicitation_callback = elicitation_callback
@@ -341,7 +303,7 @@ class MCPMultiClient:
             try:
                 await asyncio.wait_for(client.connect(max_retries=max_retries), timeout=connection_timeout)
                 self.clients[url] = client
-            except (asyncio.TimeoutError, asyncio.CancelledError, Exception) as e:
+            except (asyncio.CancelledError, Exception) as e:
                 logger.error(f"Failed to connect to {url}: {e}")
                 try:
                     await client.cleanup()
@@ -368,7 +330,7 @@ class MCPMultiClient:
             try:
                 return await client.call_tool(tool_name, arguments, extra_headers)
             except ToolError as e:
-                if "unknown tool" in str(e).lower():
+                if UNKNOWN_TOOL in str(e).lower():
                     last_error = e
                     continue
                 raise

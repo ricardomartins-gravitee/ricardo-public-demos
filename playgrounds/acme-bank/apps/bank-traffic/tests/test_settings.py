@@ -11,11 +11,11 @@ class FromEnvironment(unittest.TestCase):
     def test_what_the_compose_file_sets_is_enough(self):
         settings = Settings.from_env(ENV)
         self.assertEqual((settings.gateway_url, settings.llm_url, settings.mcp_url, settings.ace_url),
-                         ("http://gateway", "http://gateway/acme-bank/llm", "http://gateway/acme-bank/mcp",
-                          "http://gateway/acme-bank/ace/"))
+                         ("https://gateway", "https://gateway/acme-bank/llm", "https://gateway/acme-bank/mcp",
+                          "https://gateway/acme-bank/ace/"))
         self.assertEqual((settings.rate, settings.enabled, settings.port, settings.workspace_name),
                          (1.0, True, 8000, "ACME Bank Teams"))
-        self.assertEqual((settings.org, settings.env, settings.gamma_url), ("DEFAULT", "DEFAULT", "http://apim"))
+        self.assertEqual((settings.org, settings.env, settings.gamma_url), ("DEFAULT", "DEFAULT", "https://apim"))
         self.assertEqual(settings.apim_login, ("admin", "admin"))
 
     def test_the_cast_signs_in_with_the_generators_own_client(self):
@@ -24,19 +24,25 @@ class FromEnvironment(unittest.TestCase):
         self.assertEqual(Settings.from_env({**ENV, "TRAFFIC_CLIENT_ID": "other"}).client_id, "other")
 
     def test_the_addresses_of_the_three_proxies_can_be_given(self):
-        urls = {"LLM_URL": "http://x/llm/", "MCP_URL": "http://x/mcp/", "ACE_URL": "http://x/ace"}
+        urls = {"LLM_URL": "https://x/llm/", "MCP_URL": "https://x/mcp/", "ACE_URL": "https://x/ace"}
         settings = Settings.from_env({**ENV, **urls})
         self.assertEqual((settings.llm_url, settings.mcp_url, settings.ace_url),
-                         ("http://x/llm", "http://x/mcp", "http://x/ace/"))
+                         ("https://x/llm", "https://x/mcp", "https://x/ace/"))
 
     def test_a_token_replaces_the_login_for_the_management_api(self):
         env = {k: v for k, v in ENV.items() if not k.startswith("APIM_U") and k != "APIM_PASSWORD"}
-        settings = Settings.from_env({**env, "APIM_TOKEN": "t", "AIM_GAMMA_URL": "http://gamma/"})
-        self.assertEqual((settings.apim_token, settings.apim_login, settings.gamma_url), ("t", None, "http://gamma"))
+        settings = Settings.from_env({**env, "APIM_TOKEN": "t", "AIM_GAMMA_URL": "https://gamma/"})
+        self.assertEqual((settings.apim_token, settings.apim_login, settings.gamma_url), ("t", None, "https://gamma"))
+
+    def test_remote_cleartext_is_refused_and_local_gateway_is_allowed(self):
+        with self.assertRaisesRegex(ConfigError, "GATEWAY_URL must be a valid HTTPS URL"):
+            Settings.from_env({**ENV, "GATEWAY_URL": "http://example.test"})
+        local = Settings.from_env({**ENV, "GATEWAY_URL": "http://apim-gateway:8082"})
+        self.assertEqual(local.llm_url, "http://apim-gateway:8082/acme-bank/llm")
 
     def test_what_is_missing_is_said_all_at_once(self):
         with self.assertRaises(ConfigError) as caught:
-            Settings.from_env({"GATEWAY_URL": "http://gateway"})
+            Settings.from_env({"GATEWAY_URL": "https://gateway"})
         self.assertEqual(str(caught.exception), "not set: BANK_DEMO_PASSWORD, TRAFFIC_CLIENT_SECRET, TRAFFIC_LLM_API_KEY, "
                                                 "APIM_TOKEN, or APIM_USERNAME and APIM_PASSWORD")
 
@@ -63,6 +69,19 @@ class FromEnvironment(unittest.TestCase):
 
 
 class Start(unittest.TestCase):
+    def test_the_listener_requires_an_explicit_setting_to_bind_beyond_loopback(self):
+        for settings, host in (({}, "127.0.0.1"), ({"HTTP_HOST": ""}, "127.0.0.1"), ({"HTTP_HOST": "0.0.0.0"}, "0.0.0.0")):
+            with (
+                self.subTest(settings=settings),
+                mock.patch.dict("os.environ", {**ENV, **settings}, clear=True),
+                mock.patch.object(server, "assemble", return_value=(mock.sentinel.runner, mock.sentinel.close)),
+                mock.patch.object(server, "build_app"),
+                mock.patch.object(server, "logging"),
+                mock.patch.object(server.uvicorn, "run") as serve,
+            ):
+                server.main()
+            self.assertEqual(serve.call_args.kwargs["host"], host)
+
     def test_a_container_without_its_secrets_stops_and_says_which(self):
         with mock.patch.dict("os.environ", {}, clear=True), self.assertRaises(SystemExit) as stopped:
             server.main()

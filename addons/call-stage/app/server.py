@@ -17,10 +17,12 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+JSON_MEDIA_TYPE = "application/json"
+
 HERE = Path(__file__).resolve().parent
 CALLS_FILE = Path(os.environ.get("CALLS_FILE", HERE / "calls.json"))
 PORT = int(os.environ.get("HTTP_PORT", "8080"))
-SETTING = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+SETTING = re.compile(r"\$\{([A-Za-z_]\w*)\}", flags=re.ASCII)
 SECRET = re.compile(r"key|token|secret|password|authorization", re.I)
 REQUEST_ID = re.compile(r"^[A-Za-z0-9-]{8,80}$")
 API_ID = re.compile(r"^[A-Za-z0-9-]+$")
@@ -67,29 +69,33 @@ def load_calls(environ=None):
     for call in spec["calls"]:
         if not isinstance(call, dict) or not call.get("id") or not call.get("url"):
             raise ValueError("Each call needs an id and a url")
-        url, missing = substitute(str(call["url"]), environ)
-        headers, header_gaps = {}, []
-        for name, value in (call.get("headers") or {}).items():
-            filled, gaps = substitute(str(value), environ)
-            headers[str(name)] = filled
-            header_gaps.extend(gaps)
-        token, token_gaps = read_token(call.get("token"), environ)
-        ready.append({
-            "id": str(call["id"]),
-            "name": str(call.get("name") or call["id"]),
-            "method": str(call.get("method") or "GET").upper(),
-            "url": url,
-            "show": str(call.get("show") or url),
-            "headers": headers,
-            "keyHeader": call.get("keyHeader") or "",
-            "keyFrom": str(call.get("keyFrom") or ""),
-            "token": token,
-            "group": str(call.get("group") or ""),
-            "panel": str(call.get("panel") or ""),
-            "hint": str(call.get("hint") or ""),
-            "missing": missing + header_gaps + token_gaps,
-        })
+        ready.append(resolve_call(call, environ))
     return {"title": str(spec.get("title") or "Call stage"), "calls": ready}
+
+
+def resolve_call(call, environ):
+    url, missing = substitute(str(call["url"]), environ)
+    headers, header_gaps = {}, []
+    for name, value in (call.get("headers") or {}).items():
+        filled, gaps = substitute(str(value), environ)
+        headers[str(name)] = filled
+        header_gaps.extend(gaps)
+    token, token_gaps = read_token(call.get("token"), environ)
+    return {
+        "id": str(call["id"]),
+        "name": str(call.get("name") or call["id"]),
+        "method": str(call.get("method") or "GET").upper(),
+        "url": url,
+        "show": str(call.get("show") or url),
+        "headers": headers,
+        "keyHeader": call.get("keyHeader") or "",
+        "keyFrom": str(call.get("keyFrom") or ""),
+        "token": token,
+        "group": str(call.get("group") or ""),
+        "panel": str(call.get("panel") or ""),
+        "hint": str(call.get("hint") or ""),
+        "missing": missing + header_gaps + token_gaps,
+    }
 
 
 def read_token(spec, environ):
@@ -118,7 +124,7 @@ def access_token(token):
         headers={
             "Authorization": "Basic " + base64.b64encode(
                 f"{token['clientId']}:{token['clientSecret']}".encode()).decode("ascii"),
-            "Accept": "application/json",
+            "Accept": JSON_MEDIA_TYPE,
             "Content-Type": "application/x-www-form-urlencoded",
         })
     try:
@@ -183,13 +189,13 @@ def _authorization(settings):
 
 
 def _http_json(url, authorization):
-    request = urllib.request.Request(url, headers={"Authorization": authorization, "Accept": "application/json"})
+    request = urllib.request.Request(url, headers={"Authorization": authorization, "Accept": JSON_MEDIA_TYPE})
     try:
         with urllib.request.urlopen(request, timeout=8) as response:
             return response.status, json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         return error.code, {}
-    except (urllib.error.URLError, json.JSONDecodeError, TimeoutError, ValueError):
+    except (urllib.error.URLError, TimeoutError, ValueError):
         return 0, {}
 
 
@@ -203,13 +209,14 @@ def _covers(prefix, path):
 
 def match_api(apis, path):
     """The API whose listener path is the longest prefix of this request path."""
+    listeners = ((api, listener) for api in apis or [] for listener in api.get("listeners") or [])
     best, best_len = None, -1
-    for api in apis or []:
-        for listener in api.get("listeners") or []:
-            for item in listener.get("paths") or []:
-                prefix = str((item or {}).get("path") or "")
-                if _covers(prefix, path) and len(prefix.strip("/")) > best_len:
-                    best, best_len = api, len(prefix.strip("/"))
+    for api, listener in listeners:
+        for item in listener.get("paths") or []:
+            prefix = str((item or {}).get("path") or "")
+            length = len(prefix.strip("/"))
+            if length > best_len and _covers(prefix, path):
+                best, best_len = api, length
     return best
 
 
@@ -265,7 +272,10 @@ def gravitee_log(settings, request_id, path, opener=None, now_ms=None, sleep=tim
         f"{settings['url']}/management/v2/organizations/{urllib.parse.quote(settings['org'])}"
         f"/environments/{urllib.parse.quote(settings['env'])}/apis/{api_id}/logs"
     )
-    authorization = _authorization(settings)
+    return _poll_gravitee_log(base, _authorization(settings), request_id, opener, now_ms, sleep, attempts, pause)
+
+
+def _poll_gravitee_log(base, authorization, request_id, opener, now_ms, sleep, attempts, pause):
     for attempt in range(attempts):
         window = urllib.parse.urlencode({"from": now_ms - 120_000, "to": now_ms + 60_000, "page": 1, "perPage": 20})
         status, body = opener(f"{base}?{window}", authorization)
@@ -280,7 +290,7 @@ def gravitee_log(settings, request_id, path, opener=None, now_ms=None, sleep=tim
     return None
 
 
-def trace(status, body, response_headers):
+def trace(body, response_headers):
     """Who took part in this call, read from the response. Nothing here is chosen before the call runs.
 
     A Gravitee header means Gravitee was on the path. A JSON body means the API answered. A Gravitee
@@ -333,7 +343,7 @@ def perform(call, key):
         "truncated": len(body) > BODY_LIMIT,
         "request": {"method": call["method"], "url": call["show"], "headers": mask(headers)},
         "responseHeaders": response_headers,
-        "trace": trace(status, text, response_headers),
+        "trace": trace(text, response_headers),
     }
 
 
@@ -352,7 +362,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def _json(self, status, payload):
-        self._send(status, json.dumps(payload), "application/json")
+        self._send(status, json.dumps(payload), JSON_MEDIA_TYPE)
 
     def _file(self, name, content_type):
         path = HERE / name

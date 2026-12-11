@@ -70,7 +70,7 @@ export function renderCommands() {
   const now = signature();
   if (now === drawn && place().firstChild) return;
   drawn = now;
-  const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+  const focused = document.activeElement?.dataset?.key ?? null;
   const here = place();
   here.replaceChildren(collapsed() ? buildStrip() : build(!PHONE.matches));
   if (focused) {
@@ -148,12 +148,12 @@ async function startBankOver() {
    connection returns. */
 export async function loadCommands() {
   const response = await api('/api/commands');
-  if (!response.ok) {
-    state.commandsError = failure(response).text;
-  } else {
+  if (response.ok) {
     state.commandsError = '';
     state.groups = response.data.groups;
     state.budgetCalls = response.data.budget_calls;
+  } else {
+    state.commandsError = failure(response).text;
   }
   bus.emit('commands');
   return response.ok;
@@ -164,7 +164,7 @@ export function initCommands() {
   for (const event of ['running', 'busy']) bus.on(event, paint);
   PHONE.addEventListener('change', renderCommands);
   const again = () => { if (state.commandsError) loadCommands(); };
-  window.addEventListener('online', again);
+  globalThis.addEventListener('online', again);
   window.addEventListener('focus', again);
   renderCommands();
 }

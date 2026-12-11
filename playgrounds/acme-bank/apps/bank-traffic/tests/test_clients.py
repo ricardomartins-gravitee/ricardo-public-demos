@@ -162,7 +162,7 @@ class ChatsWithAce(unittest.IsolatedAsyncioTestCase):
             ace = Ace(settings(), tokens, httpx_transport)
             await ace.reachable("alice")
             card = platform.seen("/acme-bank/ace/.well-known")[-1]
-            self.assertTrue(card["who"] == "alice")
+            self.assertEqual(card["who"], "alice")
             platform.revoke_every_token()
             with self.assertRaisesRegex(PlatformError, "HTTP 401"):
                 await ace.reachable("alice")
@@ -171,7 +171,7 @@ class ChatsWithAce(unittest.IsolatedAsyncioTestCase):
 
 class Completions(unittest.IsolatedAsyncioTestCase):
     async def llm(self, platform):
-        return Llm("http://gateway/acme-bank/llm", TRAFFIC_KEY, platform.transports()[1])
+        return Llm("https://gateway/acme-bank/llm", TRAFFIC_KEY, platform.transports()[1])
 
     async def test_an_answer_with_its_tokens_and_the_rate_limit_headers(self):
         async with Platform() as platform:
@@ -223,7 +223,7 @@ class Completions(unittest.IsolatedAsyncioTestCase):
 
     async def test_a_wrong_key_is_a_401(self):
         async with Platform() as platform:
-            llm = Llm("http://gateway/acme-bank/llm", "wrong", platform.transports()[1])
+            llm = Llm("https://gateway/acme-bank/llm", "wrong", platform.transports()[1])
             self.assertEqual((await llm.models(), (await llm.chat("acme-chat", "hi")).status), (401, 401))
             await llm.aclose()
 

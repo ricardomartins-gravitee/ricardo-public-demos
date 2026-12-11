@@ -20,9 +20,9 @@ for (const id of ['theme', 'more', 'person-button', 'open-tokens']) page.ids[id]
 page.ids['person-menu'].hidden = true;
 page.ids.person.append(page.ids['person-button'], page.ids['person-menu']);
 page.ids['gamma-link'].tag = 'a';
-const control = h('div', { id: 'gateway', role: 'radiogroup' },
-  h('button', { type: 'button', role: 'radio', 'aria-checked': 'false', 'data-mode': 'off', class: 'gateway-option' }, 'Direct'),
-  h('button', { type: 'button', role: 'radio', 'aria-checked': 'true', 'data-mode': 'on', class: 'gateway-option' }, 'Through the Gravitee gateway'));
+const direct = Object.assign(h('input', { type: 'radio', name: 'gateway-route' }), { checked: false, value: 'off' });
+const through = Object.assign(h('input', { type: 'radio', name: 'gateway-route' }), { checked: true, value: 'on' });
+const control = h('div', { id: 'gateway', role: 'radiogroup' }, direct, through);
 page.body.append(control);
 store.state.personas = [{ id: 'alice', name: 'Alice Martin', role: 'customer' }, { id: 'tina', name: 'Tina Torres', role: 'teller' }];
 store.state.persona = store.state.personas[0];
@@ -116,24 +116,13 @@ test('the person is said once, in the head of the conversation: first name and r
   bus.emit('persona');
 });
 
-test('choosing the other route switches the control and the route', () => {
-  const [direct, through] = control.querySelectorAll('.gateway-option');
-  direct.click();
+test('choosing the other route updates the route in state', () => {
+  direct.checked = true;
+  through.checked = false;
+  direct.dispatchEvent(new Ev('change'));
   assert.equal(store.state.gateway, false);
-  assert.equal(direct.getAttribute('aria-checked'), 'true');
-  assert.equal(through.getAttribute('aria-checked'), 'false');
-  through.click();
-  assert.equal(store.state.gateway, true);
-});
-
-test('the arrows of the gateway control choose the other route and take the focus along', () => {
-  const [direct, through] = control.querySelectorAll('.gateway-option');
-  through.focus();
-  through.dispatchEvent(Object.assign(new Ev('keydown'), { key: 'ArrowLeft' }));
-  assert.equal(store.state.gateway, false);
-  assert.equal(page.focused(), direct);
-  assert.equal(direct.tabIndex, 0);
-  assert.equal(through.tabIndex, -1, 'one stop of the keyboard');
-  direct.dispatchEvent(Object.assign(new Ev('keydown'), { key: 'ArrowRight' }));
+  direct.checked = false;
+  through.checked = true;
+  through.dispatchEvent(new Ev('change'));
   assert.equal(store.state.gateway, true);
 });

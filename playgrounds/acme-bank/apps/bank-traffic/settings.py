@@ -2,6 +2,7 @@
 import os
 from dataclasses import dataclass
 from typing import Mapping
+from urllib.parse import urlsplit
 
 ON, OFF = ("on", "true", "yes", "1"), ("off", "false", "no", "0")
 RATE_RANGE = (0.1, 10.0)
@@ -9,6 +10,21 @@ RATE_RANGE = (0.1, 10.0)
 
 class ConfigError(Exception):
     """A setting is missing or wrong: the container says which and stops."""
+
+
+def _endpoint(value: str, setting: str, *services: str) -> str:
+    """Permit cleartext only for loopback and the named services on the Lab network."""
+    message = f"{setting} must be a valid HTTPS URL or use HTTP with an allowed local address"
+    try:
+        url = urlsplit(value)
+        port = url.port
+    except ValueError:
+        raise ConfigError(message) from None
+    if not url.hostname or port == 0 or any(char.isspace() for char in value) or url.username is not None or url.password is not None:
+        raise ConfigError(message)
+    if url.scheme == "https" or (url.scheme == "http" and url.hostname in ("localhost", "127.0.0.1", "::1", *services)):
+        return value
+    raise ConfigError(message)
 
 
 @dataclass(frozen=True)
@@ -39,8 +55,8 @@ class Settings:
         def read(name: str, default: str = "") -> str:
             return env.get(name, "").strip() or default     # empty is unset, as everywhere in the lab
 
-        gateway = read("GATEWAY_URL", "http://apim-gateway:8082").rstrip("/")
-        apim = read("APIM_MANAGEMENT_URL", "http://apim-management-api:8083").rstrip("/")
+        gateway = _endpoint(read("GATEWAY_URL", "http://apim-gateway:8082"), "GATEWAY_URL", "apim-gateway").rstrip("/")
+        apim = _endpoint(read("APIM_MANAGEMENT_URL", "http://apim-management-api:8083"), "APIM_MANAGEMENT_URL", "apim-management-api").rstrip("/")
         token, login = read("APIM_TOKEN"), (read("APIM_USERNAME"), read("APIM_PASSWORD"))
         secrets = ("BANK_DEMO_PASSWORD", "TRAFFIC_CLIENT_SECRET", "TRAFFIC_LLM_API_KEY")
         missing = [name for name in secrets if not read(name)]
@@ -50,16 +66,16 @@ class Settings:
             raise ConfigError("not set: " + ", ".join(missing))
         return cls(
             gateway_url=gateway,
-            llm_url=read("LLM_URL", f"{gateway}/acme-bank/llm").rstrip("/"),
-            mcp_url=read("MCP_URL", f"{gateway}/acme-bank/mcp").rstrip("/"),
-            ace_url=read("ACE_URL", f"{gateway}/acme-bank/ace").rstrip("/") + "/",
-            am_token_url=read("AM_TOKEN_URL", "http://am-gateway:8092/acme-bank/oauth/token"),
+            llm_url=_endpoint(read("LLM_URL", f"{gateway}/acme-bank/llm"), "LLM_URL", "apim-gateway").rstrip("/"),
+            mcp_url=_endpoint(read("MCP_URL", f"{gateway}/acme-bank/mcp"), "MCP_URL", "apim-gateway").rstrip("/"),
+            ace_url=_endpoint(read("ACE_URL", f"{gateway}/acme-bank/ace"), "ACE_URL", "apim-gateway").rstrip("/") + "/",
+            am_token_url=_endpoint(read("AM_TOKEN_URL", "http://am-gateway:8092/acme-bank/oauth/token"), "AM_TOKEN_URL", "am-gateway"),
             client_id=read("TRAFFIC_CLIENT_ID", "acme-bank-traffic"),
             client_secret=read("TRAFFIC_CLIENT_SECRET"),
             password=read("BANK_DEMO_PASSWORD"),
             llm_api_key=read("TRAFFIC_LLM_API_KEY"),
             apim_url=apim,
-            gamma_url=read("AIM_GAMMA_URL", apim).rstrip("/"),
+            gamma_url=_endpoint(read("AIM_GAMMA_URL", apim), "AIM_GAMMA_URL", "apim-management-api").rstrip("/"),
             org=read("APIM_ORG", "DEFAULT"),
             env=read("APIM_ENV", "DEFAULT"),
             apim_token=token or None,

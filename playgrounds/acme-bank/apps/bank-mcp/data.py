@@ -10,6 +10,8 @@ from datetime import timedelta
 
 from mcp.server.mcpserver.exceptions import ToolError
 
+TRANSFER_FROM_CHECKING = "Transfer from ACC-1001"
+
 CURRENCY = "EUR"
 
 # C-9001 is not part of the story: the traffic generator freezes its card and moves its money, so the story's
@@ -37,12 +39,12 @@ HISTORY = {
         (27, "Orange", "utilities", -39.99), (30, "Uber", "transport", -18.40),
     ],
     "ACC-1002": [
-        (5, "Interest", "interest", 12.75), (20, "Transfer from ACC-1001", "transfer", 500.00),
-        (35, "Interest", "interest", 12.60), (50, "Transfer from ACC-1001", "transfer", 500.00),
-        (65, "Interest", "interest", 12.45), (80, "Transfer from ACC-1001", "transfer", 500.00),
-        (95, "Interest", "interest", 12.30), (110, "Transfer from ACC-1001", "transfer", 1000.00),
-        (125, "Interest", "interest", 12.10), (140, "Transfer from ACC-1001", "transfer", 750.00),
-        (155, "Interest", "interest", 11.95), (170, "Transfer from ACC-1001", "transfer", 500.00),
+        (5, "Interest", "interest", 12.75), (20, TRANSFER_FROM_CHECKING, "transfer", 500.00),
+        (35, "Interest", "interest", 12.60), (50, TRANSFER_FROM_CHECKING, "transfer", 500.00),
+        (65, "Interest", "interest", 12.45), (80, TRANSFER_FROM_CHECKING, "transfer", 500.00),
+        (95, "Interest", "interest", 12.30), (110, TRANSFER_FROM_CHECKING, "transfer", 1000.00),
+        (125, "Interest", "interest", 12.10), (140, TRANSFER_FROM_CHECKING, "transfer", 750.00),
+        (155, "Interest", "interest", 11.95), (170, TRANSFER_FROM_CHECKING, "transfer", 500.00),
     ],
     "ACC-2001": [
         (1, "Lidl", "groceries", -34.20), (3, "Deliveroo", "restaurants", -23.90),
@@ -87,7 +89,7 @@ class Bank:
     def reset(self):
         with self._lock:
             self._balances = {account_id: account["balance"] for account_id, account in ACCOUNTS.items()}
-            self._card_status = {card_id: "ACTIVE" for card_id in CARDS}
+            self._card_status = dict.fromkeys(CARDS, "ACTIVE")
             self._confirmations = itertools.count(1)
 
     def list_accounts(self, customer_id):

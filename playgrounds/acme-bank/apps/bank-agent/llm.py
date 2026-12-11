@@ -3,7 +3,7 @@ import json
 import re
 import time
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import Any, cast
 
 import httpx2
 import openai
@@ -20,7 +20,7 @@ BLOCKED = "I can't help with that: the request was blocked by ACME's AI policy."
 UNAVAILABLE = "The AI model is not available right now."
 
 # A small model sometimes writes its tool call as text instead of using the tool-call channel
-TEXT_TOOL_CALL = re.compile(r"<(?:tool_call|tool)>\s*(\{.*?\})\s*</(?:tool_call|tool)>", re.DOTALL)
+TOOL_TAG = re.compile(r"<(/?)(?:tool_call|tool)>")
 
 
 @dataclass(frozen=True)
@@ -101,18 +101,40 @@ def refusal(error: openai.APIStatusError, ms: int) -> LlmError:
     return LlmError("error", UNAVAILABLE, detail, ms, status, headers)
 
 
+def _text_calls(text):
+    """Find a tagged JSON object without matching its contents with a regular expression."""
+    opening = None
+    for tag in TOOL_TAG.finditer(text):
+        if not tag.group(1):
+            opening = tag
+            continue
+        if opening is not None:
+            body = text[opening.end():tag.start()].strip()
+            if body.startswith("{") and body.endswith("}"):
+                yield opening.start(), tag.end(), body
+            opening = None
+
+
 def without_tool_calls(text: str) -> str:
     """The answer without a tool call written as text: one the user may not use is not an answer to show."""
-    return TEXT_TOOL_CALL.sub("", text).strip()
+    pieces = []
+    at = 0
+    for start, end, _ in _text_calls(text):
+        pieces.append(text[at:start])
+        at = end
+    pieces.append(text[at:])
+    return "".join(pieces).strip()
 
 
 def repair_text_tool_call(completion: Completion, offered: set[str]) -> Completion:
     """Turn a tool call written as text into a real one, for a tool that was offered only."""
-    found = None if completion.tool_calls else TEXT_TOOL_CALL.search(completion.content)
-    if not found:
+    if completion.tool_calls:
+        return completion
+    found = next(_text_calls(completion.content), None)
+    if found is None:
         return completion
     try:
-        call = json.loads(found.group(1))
+        call = json.loads(found[2])
     except ValueError:
         return completion
     if not isinstance(call, dict):
@@ -120,4 +142,4 @@ def repair_text_tool_call(completion: Completion, offered: set[str]) -> Completi
     name, arguments = call.get("name"), call.get("arguments", {})
     if name not in offered or not isinstance(arguments, dict):
         return completion
-    return replace(completion, content="", tool_calls=[ToolCall("call_repaired", name, json.dumps(arguments))])
+    return cast(Completion, replace(completion, content="", tool_calls=[ToolCall("call_repaired", name, json.dumps(arguments))]))

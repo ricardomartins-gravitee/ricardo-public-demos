@@ -106,6 +106,7 @@ export class El extends Target {
     this.dataset = new Proxy({}, {
       get: (_, key) => (this.hasAttribute(`data-${dashed(key)}`) ? this.getAttribute(`data-${dashed(key)}`) : undefined),
       set: (_, key, value) => { this.setAttribute(`data-${dashed(key)}`, value); return true; },
+      deleteProperty: (_, key) => { this.removeAttribute(`data-${dashed(key)}`); return true; },
       has: (_, key) => this.hasAttribute(`data-${dashed(key)}`),
     });
   }
@@ -278,6 +279,11 @@ export function installDom({ ids = [], media = {}, stored = {}, fetch = async ()
   const win = Object.assign(new Target(), { matchMedia, scrollTo() {}, innerWidth: 1280, innerHeight: 800 });
   win.parent = win;                                       // a page that is not framed is its own parent; a test sets another to frame it
   define('window', win);
+  define('self', globalThis);
+  define('matchMedia', matchMedia);
+  define('addEventListener', win.addEventListener.bind(win));
+  Object.defineProperty(globalThis, 'parent', { configurable: true, get: () => win.parent === win ? globalThis : win.parent });
+  Object.defineProperty(globalThis, 'getSelection', { configurable: true, get: () => win.getSelection?.bind(win) });
   define('document', doc);
   define('localStorage', {
     getItem: (key) => (key in stored ? stored[key] : null),
