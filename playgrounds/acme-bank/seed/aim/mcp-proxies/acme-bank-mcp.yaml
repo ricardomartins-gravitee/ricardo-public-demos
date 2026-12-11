@@ -70,7 +70,7 @@ automation:
       selectors: [{type: MCP, methods: [tools/list]}]
       request:
         - name: Tools by role
-          description: Offers a teller every tool and a customer all but freeze_card
+          description: Offers a teller every tool, a customer all but freeze_card, and staff the reads of an account
           policy: mcp-acl
           configuration:
             authorizations:
@@ -86,9 +86,20 @@ automation:
                   - {type: TOOLS, methods: [TOOLS_LIST], patternType: LITERAL, patternValue: get_exchange_rate}
                   - {type: TOOLS, methods: [TOOLS_LIST], patternType: LITERAL, patternValue: simulate_loan}
                   - {type: TOOLS, methods: [TOOLS_LIST], patternType: LITERAL, patternValue: find_branches}
+              # Staff are offered the reads, so the question is asked and the policy can refuse it. A role this list
+              # leaves out sees no tools, and the call is never made.
+              - condition: "{#jsonPath(#context.attributes['oauth.payload'], '$.role') == 'staff'}"
+                authorizedFeatures:
+                  - {type: TOOLS, methods: [TOOLS_LIST], patternType: LITERAL, patternValue: list_accounts}
+                  - {type: TOOLS, methods: [TOOLS_LIST], patternType: LITERAL, patternValue: get_balance}
+                  - {type: TOOLS, methods: [TOOLS_LIST], patternType: LITERAL, patternValue: list_transactions}
 
+    # A customer and a teller stay on this flow. Staff do not: their check is the flow below, and it stays on when
+    # this flow's step is faded. A role that is missing still matches, so a token with no role is not dropped.
     - name: Authorization
-      selectors: [{type: MCP, methods: [tools/call]}]
+      selectors:
+        - {type: MCP, methods: [tools/call]}
+        - {type: CONDITION, condition: "{#jsonPath(#context.attributes['oauth.payload'], '$.role') != 'staff'}"}
       request:
         # The check judges what the tool will use: transfer_funds reads from_account and the others account_id, so each
         # is read from where its tool reads it. The amount is rounded up to a whole unit and made an integer: a
@@ -126,6 +137,55 @@ automation:
               - {name: card_id, value: "{#context.attributes['authz_card_id']}"}
               - {name: amount, value: "{#context.attributes['authz_amount']}"}
             agentResolution: AUTO       # the agent acting for the person, from the token's act claim
+            denyStatus: 403
+            denyMessage: Not allowed by ACME authorization policy
+            logDecisions: true
+            evalTimeoutMs: 250
+            noSnapshotPolicy: RETRY_THEN_DENY
+            noSnapshotMaxWaitMs: 3000
+            noSnapshotRetryDelayMs: 100
+
+    # Always on, in both protection modes. Lesson 4 switches the step of the flow above, and this one is not that step.
+    - name: Staff accounts
+      selectors:
+        - {type: MCP, methods: [tools/call]}
+        - {type: CONDITION, condition: "{#jsonPath(#context.attributes['oauth.payload'], '$.role') == 'staff'}"}
+      request:
+        # The same arguments the other flow reads. This flow is the only one a staff call enters, so the check has
+        # nothing to read unless it is read here.
+        - name: Read staff tool arguments
+          description: Reads the account, customer, card and amount out of a staff tool call
+          policy: policy-assign-attributes
+          configuration:
+            scope: REQUEST
+            attributes:
+              - name: authz_account_id
+                value: "{#context.attributes['mcp_tool_name'] == 'transfer_funds' ? #jsonPath(#request.content, '$.params.arguments.from_account') : #jsonPath(#request.content, '$.params.arguments.account_id')}"
+              - name: authz_customer_id
+                value: "{#jsonPath(#request.content, '$.params.arguments.customer_id')}"
+              - name: authz_card_id
+                value: "{#jsonPath(#request.content, '$.params.arguments.card_id')}"
+              - name: authz_amount
+                value: "{#jsonPath(#request.content, '$.params.arguments.amount') != null ? T(java.lang.Math).min(T(java.lang.Math).ceil(#jsonPath(#request.content, '$.params.arguments.amount')), 1000000000000d).longValue() : null}"
+        - name: Staff read no other customer
+          description: Asks the policy engine whether staff may call this tool
+          policy: authz-pep
+          configuration:
+            subjectType: User
+            subjectExpr: *principal
+            subjectPropertiesExpr:
+              - {name: role, value: "{#jsonPath(#context.attributes['oauth.payload'], '$.role')}"}
+              - {name: customer_id, value: "{#jsonPath(#context.attributes['oauth.payload'], '$.customer_id')}"}
+              - {name: accounts, value: "{#jsonPath(#context.attributes['oauth.payload'], '$.accounts')}"}
+            actionExpr: *tool
+            resourceType: MCPTool
+            resourceExpr: *tool
+            contextExpr:
+              - {name: account_id, value: "{#context.attributes['authz_account_id']}"}
+              - {name: customer_id, value: "{#context.attributes['authz_customer_id']}"}
+              - {name: card_id, value: "{#context.attributes['authz_card_id']}"}
+              - {name: amount, value: "{#context.attributes['authz_amount']}"}
+            agentResolution: AUTO
             denyStatus: 403
             denyMessage: Not allowed by ACME authorization policy
             logDecisions: true

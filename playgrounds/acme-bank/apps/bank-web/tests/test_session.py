@@ -250,14 +250,14 @@ class Finishing(Flow):
 class Choosing(Flow):
     async def test_the_personas_are_listed_with_the_accounts_they_may_send_from_the_login_that_is_shown_and_no_ready_made_question(self):
         people = (await self.http.get("/api/personas")).json()
-        self.assertEqual([p["id"] for p in people], ["alice", "bob", "tina"])
+        self.assertEqual([p["id"] for p in people], ["alice", "bob", "tina", "sam"])
         alice = people[0]
         self.assertEqual((alice["name"], alice["role"]), ("Alice Martin", "customer"))
         self.assertNotIn("examples", alice, "the ready-made questions are the commands': one place")
         self.assertEqual(alice["send"], {"from": "ACC-1001", "to": "ACC-2001", "amount": 600})
         self.assertEqual((alice["customer_id"], alice["accounts"]), ("C-1001", ["ACC-1001", "ACC-1002"]))
         self.assertEqual((people[2]["customer_id"], people[2]["accounts"]), (None, []))
-        self.assertEqual([(p["username"], p["password"]) for p in people], [(f"{p}@acme-bank.test", "demo-password") for p in ("alice", "bob", "tina")],
+        self.assertEqual([(p["username"], p["password"]) for p in people], [(f"{p}@acme-bank.test", "demo-password") for p in ("alice", "bob", "tina", "sam")],
                          "the demo user name and password of each: the login page asks for the password")
 
     async def test_the_answers_that_hold_the_demo_logins_hold_nothing_else_secret_and_no_answer_holds_the_secret_of_the_client(self):

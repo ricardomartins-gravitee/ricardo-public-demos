@@ -1,6 +1,6 @@
 # Demo secrets shared by every container that needs them; change one in the shell or in playgrounds/acme-bank/.env
 x-bank-secrets:
-  demo-password: &demo-password ${RICARDO_PUBLIC_DEMOS_ACME_BANK_DEMO_PASSWORD:-HelloWorld@123}                             # Password of Alice, Bob and Tina
+  demo-password: &demo-password ${RICARDO_PUBLIC_DEMOS_ACME_BANK_DEMO_PASSWORD:-HelloWorld@123}                             # Password of Alice, Bob, Tina and Sam
   web-client-secret: &web-client-secret ${RICARDO_PUBLIC_DEMOS_ACME_BANK_WEB_CLIENT_SECRET:-acme-bank-web}                  # Secret of the acme-bank-web application in Access Management (the web app's sign-in)
   traffic-client-secret: &traffic-client-secret ${RICARDO_PUBLIC_DEMOS_ACME_BANK_TRAFFIC_CLIENT_SECRET:-acme-bank-traffic}  # Secret of the acme-bank-traffic application in Access Management (traffic generator and seed)
   ace-client-secret: &ace-client-secret ${RICARDO_PUBLIC_DEMOS_ACME_BANK_ACE_CLIENT_SECRET:-ace-agent}                      # Secret of Ace's application in Access Management
@@ -66,6 +66,9 @@ x-gravitee:
       password: *demo-password
     - for: "ACME Bank: Tina (teller)"
       username: tina@acme-bank.test
+      password: *demo-password
+    - for: "ACME Bank: Sam (staff)"
+      username: sam@acme-bank.test
       password: *demo-password
     - for: "ACME Bank LLM proxy: Developers key"
       key: *dev-llm-key
@@ -197,6 +200,7 @@ services:
       ACE_URL: http://apim-gateway:8082/acme-bank/ace/      # Ace behind the gateway (A2A proxy)
       ACE_DIRECT_URL: http://acme-bank-plus-agent-direct:8000/        # Ace with no gateway, for the Direct setting
       MCP_URL: http://apim-gateway:8082/acme-bank/mcp       # The MCP proxy, without a trailing slash
+      TOOLKIT_URL: http://apim-gateway:8082/acme-bank/toolkit   # The toolkit, where a transfer waits for a person
       MCP_DIRECT_URL: http://acme-bank-plus-mcp:8000/                 # The MCP server itself, for the Direct setting and data reset
       LLM_URL: http://apim-gateway:8082/acme-bank/llm       # The LLM proxy, for the Developers view
       DEV_LLM_API_KEY: *dev-llm-key

@@ -23,6 +23,7 @@ import commands
 import hops
 import llm
 import money
+import stories
 from am import AccessManagement
 from answers import Answers
 from apis import Apis
@@ -260,10 +261,17 @@ class Web:
             raise BadRequest("This command spends the budget of a team: it asks the team's route")
         persona, session = PERSONAS[command.persona], self.current(request)
         if session is None or persona.id not in session.signed:
+            if command.kind == commands.CONFIRM:
+                raise NotSignedIn(f"{persona.first} is not signed in.", persona)
             return await self.without_token(request, command, persona)
         session.choose(persona)
         if command.kind == commands.CHAT:
             found = self.answers.turn(await self.turn(request, session, command.message, not command.direct))
+        elif command.kind == commands.CONFIRM:
+            # The toolkit holds the call. The sentence comes back in this thread, not as a receipt.
+            token = await self.am.valid_token(session)
+            found = self.answers.turn(await stories.move(self.clients.gateway, self.settings.toolkit_url, token,
+                                                         money.parse(command.transfer), persona))
         else:
             arguments = money.parse(command.transfer)
             token = await self.am.valid_token(session)

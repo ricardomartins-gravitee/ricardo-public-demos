@@ -157,6 +157,38 @@ test('the command being run says so, and the others wait without being disabled,
   assert.deepEqual(calls, ['leak-an-iban']);
 });
 
+test('a story under the chat runs that command: while something runs it says so, which shows the button is wired to the run', () => {
+  const stories = page.el('stories');
+  for (const [id, label] of [['ask-my-balance', 'What is the balance of ACC-1001?'], ['move-eur-50', 'Move EUR 50, and wait for a person'], ['staff-other-account', 'Show the accounts of customer C-1001']]) {
+    const button = page.doc.createElement('button');
+    button.className = 'btn suggestion';
+    button.dataset.command = id;
+    button.textContent = label;
+    stories.append(button);
+  }
+  const storiesGroup = { id: 7, title: 'Industry stories', commands: [
+    command('ask-my-balance', 'Ask for my balance', 'alice'),
+    command('move-eur-50', 'Move EUR 50', 'alice', 'confirm'),
+    command('staff-other-account', "Ask about another customer's account", 'sam'),
+  ] };
+  state.groups = [...GROUPS, storiesGroup];
+  state.running = 'something';
+  stories.querySelector('[data-command="move-eur-50"]').click();
+  assert.match(text(page.ids.toasts), /Something is still running\. Run it when it is done\./);
+  assert.equal(state.running, 'something', 'and starts nothing');
+  state.running = null;
+  page.ids.toasts.replaceChildren();
+  const done = begin();
+  bus.emit('running');
+  assert.equal(stories.querySelector('[data-command="staff-other-account"]').getAttribute('aria-disabled'), 'true', 'a story waits with the rail, and keeps the focus');
+  assert.equal(stories.querySelector('[data-command="staff-other-account"]').hasAttribute('disabled'), false);
+  done();
+  bus.emit('running');
+  assert.equal(stories.querySelector('[data-command="ask-my-balance"]').hasAttribute('aria-disabled'), false);
+  state.groups = GROUPS;
+  stories.replaceChildren();
+});
+
 test('a click on a command of the rail runs it: while something runs it says so, which shows the button is wired to the run', () => {
   state.running = 'something';
   button('inject-a-prompt').click();

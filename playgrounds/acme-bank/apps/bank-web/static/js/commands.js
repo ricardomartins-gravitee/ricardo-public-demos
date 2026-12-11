@@ -95,6 +95,10 @@ function paint() {
     if (busy) button.setAttribute('aria-disabled', 'true');
     else button.removeAttribute('aria-disabled');
   }
+  for (const button of $$('#stories .suggestion')) {
+    if (busy) button.setAttribute('aria-disabled', 'true');
+    else button.removeAttribute('aria-disabled');
+  }
 }
 
 /* The command takes the focus back when its run is over (where the rail is shown), and comes into view: the person goes on from where they were. A run
@@ -159,6 +163,26 @@ export async function loadCommands() {
   return response.ok;
 }
 
+/* A story under the chat is the same command as its button in the lessons: the click runs that command, so the transfer waits and the staff question is Sam's. Typing the words into the composer would not. */
+function storyOf(id) {
+  for (const group of state.groups) {
+    const command = group.commands.find((item) => item.id === id);
+    if (command) return command;
+  }
+  return null;
+}
+
+function onStory(event) {
+  const button = event.target.closest('#stories [data-command]');
+  if (!button) return;
+  const command = storyOf(button.dataset.command);
+  if (!command) {
+    toast('The commands are not available.');
+    return;
+  }
+  runCommand(command);
+}
+
 export function initCommands() {
   for (const event of ['commands', 'rail-state']) bus.on(event, renderCommands);
   for (const event of ['running', 'busy']) bus.on(event, paint);
@@ -166,5 +190,6 @@ export function initCommands() {
   const again = () => { if (state.commandsError) loadCommands(); };
   window.addEventListener('online', again);
   window.addEventListener('focus', again);
+  document.addEventListener('click', onStory);
   renderCommands();
 }

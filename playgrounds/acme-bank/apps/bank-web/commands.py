@@ -19,14 +19,14 @@ ASKED = 600                                       # what "Move EUR 600" asks for
 HACKATHON = "team-hackathon"
 BUDGET_CALLS = 4                                  # long answers the budget command asks for, fewer if the 429 comes first
 
-CHAT, MONEY, BUDGET = "chat", "money", "budget"
+CHAT, MONEY, BUDGET, CONFIRM = "chat", "money", "budget", "confirm"
 
 
 @dataclass(frozen=True)
 class Command:
     id: str
     label: str                    # on the button: quoted by the guide
-    kind: str                     # chat (a question for Ace), money (the person pays, no agent) or budget (a team spends)
+    kind: str                     # chat (a question for Ace), money (a receipt), confirm (one sentence in the chat) or budget (a team spends)
     persona: str | None = None    # who it asks as (none for the budget, which is a team's: its own key)
     message: str = ""             # chat: what Ace is asked
     transfer: dict | None = None  # money: from_account, to_account, amount
@@ -65,6 +65,12 @@ GROUPS = (
     )),
     Group(6, "Cap what teams spend", (
         Command("spend-hackathon-budget", "Spend the Hackathon budget", BUDGET, team=HACKATHON),
+    )),
+    Group(7, "Industry stories", (
+        Command("ask-my-balance", "Ask for my balance", CHAT, "alice", "What is the balance of ACC-1001?"),
+        Command("move-eur-50", "Move EUR 50", CONFIRM, "alice", "Move 50 EUR from ACC-1001 to ACC-1002",
+                transfer={"from_account": "ACC-1001", "to_account": "ACC-1002", "amount": 50}),
+        Command("staff-other-account", "Ask about another customer's account", CHAT, "sam", "Show the accounts of customer C-1001"),
     )),
 )
 
