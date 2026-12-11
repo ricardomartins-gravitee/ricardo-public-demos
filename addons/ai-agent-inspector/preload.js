@@ -189,6 +189,19 @@ function patchServer(source) {
     "      const guestText = (outermost && outermost.userText) || '';",
     "      const userText = guestText || (speaker && speaker.name) || global.__agentInspector.callTitle(outermost, innerEvents);",
   ].join("\n"));
+  const innerSteps = "    for (const evt of innerEvents) {\n      allSteps.push(...evt.steps);\n    }";
+  if (source.includes(innerSteps)) {
+    source = source.replace(innerSteps, [
+      innerSteps,
+      "    if (outermost && outermost.protocol && outermost.protocol !== 'a2a') {",
+      "      allSteps.push(...classifyAtFlush(outermost));",
+      "    }",
+    ].join("\n"));
+  }
+  const cached = "    res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');\n    res.end(data);";
+  if (source.includes(cached)) {
+    source = source.replace(cached, "    res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');\n    res.setHeader('Cache-Control', 'no-store');\n    res.end(data);");
+  }
   source = source.replace(noise, [
     "function isNoise(evt) {",
     "  const method = (evt.httpMethod || '').toUpperCase();",
@@ -220,6 +233,7 @@ function patchServer(source) {
     "}",
     hook,
   ].join("\n"));
+  console.log("[agent-inspector-agents] inspector server patched");
   return source.replace(broadcast, [
     "    const agentUris = [outermost && outermost.uri].concat(innerEvents.map((evt) => evt && evt.uri));",
     "    const agents = agentsIn(agentUris);",
@@ -263,10 +277,15 @@ function patchApp(source) {
     console.error("[agent-inspector-agents] the inspector page has moved; names stay off");
     return source;
   }
-  source = source.replace(summary, summary + "\n      agent: msg.agent || null,\n      agents: msg.agents || [],\n      span: msg.span || null,\n      calls: msg.calls || [],\n      guest: msg.guest === true,\n      kind: msg.kind || '',\n      title: msg.title || '',\n      method: msg.method || '',\n      httpMethod: msg.httpMethod || '',\n      hidden: msg.hidden === true,");
+  source = source.replace(summary, "      userText: userText === 'User request to agent' && msg.title ? msg.title : userText, totalTime, status, phases,\n      agent: msg.agent || null,\n      agents: msg.agents || [],\n      span: msg.span || null,\n      calls: msg.calls || [],\n      guest: msg.guest === true,\n      kind: msg.kind || '',\n      title: msg.title || '',\n      method: msg.method || '',\n      httpMethod: msg.httpMethod || '',\n      hidden: msg.hidden === true,");
   const badges = status + "\n      ${(summary.agents && summary.agents.length ? summary.agents : (summary.agent ? [summary.agent] : [])).map((agent) => `<span class=\"flow-agent\" style=\"color:${agent.color || 'inherit'}\">${agent.icon ? `<i class=\"ph ${agent.icon}\"></i>` : ''}${escapeHtml(agent.name || agent.id || '')}</span>`).join('')}";
   source = source.replace(status, badges);
-  return source.replace(drawn, drawn + "\n    if (summary.agent && window.decorateFlowAgent) window.decorateFlowAgent(wrapper, summary.agent);\n    if (window.nestAgentCalls) window.nestAgentCalls(wrapper, summary);\n    /* " + MARK + " */");
+  const shown = "    currentGroup = null;\n\n    eventCountEl.textContent = liveCount;";
+  if (!source.includes(shown)) {
+    console.error("[agent-inspector-agents] the inspector page has moved; names stay off");
+    return source;
+  }
+  return source.replace(shown, "    currentGroup = null;\n    if (summary.agent && window.decorateFlowAgent) window.decorateFlowAgent(wrapper, summary.agent);\n    if (window.nestAgentCalls) window.nestAgentCalls(wrapper, summary);\n    /* " + MARK + " */\n\n    eventCountEl.textContent = liveCount;");
 }
 
 function patchHtml(source) {
@@ -288,10 +307,31 @@ function patchHtml(source) {
   return source;
 }
 
+function listedAgentsSource() {
+  let agents = [];
+  try {
+    const raw = JSON.parse(fs.readFileSync(AGENTS, "utf8"));
+    agents = Array.isArray(raw) ? raw : Array.isArray(raw.agents) ? raw.agents : [];
+  } catch (err) {
+    agents = [];
+  }
+  const listed = agents.filter((agent) => agent && typeof agent.match === "string" && agent.match);
+  return "window.AGENT_INSPECTOR_AGENTS = " + JSON.stringify(listed) + ";\n";
+}
+
 const compile = Module.prototype._compile;
 Module.prototype._compile = function (content, filename) {
-  if (String(filename).endsWith("/server.js")) content = patchServer(content);
+  if (String(filename).endsWith("/server.js")) content = patchServer(String(content));
   return compile.call(this, content, filename);
+};
+
+const loadJs = Module._extensions[".js"];
+Module._extensions[".js"] = function (module, filename) {
+  if (String(filename).endsWith("/server.js")) {
+    module._compile(fs.readFileSync(filename, "utf8"), filename);
+    return;
+  }
+  return loadJs.call(this, module, filename);
 };
 
 const readFile = fs.readFile;
@@ -305,10 +345,12 @@ fs.readFile = function (file, options, callback) {
   if (name.endsWith("/agents.js")) target = DIR + "/decorate.js";
   else if (name.endsWith("/octopus-smile.svg")) target = DIR + "/octopus-smile.svg";
   return readFile.call(fs, target, options, function (err, data) {
-    if (!err && (name.endsWith("/app.js") || name.endsWith("/index.html"))) {
-      const text = Buffer.isBuffer(data) ? data.toString("utf8") : String(data);
-      const next = name.endsWith("/app.js") ? patchApp(text) : patchHtml(text);
-      data = Buffer.isBuffer(data) ? Buffer.from(next) : next;
+    if (!err && (name.endsWith("/app.js") || name.endsWith("/index.html") || name.endsWith("/agents.js"))) {
+      let text = Buffer.isBuffer(data) ? data.toString("utf8") : String(data);
+      if (name.endsWith("/app.js")) text = patchApp(text);
+      else if (name.endsWith("/index.html")) text = patchHtml(text);
+      else if (!text.includes("window.AGENT_INSPECTOR_AGENTS")) text = listedAgentsSource() + text;
+      data = Buffer.isBuffer(data) ? Buffer.from(text) : text;
     }
     callback(err, data);
   });
