@@ -126,16 +126,16 @@ class Web:
         return {"persona": session.persona.id, "name": session.persona.name, "role": session.persona.role, "signed": signed}
 
     # -- page -------------------------------------------------------------------------------------------------------
-    async def health(self, request: Request) -> JSONResponse:
+    def health(self, request: Request) -> JSONResponse:
         return JSONResponse({"status": "ok"})
 
-    async def config(self, request: Request) -> JSONResponse:
+    def config(self, request: Request) -> JSONResponse:
         return JSONResponse({"gamma_url": self.settings.gamma_url, "pages": self.links.pages()})
 
-    async def commands(self, request: Request) -> JSONResponse:
+    def commands(self, request: Request) -> JSONResponse:
         return JSONResponse({"groups": commands.describe(), "budget_calls": commands.BUDGET_CALLS})
 
-    async def personas(self, request: Request) -> JSONResponse:
+    def personas(self, request: Request) -> JSONResponse:
         """The three people, with the demo user name and password of each: the login page of Access Management asks for the password (the user name is filled in)."""
         return JSONResponse([{**describe(p), "username": p.username, "password": self.settings.demo_password} for p in PERSONAS.values()])
 
@@ -377,7 +377,7 @@ def who_says(request: Request) -> dict:
     return {"who": web.who(web.current(request))}
 
 
-async def bad_request(request: Request, e: BadRequest) -> JSONResponse:
+def bad_request(request: Request, e: BadRequest) -> JSONResponse:
     return error(str(e), 400)
 
 
@@ -385,7 +385,7 @@ async def not_signed_in(request: Request, e: NotSignedIn) -> JSONResponse:
     return JSONResponse({"error": str(e), **who_says(request)}, status_code=401)
 
 
-async def http_error(request: Request, e: HTTPException) -> JSONResponse:
+def http_error(request: Request, e: HTTPException) -> JSONResponse:
     """An unknown path or method is a JSON error like the others, not the framework's text."""
     return error(e.detail, e.status_code)
 

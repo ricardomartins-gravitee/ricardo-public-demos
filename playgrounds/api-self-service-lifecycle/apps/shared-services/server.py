@@ -42,23 +42,23 @@ class NormalizeSharedServicesPrefix(BaseHTTPMiddleware):
         return await call_next(request)
 
 
-async def health(_request: Request):
+def health(_request: Request):
     return JSONResponse({"status": "ok"})
 
 
-async def serve_openapi(_request: Request):
+def serve_openapi(_request: Request):
     return JSONResponse(OPENAPI_DOCUMENT)
 
 
-async def list_services(_request: Request):
+def list_services(_request: Request):
     return JSONResponse(list_services_envelope())
 
 
-async def list_services_v2(_request: Request):
+def list_services_v2(_request: Request):
     return JSONResponse(list_services_v2_envelope())
 
 
-async def get_service_v2_by_id(request: Request):
+def get_service_v2_by_id(request: Request):
     service_id = request.path_params["id"]
     service = get_service_v2(service_id)
     if service is None:
@@ -72,11 +72,11 @@ async def get_service_v2_by_id(request: Request):
     return JSONResponse(service)
 
 
-async def list_notices(_request: Request):
+def list_notices(_request: Request):
     return JSONResponse(list_notices_envelope())
 
 
-async def get_notice_by_id(request: Request):
+def get_notice_by_id(request: Request):
     notice_id = request.path_params["id"]
     notice = get_notice(notice_id)
     if notice is None:
@@ -90,7 +90,7 @@ async def get_notice_by_id(request: Request):
     return JSONResponse(notice)
 
 
-async def get_service_by_id(request: Request):
+def get_service_by_id(request: Request):
     service_id = request.path_params["id"]
     service = get_service(service_id)
     if service is None:

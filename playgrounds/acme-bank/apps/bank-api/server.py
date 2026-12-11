@@ -28,21 +28,21 @@ def supported():
     return ", ".join(public_data.EUR_RATES)
 
 
-async def health(request: Request) -> JSONResponse:
+def health(request: Request) -> JSONResponse:
     return JSONResponse({"status": "ok"})
 
 
-async def openapi(request: Request) -> JSONResponse:
+def openapi(request: Request) -> JSONResponse:
     return JSONResponse(OPENAPI)
 
 
-async def list_branches(request: Request) -> JSONResponse:
+def list_branches(request: Request) -> JSONResponse:
     city = request.query_params.get("city", "").strip().lower()
     branches = [branch for branch in public_data.BRANCHES if not city or branch["city"].lower() == city]
     return JSONResponse({"count": len(branches), "branches": branches})
 
 
-async def get_branch(request: Request) -> JSONResponse:
+def get_branch(request: Request) -> JSONResponse:
     branch_id = request.path_params["id"]
     for branch in public_data.BRANCHES:
         if branch["id"] == branch_id:
@@ -50,7 +50,7 @@ async def get_branch(request: Request) -> JSONResponse:
     return error(404, "not_found", f"No branch has the id {branch_id}.")
 
 
-async def list_rates(request: Request) -> JSONResponse:
+def list_rates(request: Request) -> JSONResponse:
     base = request.query_params.get("base", "EUR").strip().upper()
     if base not in public_data.EUR_RATES:
         return error(400, "unsupported_currency", f"Unsupported currency {base}. Supported: {supported()}.")
@@ -58,7 +58,7 @@ async def list_rates(request: Request) -> JSONResponse:
     return JSONResponse({"base": base, "date": public_data.RATE_DATE, "rates": rates})
 
 
-async def get_rate(request: Request) -> JSONResponse:
+def get_rate(request: Request) -> JSONResponse:
     base, quote = (request.path_params[name].strip().upper() for name in ("base", "quote"))
     for code in (base, quote):
         if code not in public_data.EUR_RATES:
@@ -67,7 +67,7 @@ async def get_rate(request: Request) -> JSONResponse:
                          "date": public_data.RATE_DATE})
 
 
-async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
+def http_error(request: Request, exc: HTTPException) -> JSONResponse:
     """A route that does not exist or a method that is not allowed answers in the same shape as the other errors."""
     return error(exc.status_code, "not_found" if exc.status_code == 404 else "error", exc.detail, exc.headers)
 

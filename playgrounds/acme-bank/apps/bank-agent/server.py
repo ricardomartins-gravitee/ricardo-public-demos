@@ -89,7 +89,7 @@ def build_card(public_url: str) -> AgentCard:
     )
 
 
-async def health(request: Request) -> JSONResponse:
+def health(request: Request) -> JSONResponse:
     return JSONResponse({"status": "ok"})
 
 

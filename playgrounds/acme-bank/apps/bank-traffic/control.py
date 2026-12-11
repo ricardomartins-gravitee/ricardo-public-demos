@@ -27,7 +27,7 @@ async def keep_running(runner: Runner, sleep: Callable[[float], Awaitable[None]]
 
 
 def build_app(runner: Runner, close: Callable[[], Awaitable[None]]) -> Starlette:
-    async def health(request: Request) -> JSONResponse:
+    def health(request: Request) -> JSONResponse:
         return JSONResponse({"status": "ok"})          # alive, whatever the platform does: it is waited for in the loop
 
     async def status(request: Request) -> JSONResponse:
