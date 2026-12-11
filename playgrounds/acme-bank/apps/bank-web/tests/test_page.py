@@ -112,8 +112,11 @@ class TokensDrawer(AppCase):
         copy = function_of((await self.http.get("/js/tokens.js")).text, "copyToken")
         self.assertNotIn("await", copy)  # a browser refuses a clipboard write that comes after an await
         self.assertNotIn("api(", copy)
-        self.assertIn("navigator.clipboard.writeText(field.value)", copy)
-        self.assertIn("field.select()", copy)  # where the write is refused the token stays selected for the keyboard
+        self.assertIn("copyText(field.value, field)", copy)
+        self.assertLess(copy.index("field.select()"), copy.index("copyText("))
+        clipboard = function_of((await self.http.get("/js/clipboard.js")).text, "copyText")
+        self.assertEqual(clipboard.split("await ", 1)[1].split(";", 1)[0], "navigator.clipboard.writeText(text)")
+        self.assertIn("if (temporary) field.remove()", clipboard)  # leave the drawer's own field selected for the keyboard
 
 
 class Conversation(AppCase):
