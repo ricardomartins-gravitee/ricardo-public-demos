@@ -25,11 +25,17 @@ CHAT_TIMEOUT = 90                    # seconds for Ace: its turn holds a model c
 CACHE_ANSWER_ID = "resp_llmproxy"    # the id the gateway gives an answer it took from its semantic cache
 
 
-def leaf(error: BaseException) -> BaseException:
-    """The MCP client raises inside a task group: what went wrong is the first exception of the group."""
-    while isinstance(error, BaseExceptionGroup):
+@dataclass(frozen=True)
+class McpFailure:
+    description: str
+    refusal: str | None
+
+
+def mcp_failure(error: Exception) -> McpFailure:
+    """The SDK can report a protocol or transport error inside a task group."""
+    while isinstance(error, ExceptionGroup):
         error = error.exceptions[0]
-    return error
+    return McpFailure(f"{type(error).__name__}: {error}", error.message if isinstance(error, MCPError) else None)
 
 
 # --- Ace, over A2A ---------------------------------------------------------------------------------------------
@@ -137,7 +143,7 @@ class Tools:
             async with self._session(token, hop) as client:
                 return [tool.name for tool in (await client.list_tools()).tools]
         except Exception as e:
-            raise unavailable(hop, leaf(e)) from e
+            raise unavailable(hop, mcp_failure(e).description) from e
 
     async def call(self, persona: str, tool: str, arguments: dict[str, Any]) -> ToolReply:
         """tools/call as this person. A dead token is replaced once."""
@@ -153,20 +159,20 @@ class Tools:
             async with self._session(token, hop) as client:
                 result = await client.call_tool(tool, arguments)
         except Exception as e:
-            error = leaf(e)
+            error = mcp_failure(e)
             if hop.status in VERDICTS:
                 return ToolReply(VERDICTS[hop.status], hop.status, hop.message)
-            if isinstance(error, MCPError) and hop.status == 200:      # the server's own refusal, as JSON-RPC
-                return ToolReply("error", 200, error.message)
-            raise unavailable(hop, error) from e
+            if error.refusal is not None and hop.status == 200:      # the server's own refusal, as JSON-RPC
+                return ToolReply("error", 200, error.refusal)
+            raise unavailable(hop, error.description) from e
         text = result.content[0].text if result.content else ""
         if result.is_error:
             return ToolReply("error", 200, text)
         return ToolReply("ok", 200, text[:200])
 
 
-def unavailable(hop: Hop, error: BaseException) -> PlatformError:
-    reason = f"HTTP {hop.status}: {hop.message}" if hop.status else f"{type(error).__name__}: {error}"
+def unavailable(hop: Hop, description: str) -> PlatformError:
+    reason = f"HTTP {hop.status}: {hop.message}" if hop.status else description
     return PlatformError(f"the MCP proxy did not answer ({reason})", hop.status)
 
 

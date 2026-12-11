@@ -81,10 +81,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const criticalElements = ['settingsBtn', 'connectAgentBtn', 'testOidcBtn', 'chatWindow'];
     criticalElements.forEach(id => {
         const element = elements[id];
-        if (!element) {
-            console.error(`Critical element missing: ${id}`);
-        } else {
+        if (element) {
             console.log(`Element found: ${id}`);
+        } else {
+            console.error(`Critical element missing: ${id}`);
         }
     });
     
@@ -113,11 +113,11 @@ function initializeEventListeners() {
     console.log('Setting up event listeners...');
     
     // Settings
-    if (elements.settingsBtn) elements.settingsBtn.addEventListener('click', openSettings);
-    if (elements.closeSettingsBtn) elements.closeSettingsBtn.addEventListener('click', closeSettings);
-    if (elements.cancelSettingsBtn) elements.cancelSettingsBtn.addEventListener('click', closeSettings);
-    if (elements.settingsOverlay) elements.settingsOverlay.addEventListener('click', closeSettings);
-    if (elements.saveSettingsBtn) elements.saveSettingsBtn.addEventListener('click', saveSettings);
+    elements.settingsBtn?.addEventListener('click', openSettings);
+    elements.closeSettingsBtn?.addEventListener('click', closeSettings);
+    elements.cancelSettingsBtn?.addEventListener('click', closeSettings);
+    elements.settingsOverlay?.addEventListener('click', closeSettings);
+    elements.saveSettingsBtn?.addEventListener('click', saveSettings);
     
     if (elements.connectAgentBtn) {
         elements.connectAgentBtn.addEventListener('click', () => {
@@ -140,16 +140,14 @@ function initializeEventListeners() {
     }
     
     // Chat
-    if (elements.openChatBtn) elements.openChatBtn.addEventListener('click', openChat);
-    if (elements.chatWidgetBtn) elements.chatWidgetBtn.addEventListener('click', openChat);
-    if (elements.closeChatBtn) elements.closeChatBtn.addEventListener('click', closeChat);
-    if (elements.toggleChatSizeBtn) elements.toggleChatSizeBtn.addEventListener('click', toggleChatSize);
-    if (elements.sendBtn) elements.sendBtn.addEventListener('click', sendMessage);
-    if (elements.chatInput) {
-        elements.chatInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') sendMessage();
-        });
-    }
+    elements.openChatBtn?.addEventListener('click', openChat);
+    elements.chatWidgetBtn?.addEventListener('click', openChat);
+    elements.closeChatBtn?.addEventListener('click', closeChat);
+    elements.toggleChatSizeBtn?.addEventListener('click', toggleChatSize);
+    elements.sendBtn?.addEventListener('click', sendMessage);
+    elements.chatInput?.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') sendMessage();
+    });
     
     // Suggestion buttons
     document.querySelectorAll('.suggestion-btn').forEach(btn => {
@@ -163,19 +161,19 @@ function initializeEventListeners() {
     });
 
     // Auth
-    if (elements.signInBtn) elements.signInBtn.addEventListener('click', login);
-    if (elements.userMenuBtn) elements.userMenuBtn.addEventListener('click', () => {
+    elements.signInBtn?.addEventListener('click', login);
+    elements.userMenuBtn?.addEventListener('click', () => {
         toggleUserDropdown();
         updateSessionTimeDisplay();
     });
-    if (elements.logoutBtn) elements.logoutBtn.addEventListener('click', logout);
-    if (elements.navLogoutBtn) elements.navLogoutBtn.addEventListener('click', logout);
+    elements.logoutBtn?.addEventListener('click', logout);
+    elements.navLogoutBtn?.addEventListener('click', logout);
 
     // Session expired modal
     const sessionExpiredCloseBtn = document.getElementById('sessionExpiredCloseBtn');
     const sessionExpiredSignInBtn = document.getElementById('sessionExpiredSignInBtn');
-    if (sessionExpiredCloseBtn) sessionExpiredCloseBtn.addEventListener('click', closeSessionExpiredModal);
-    if (sessionExpiredSignInBtn) sessionExpiredSignInBtn.addEventListener('click', () => {
+    sessionExpiredCloseBtn?.addEventListener('click', closeSessionExpiredModal);
+    sessionExpiredSignInBtn?.addEventListener('click', () => {
         closeSessionExpiredModal();
         login();
     });
@@ -188,20 +186,12 @@ function initializeEventListeners() {
     });
     
     // Inspector Panel
-    if (elements.collapseInspectorBtn) {
-        elements.collapseInspectorBtn.addEventListener('click', () => collapseInspector());
-    }
-    if (elements.inspectorExpandBtn) {
-        elements.inspectorExpandBtn.addEventListener('click', () => expandInspector());
-    }
-    if (elements.clearInspectorBtn) {
-        elements.clearInspectorBtn.addEventListener('click', () => clearDebugHistory());
-    }
-    if (elements.inspectorPanel) {
-        elements.inspectorPanel.querySelectorAll('.inspector-tab').forEach(tab => {
-            tab.addEventListener('click', () => switchInspectorTab(tab.dataset.tab));
-        });
-    }
+    elements.collapseInspectorBtn?.addEventListener('click', () => collapseInspector());
+    elements.inspectorExpandBtn?.addEventListener('click', () => expandInspector());
+    elements.clearInspectorBtn?.addEventListener('click', () => clearDebugHistory());
+    elements.inspectorPanel?.querySelectorAll('.inspector-tab').forEach(tab => {
+        tab.addEventListener('click', () => switchInspectorTab(tab.dataset.tab));
+    });
     if (elements.inspectorResizeHandle) {
         initializeInspectorResize();
     }

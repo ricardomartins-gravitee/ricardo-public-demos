@@ -258,30 +258,34 @@ def rpc_result(body, handler, loyalty=None):
     if method == "initialize":
         return {"protocolVersion": PROTOCOL, "capabilities": CAPABILITIES,
                 "serverInfo": {"name": SERVER_NAME, "version": "1.0.0"}}
-    if method == "tools/list":
-        return {"tools": TOOLS}
-    if method == "prompts/list":
-        return {"prompts": PROMPTS}
+    lists = {"tools/list": ("tools", TOOLS), "prompts/list": ("prompts", PROMPTS), "resources/list": ("resources", RESOURCES)}
+    listed = lists.get(method) if isinstance(method, str) else None
+    if listed:
+        key, items = listed
+        return {key: items}
     if method == "prompts/get":
         found = prompt_get(params.get("name"), params.get("arguments") or {})
         return found if found is not None else {"error": {"code": -32602, "message": "Unknown prompt"}}
-    if method == "resources/list":
-        return {"resources": RESOURCES}
     if method == "resources/read":
         found = resource_read(params.get("uri"))
         return found if found is not None else {"error": {"code": -32002, "message": "Resource not found"}}
     asked = params.get("name")
     if method == "tools/call" and asked in ("ask_booking_desk", "ask_loyalty_desk"):
-        question = (params.get("arguments") or {}).get("question")
-        if not isinstance(question, str) or not question.strip():
-            return {"content": [{"type": "text", "text": "Ask with a question."}], "isError": True}
-        call = loyalty if asked == "ask_loyalty_desk" and loyalty is not None else handler
-        try:
-            text = call(question.strip(), None)
-        except Exception as error:
-            return {"content": [{"type": "text", "text": str(error)}], "isError": True}
-        return {"content": [{"type": "text", "text": text}], "isError": False}
+        return _desk_result(asked, params.get("arguments") or {}, handler, loyalty)
     return {"error": {"code": -32601, "message": f"Method not found: {method}"}}
+
+
+
+def _desk_result(asked, arguments, handler, loyalty):
+    question = arguments.get("question")
+    if not isinstance(question, str) or not question.strip():
+        return {"content": [{"type": "text", "text": "Ask with a question."}], "isError": True}
+    call = loyalty if asked == "ask_loyalty_desk" and loyalty is not None else handler
+    try:
+        text = call(question.strip(), None)
+    except Exception as error:
+        return {"content": [{"type": "text", "text": str(error)}], "isError": True}
+    return {"content": [{"type": "text", "text": text}], "isError": False}
 
 
 class DeskHandler(BaseHTTPRequestHandler):

@@ -214,6 +214,10 @@ def mcp_call(url, name, arguments, opener=urlopen, authorization=""):
         "jsonrpc": "2.0", "id": 2, "method": "tools/call",
         "params": {"name": name, "arguments": arguments},
     })
+    return mcp_text(answered)
+
+
+def mcp_text(answered):
     if not isinstance(answered, dict):
         raise RuntimeError("The hotels' tools returned nothing")
     if answered.get("error"):

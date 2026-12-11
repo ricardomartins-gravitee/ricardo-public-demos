@@ -2,6 +2,7 @@
    what Copy token gives). */
 import { $, h, api } from './dom.js';
 import { failure } from './errors.js';
+import { copyText } from './clipboard.js';
 import { state } from './store.js';
 import { say, toast } from './ui.js';
 
@@ -40,15 +41,10 @@ function copyToken() {
   const note = $('#tokens-copied');
   field.focus();
   field.select();
-  const copied = () => { note.textContent = 'Copied'; say('Token copied'); };
-  const selected = () => { note.textContent = 'Selected: press Ctrl+C or Cmd+C'; };
-  const bySelection = () => {
-    let done = false;
-    try { done = document.execCommand('copy'); } catch { /* the selection is all there is */ }
-    (done ? copied : selected)();
-  };
-  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(field.value).then(copied, bySelection);
-  else bySelection();
+  copyText(field.value, field).then((copied) => {
+    note.textContent = copied ? 'Copied' : 'Selected: press Ctrl+C or Cmd+C';
+    if (copied) say('Token copied');
+  });
 }
 
 export function initTokens() {

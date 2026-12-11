@@ -404,6 +404,38 @@ function placeFlight(stage, pair, node) {
 
 function reveal(item) { item.classList.remove("held"); }
 
+function flightFor(stage, payload) {
+  let flight = null;
+  let flightKind = "";
+  function show(pair, kind) {
+    if (flight && flightKind !== kind) {
+      flight.remove();
+      flight = null;
+    }
+    flightKind = kind;
+    if (!flight) {
+      flight = document.createElement("div");
+      flight.className = "flight";
+      fillFlight(flight, payload, kind);
+      placeFlight(stage, pair, flight);
+      stage.append(flight);
+      return;
+    }
+    fillFlight(flight, payload, kind);
+    placeFlight(stage, pair, flight);
+  }
+  async function dismiss() {
+    if (!flight) return true;
+    const node = flight;
+    flight = null;
+    node.classList.add("leaving");
+    await wait(280);
+    node.remove();
+    return generation === drawing;
+  }
+  return { show, dismiss };
+}
+
 async function draw(payload, replay) {
   const participants = payload.trace.participants;
   renderLanes(participants, pathOf(payload.request.url));
@@ -446,73 +478,35 @@ async function draw(payload, replay) {
     sequence.append(summary(payload));
     return true;
   }
-  const boxes = requests.concat(responses);
-  let flight = null;
-  let flightKind = "";
-  function showFlight(pair, kind) {
-    if (flight && flightKind !== kind) {
-      flight.remove();
-      flight = null;
-    }
-    flightKind = kind;
-    if (!flight) {
-      flight = document.createElement("div");
-      flight.className = "flight";
-      fillFlight(flight, payload, kind);
-      placeFlight(stage, pair, flight);
-      stage.append(flight);
-      return;
-    }
-    fillFlight(flight, payload, kind);
-    placeFlight(stage, pair, flight);
-  }
-  async function dismissFlight() {
-    if (!flight) return true;
-    const node = flight;
-    flight = null;
-    node.classList.add("leaving");
-    await wait(280);
-    node.remove();
-    return generation === drawing;
-  }
-  if (!slowDraw) {
-    setShown(pairs.length, 0);
-    const outbound = pairs.find((pair) => pair.way === "forward") || pairs[0];
-    const inbound = pairs.find((pair) => pair.way === "down") || pairs.at(-1);
-    if (outbound) showFlight(outbound, "request");
-    if (!await step(800)) return false;
-    if (inbound) showFlight(inbound, "response");
-    if (!await step(800)) return false;
-    if (!await dismissFlight()) return false;
-    sequence.append(summary(payload));
-    return true;
-  }
-  boxes.forEach((item) => item.classList.add("held"));
-  let cursor = 0;
-  reveal(requests[0]);
-  for (let index = 0; index < last; index += 1) {
-    if (!await step()) return false;
-    cursor += 1;
-    setShown(cursor, cursor - 1);
-    reveal(requests[index + 1]);
-    showFlight(pairs[cursor - 1], "request");
-  }
-  if (!await step()) return false;
-  cursor += 1;
-  setShown(cursor, cursor - 1);
-  reveal(responses[last]);
-  showFlight(pairs[cursor - 1], "response");
-  for (let index = last - 1; index >= 0; index -= 1) {
-    if (!await step()) return false;
-    cursor += 1;
-    setShown(cursor, cursor - 1);
-    reveal(responses[index]);
-    showFlight(pairs[cursor - 1], "response");
-  }
-  if (!await step()) return false;
-  if (!await dismissFlight()) return false;
+  const { show, dismiss } = flightFor(stage, payload);
+  const played = slowDraw
+    ? await revealPairs(pairs, requests, responses, setShown, show)
+    : await moveBetweenEnds(pairs, setShown, show);
+  if (!played || !await dismiss()) return false;
   sequence.append(summary(payload));
   return true;
+}
+
+async function moveBetweenEnds(pairs, setShown, show) {
+  setShown(pairs.length, 0);
+  const outbound = pairs.find((pair) => pair.way === "forward") || pairs[0];
+  const inbound = pairs.find((pair) => pair.way === "down") || pairs.at(-1);
+  if (outbound) show(outbound, "request");
+  if (!await step(800)) return false;
+  if (inbound) show(inbound, "response");
+  return step(800);
+}
+
+async function revealPairs(pairs, requests, responses, setShown, show) {
+  requests.concat(responses).forEach((item) => item.classList.add("held"));
+  reveal(requests[0]);
+  for (const [index, pair] of pairs.entries()) {
+    if (!await step()) return false;
+    setShown(index + 1, index);
+    reveal(pair.to);
+    show(pair, pair.way === "forward" ? "request" : "response");
+  }
+  return step();
 }
 
 const STEP = 1400;

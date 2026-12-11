@@ -16,6 +16,7 @@ from agent.api_key import with_api_key
 from agent.logger import get_mcp_logger
 
 UNKNOWN_TOOL = "unknown tool"
+CALL_TOOL = "tools/call"
 
 load_dotenv()
 logger = get_mcp_logger(__name__)
@@ -159,8 +160,8 @@ class MCPClient:
         """Read a complete JSON or SSE reply before interpreting the JSON-RPC result."""
         request = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
         headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", **headers}
-        async with httpx.AsyncClient() as client:
-            async with client.stream("POST", self.mcp_http_url.rstrip('/'), json=request, headers=headers, timeout=timeout) as response:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(timeout)) as client:
+            async with client.stream("POST", self.mcp_http_url.rstrip('/'), json=request, headers=headers) as response:
                 if response.status_code in (401, 403):
                     raise ToolError(f"HTTP {response.status_code}", response.status_code)
                 body = (await response.aread()).decode("utf-8", errors="replace")
@@ -170,7 +171,7 @@ class MCPClient:
     @staticmethod
     def _reply(method, status, content_type, body):
         if status != 200:
-            if method == "tools/call" and _missing_tool(status, body):
+            if method == CALL_TOOL and _missing_tool(status, body):
                 raise ToolError(UNKNOWN_TOOL, status)
             raise RuntimeError(f"HTTP {status}")
         data = _parse_sse_response(body) if "text/event-stream" in content_type else json.loads(body)
@@ -179,9 +180,14 @@ class MCPClient:
         if "error" not in data:
             return data.get("result", {})
         message = data["error"].get("message", "Unknown error")
-        if method == "tools/call" and _missing_tool(status, message):
+        if method == CALL_TOOL and _missing_tool(status, message):
             raise ToolError(UNKNOWN_TOOL)
         raise RuntimeError(message)
+
+    def _connected_session(self):
+        if not self.session or not self.is_connected:
+            raise RuntimeError("Not connected")
+        return self.session
 
     async def list_tools(self, extra_headers: Optional[Dict[str, str]] = None) -> List[Dict[str, Any]]:
         """List tools with auth headers via direct HTTP, or MCP session as fallback."""
@@ -204,9 +210,7 @@ class MCPClient:
         # MCP session fallback with auto-reconnect
         for attempt in range(2):
             try:
-                if not self.session or not self.is_connected:
-                    raise RuntimeError("Not connected")
-                tools_response = await self.session.list_tools()
+                tools_response = await self._connected_session().list_tools()
                 return [{
                     "type": "function",
                     "function": {
@@ -229,26 +233,20 @@ class MCPClient:
 
         if HAS_HTTPX and extra_headers:
             try:
-                return await self._direct("tools/call", {"name": tool_name, "arguments": arguments}, extra_headers, 60.0)
+                return await self._direct(CALL_TOOL, {"name": tool_name, "arguments": arguments}, extra_headers, 60.0)
             except ToolError:
                 raise
             except (httpx.HTTPError, RuntimeError, ValueError) as error:
                 logger.warning("Direct HTTP failed, falling back to session: %s", error)
 
-        # MCP session path (supports elicitation callbacks), with auto-reconnect
+        return await self._call_via_session(tool_name, arguments)
+
+    async def _call_via_session(self, tool_name, arguments):
+        """Call through the connected MCP session, which supports elicitation callbacks."""
         for attempt in range(2):
             try:
-                if not self.session or not self.is_connected:
-                    raise RuntimeError("Not connected")
-                result = await self.session.call_tool(tool_name, arguments)
-                result_dict = {
-                    "content": [
-                        {"type": c.type, "text": c.text if hasattr(c, 'text') else str(c)}
-                        for c in result.content
-                    ] if result.content else [],
-                    "isError": result.isError if hasattr(result, 'isError') else False,
-                }
-                return result_dict, {}
+                result = await self._connected_session().call_tool(tool_name, arguments)
+                return self._session_result(result), {}
             except ToolError:
                 raise
             except Exception as e:
@@ -260,6 +258,14 @@ class MCPClient:
                     await self.reconnect()
                 else:
                     raise RuntimeError(f"call_tool failed after reconnect: {e}") from e
+
+    @staticmethod
+    def _session_result(result):
+        content = [
+            {"type": item.type, "text": item.text if hasattr(item, "text") else str(item)}
+            for item in result.content or ()
+        ]
+        return {"content": content, "isError": getattr(result, "isError", False)}
 
     async def cleanup(self):
         try:
