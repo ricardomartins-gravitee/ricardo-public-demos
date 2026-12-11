@@ -46,6 +46,7 @@ Every port binds `127.0.0.1`. The agent's card is behind the gateway's A2A proxy
 | Port | Console | Login |
 |---|---|---|
 | 8084 | APIM Console, http://localhost:8084 | `admin` / `admin` |
+| 8085 | Developer Portal, http://localhost:8085. The new portal is http://localhost:8085/next | `admin` / `admin` |
 | 8086 | Gamma, http://localhost:8086 | `admin` / `admin` |
 | 8081 | Access Management console, http://localhost:8081 | `admin` / `adminadmin` |
 
@@ -128,7 +129,7 @@ The lessons can be done again as they are: the cache forgets an entry after a mi
 
 ## What stays after a removal
 
-**Stop** with **Delete what it created** removes what the seed created in Gravitee: the APIs and the application of API Management, the Agent Management catalog of this playground, the authorization entities and policy, and the domain `acme-hotels` of Access Management, with its guest, its applications and its MCP server. A few things stay:
+**Stop** with **Delete what it created** removes what the seed created in Gravitee: the APIs and the application of API Management, the developer portal of this playground, the Agent Management catalog of this playground, the authorization entities and policy, and the domain `acme-hotels` of Access Management, with its guest, its applications and its MCP server. A few things stay:
 
 - the gateway's models volume, `data-acme-hotels-plus-gateway-models`, so that the next start does not download the AI models again
 - the history of the calls in Elasticsearch, and the cache and the counters in Redis

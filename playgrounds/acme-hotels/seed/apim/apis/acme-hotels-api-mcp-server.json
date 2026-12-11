@@ -1748,6 +1748,7 @@
     "allowMultiJwtOauth2Subscriptions": false,
     "name": "ACME Hotels API MCP Server",
     "description": "ACME Hotels API MCP Server",
+    "crossId": "DEFAULT-acme-hotels-api-mcp-server",
     "apiVersion": "1.0",
     "state": "STARTED",
     "visibility": "PRIVATE",

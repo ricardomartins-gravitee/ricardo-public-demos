@@ -1,0 +1,6 @@
+hrid: acme-hotels-portal
+name: ACME Hotels
+activeThemeHrid: acme-hotels-theme
+structure:
+  topNavbar:
+    - {path: Catalog, visibility: PUBLIC}

@@ -98,6 +98,7 @@
     "allowMultiJwtOauth2Subscriptions": false,
     "name": "Hotel AI Agent",
     "description": "Hotel AI Agent",
+    "crossId": "DEFAULT-hotel-ai-agent",
     "apiVersion": "1.0.0",
     "state": "STARTED",
     "visibility": "PRIVATE",
