@@ -7,16 +7,16 @@ import { $, $$, bus, storage } from './dom.js';
 import { embedded } from './embed.js';
 import { state, DOCKED, PHONE } from './store.js';
 
-const VIEWS = ['assistant', 'commands', 'teams', 'developers', 'presenter'];
+const VIEWS = new Set(['assistant', 'commands', 'teams', 'developers', 'presenter']);
 const NAMES = { assistant: 'Assistant', commands: 'Commands', teams: 'Teams', developers: 'Developers', presenter: 'Presenter' };
-const WITH_COMMANDS = ['assistant', 'teams'];
-const SKIPS = ['main', 'rail', 'inspector'];       // the targets of the skip links: they are places on the page, not views
+const WITH_COMMANDS = new Set(['assistant', 'teams']);
+const SKIPS = new Set(['main', 'rail', 'inspector']);       // the targets of the skip links: they are places on the page, not views
 
 /* Whether a place of the page is there to be skipped to: the commands are beside the Assistant and Teams (a tab of their own on a phone), Behind the
    answer is beside the stage where it is docked. A skip link to a place that is not shown goes nowhere, so it is not offered. */
 function placeShown(target, view = state.view) {
   if (target === 'main') return true;
-  if (target === 'rail') return PHONE.matches ? view === 'commands' : WITH_COMMANDS.includes(view);
+  if (target === 'rail') return PHONE.matches ? view === 'commands' : WITH_COMMANDS.has(view);
   return !PHONE.matches && DOCKED.matches && ['assistant', 'teams', 'developers'].includes(view);
 }
 
@@ -52,11 +52,11 @@ export function go(view, { focus = false } = {}) {
 
 function applyHash(first = false) {
   const hash = location.hash.replace(/^#/, '');
-  if (SKIPS.includes(hash)) {                       // a skip link's address is no view: the person stays where they are
+  if (SKIPS.has(hash)) {                       // a skip link's address is no view: the person stays where they are
     if (first) show('assistant');
     return;
   }
-  show(VIEWS.includes(hash) ? hash : 'assistant', { focus: !first });
+  show(VIEWS.has(hash) ? hash : 'assistant', { focus: !first });
 }
 
 /* Framed, a click on a link to a view changes the address in place: the link does what it says and leaves the history alone. */
@@ -98,7 +98,7 @@ function skipTo(target) {
 }
 
 export function initRouter() {
-  window.addEventListener('hashchange', () => applyHash());
+  globalThis.addEventListener('hashchange', () => applyHash());
   document.addEventListener('click', inPlace);
   for (const link of $$('.skip')) {
     link.addEventListener('click', (event) => {

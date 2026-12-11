@@ -66,7 +66,7 @@ function rewritten(res) {
 
 function fresh(res) {
   if (res.headersSent) return;
-  try { res.removeHeader("content-length"); } catch (e) {}
+  res.removeHeader("content-length");
   setHeader.call(res, "cache-control", "no-store");
 }
 

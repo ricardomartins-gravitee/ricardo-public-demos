@@ -62,7 +62,7 @@ class Card(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("url", card)                                       # A2A 1.0 has no top-level url
         self.assertEqual([s["id"] for s in card["skills"]], ["accounts", "payments", "cards", "rates"])
         self.assertTrue(all(s["examples"] and s["tags"] for s in card["skills"]))
-        self.assertEqual(card["capabilities"].get("streaming", False), False)
+        self.assertIs(card["capabilities"].get("streaming", False), False)
         self.assertEqual(card["defaultOutputModes"], ["text/plain", "application/json"])
 
     async def test_the_legacy_card_path_serves_the_same_card(self):

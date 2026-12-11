@@ -71,7 +71,7 @@ class Endpoints(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(runner.counters.totals()["runs"], runs)
                 reset = (await client.post("/reset")).json()
                 self.assertEqual(reset["totals"]["runs"], 0)
-                self.assertEqual((await client.post("/resume")).json()["paused"], False)
+                self.assertIs((await client.post("/resume")).json()["paused"], False)
                 await until(lambda: runner.counters.totals()["runs"] > 0)
 
     async def test_traffic_off_starts_paused(self):

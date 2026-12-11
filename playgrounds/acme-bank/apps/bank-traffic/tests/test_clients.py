@@ -162,7 +162,7 @@ class ChatsWithAce(unittest.IsolatedAsyncioTestCase):
             ace = Ace(settings(), tokens, httpx_transport)
             await ace.reachable("alice")
             card = platform.seen("/acme-bank/ace/.well-known")[-1]
-            self.assertTrue(card["who"] == "alice")
+            self.assertEqual(card["who"], "alice")
             platform.revoke_every_token()
             with self.assertRaisesRegex(PlatformError, "HTTP 401"):
                 await ace.reachable("alice")

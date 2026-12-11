@@ -154,7 +154,7 @@ function initializeEventListeners() {
     // Suggestion buttons
     document.querySelectorAll('.suggestion-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-            const msg = btn.getAttribute('data-message');
+            const msg = btn.dataset.message ?? null;
             if (msg && config.isConnected) {
                 elements.chatInput.value = msg;
                 sendMessage();
@@ -1101,7 +1101,7 @@ async function validateToken() {
             showSessionExpired();
             return;
         }
-    } catch (e) {
+    } catch {
         console.log('Token validity check: invalid token');
         showSessionExpired();
         return;
@@ -1182,7 +1182,7 @@ function updateSessionTimeDisplay() {
 
         const timeStr = issuedAt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
         el.textContent = `Session started ${timeStr} (${duration} ago)`;
-    } catch (e) {
+    } catch {
         el.textContent = '';
     }
 }
@@ -1523,7 +1523,7 @@ function formatJson(data) {
     try {
         const formatted = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
         return `<div class="debug-code-block"><pre>${escapeHtml(formatted)}</pre></div>`;
-    } catch (e) {
+    } catch {
         return `<div class="debug-code-block"><pre>Error formatting data: ${escapeHtml(String(data))}</pre></div>`;
     }
 }

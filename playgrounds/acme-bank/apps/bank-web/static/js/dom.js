@@ -80,4 +80,4 @@ export const bus = {
   emit(name, detail) { (listeners.get(name) || []).forEach((fn) => fn(detail)); },
 };
 
-export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const reducedMotion = () => globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches;

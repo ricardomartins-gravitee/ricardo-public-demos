@@ -33,7 +33,7 @@ const LANES = {
 };
 
 function pathOf(url) {
-  try { return new URL(url).pathname; } catch (error) { return url; }
+  try { return new URL(url).pathname; } catch { return url; }
 }
 
 function wait(ms) {
@@ -97,13 +97,13 @@ function shortBody(body) {
     if (typeof data.count === "number") return data.count + (data.count === 1 ? " service" : " services");
     if (data.message) return String(data.message);
     if (data.error) return String(data.error);
-  } catch (error) { /* plain text */ }
+  } catch { /* A backend can return plain text rather than JSON. */ }
   return text.length > 64 ? text.slice(0, 64) + "…" : text;
 }
 
 function pretty(body) {
   const text = body || "";
-  try { return JSON.stringify(JSON.parse(text), null, 2); } catch (error) { return text; }
+  try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; }
 }
 
 function headerLines(headers) {
@@ -477,7 +477,7 @@ async function draw(payload, replay) {
   if (!slowDraw) {
     setShown(pairs.length, 0);
     const outbound = pairs.find((pair) => pair.way === "forward") || pairs[0];
-    const inbound = pairs.find((pair) => pair.way === "down") || pairs[pairs.length - 1];
+    const inbound = pairs.find((pair) => pair.way === "down") || pairs.at(-1);
     if (outbound) showFlight(outbound, "request");
     if (!await step(800)) return false;
     if (inbound) showFlight(inbound, "response");
@@ -580,7 +580,7 @@ function renderNetwork() {
   const origin = entries[0].started;
   const span = Math.max(...entries.map((entry) => entry.started + entry.elapsed)) - origin || 1;
   networkScale.textContent = clock(span);
-  const chosen = entries.find((entry) => entry.id === selectedEntry) || entries[entries.length - 1];
+  const chosen = entries.find((entry) => entry.id === selectedEntry) || entries.at(-1);
   selectedEntry = chosen.id;
   entries.forEach((entry) => {
     const row = document.createElement("button");
@@ -707,7 +707,7 @@ function remember(payload, started, call) {
     body: payload.body,
     payload,
   });
-  selectedEntry = entries[entries.length - 1].id;
+  selectedEntry = entries.at(-1).id;
   renderNetwork();
   renderHistory();
 }

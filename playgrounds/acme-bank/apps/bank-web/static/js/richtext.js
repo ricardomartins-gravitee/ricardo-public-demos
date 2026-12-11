@@ -41,7 +41,7 @@ function pieces(text) {
 export function inline(line) {
   const out = [];
   const add = (piece) => {
-    const last = out[out.length - 1];
+    const last = out.at(-1);
     if (piece.type === 'text' && last?.type === 'text') last.text += piece.text;
     else out.push(piece);
   };

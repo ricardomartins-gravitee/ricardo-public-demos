@@ -584,7 +584,7 @@ pre { margin: 0; padding: var(--s3); background: var(--surface-2); border: 1px s
 /* ---- the page of a link of the evidence opened in a tab of its own: one line, and a way to try again ------------------- */
 .follow { display: grid; place-items: center; min-height: 100dvh; padding: var(--s4); }
 .follow-card { display: grid; justify-items: center; gap: var(--s3); width: min(100%, 380px); padding: var(--s5); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); text-align: center; }
-.follow-text { margin: 0; font-size: var(--fs-3); color: var(--text-2); overflow-wrap: anywhere; }
+.follow-text { display: block; margin: 0; font-size: var(--fs-3); color: var(--text-2); overflow-wrap: anywhere; }
 .follow-text:empty { display: none; }
 
 /* ---- the bottom bar of a phone ---------------------------------------------------------------------------------- */

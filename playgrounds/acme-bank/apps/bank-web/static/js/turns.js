@@ -41,7 +41,7 @@ export const pickButton = (subject) => h('button', { type: 'button', class: 'pic
 
 export function clicked(event, id) {
   if (event.target.closest('a, button, summary, pre, .md-table, input')) return;
-  if (window.getSelection && String(window.getSelection()).length) return;           // somebody is selecting words, not choosing an answer
+  if (String(globalThis.getSelection?.() ?? '').length) return;           // somebody is selecting words, not choosing an answer
   choose(id);
 }
 

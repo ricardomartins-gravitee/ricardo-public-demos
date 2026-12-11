@@ -3,10 +3,10 @@
 import { $, $$ } from './dom.js';
 import { state } from './store.js';
 
-const MODES = ['ask', 'pay'];
+const MODES = new Set(['ask', 'pay']);
 
 function setMode(mode, { focus = true } = {}) {
-  if (!MODES.includes(mode) || state.mode === mode) return;
+  if (!MODES.has(mode) || state.mode === mode) return;
   state.mode = mode;
   const paying = mode === 'pay';
   $('#composer').hidden = paying;

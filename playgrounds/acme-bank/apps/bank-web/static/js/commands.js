@@ -164,7 +164,7 @@ export function initCommands() {
   for (const event of ['running', 'busy']) bus.on(event, paint);
   PHONE.addEventListener('change', renderCommands);
   const again = () => { if (state.commandsError) loadCommands(); };
-  window.addEventListener('online', again);
+  globalThis.addEventListener('online', again);
   window.addEventListener('focus', again);
   renderCommands();
 }

@@ -20,7 +20,7 @@ let endWork = null;                       // ends the shared "something is runni
 /* A conversation with no message in it says so, in one line, whoever is asking and wherever the commands are. */
 function emptyNode() {
   const node = empty('ace', 'No message yet. Ask Ace a question, or run a command.');
-  node.setAttribute('data-empty', '');
+  node.dataset.empty = '';
   return node;
 }
 

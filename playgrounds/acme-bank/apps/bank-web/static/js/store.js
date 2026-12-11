@@ -1,8 +1,8 @@
 /* What the page knows: who asks, who is signed in, how the gateway is set, the commands the app lists, the answers on the screen and which one is selected. */
 import { bus } from './dom.js';
 
-export const DOCKED = window.matchMedia('(min-width: 1280px)');      // Behind the answer sits beside the conversation (a sheet below: there is no room for three columns)
-export const PHONE = window.matchMedia('(max-width: 639px)');       // one pane at a time, a bar of views at the bottom, the commands are a tab
+export const DOCKED = globalThis.matchMedia('(min-width: 1280px)');      // Behind the answer sits beside the conversation (a sheet below: there is no room for three columns)
+export const PHONE = globalThis.matchMedia('(max-width: 639px)');       // one pane at a time, a bar of views at the bottom, the commands are a tab
 
 export const state = {
   personas: [],
