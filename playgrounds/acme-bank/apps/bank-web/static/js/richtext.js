@@ -42,7 +42,7 @@ export function inline(line) {
   const out = [];
   const add = (piece) => {
     const last = out[out.length - 1];
-    if (piece.type === 'text' && last && last.type === 'text') last.text += piece.text;
+    if (piece.type === 'text' && last?.type === 'text') last.text += piece.text;
     else out.push(piece);
   };
   String(line).split('\n').forEach((text, n) => {

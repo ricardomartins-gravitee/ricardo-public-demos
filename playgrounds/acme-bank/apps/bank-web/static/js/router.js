@@ -60,7 +60,7 @@ function applyHash(first = false) {
 /* Framed, a click on a link to a view changes the address in place: the link does what it says and leaves the history alone. */
 function inPlace(event) {
   if (!embedded() || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  const link = event.target && event.target.closest ? event.target.closest('a[href^="#"]') : null;
+  const link = event.target?.closest?.('a[href^="#"]');
   if (!link) return;
   event.preventDefault();
   history.replaceState(null, '', link.getAttribute('href'));

@@ -2,7 +2,7 @@
    secure), the text is selected in a field of its own and copied by selection. Says whether it worked. */
 export async function copyText(text) {
   try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
+    if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
       return true;
     }

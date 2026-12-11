@@ -11,7 +11,7 @@ import { SIGN_IN, SIGN_IN_WINDOW } from './words.js';
 /* What the server says of who asks and who is signed in: `{ persona, signed }`, or nothing for nobody. */
 export function adopt(who) {
   const found = state.personas.find((p) => who && p.id === who.persona) || null;
-  const changed = (found && found.id) !== (state.persona && state.persona.id);
+  const changed = found?.id !== state.persona?.id;
   state.persona = found;
   state.signed = who && Array.isArray(who.signed) ? who.signed : [];
   if (changed) state.conversation += 1;
@@ -91,7 +91,7 @@ export function follow(who) {
   if (!who) return;
   state.signed = Array.isArray(who.signed) ? who.signed : [];
   const before = state.persona;
-  if ((who.persona || null) !== (before && before.id)) {
+  if ((who.persona || null) !== (before?.id ?? null)) {
     state.persona = state.personas.find((p) => p.id === who.persona) || null;
     bus.emit('persona', { changed: false });
     if (before && state.persona) toast(`This answer is ${state.persona.name}'s: another tab of this page signed ${state.persona.name} in.`, 'info');

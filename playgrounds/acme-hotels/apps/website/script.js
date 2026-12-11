@@ -98,7 +98,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     window.addEventListener('message', (event) => {
         if (event.origin !== window.location.origin) return;
-        if (event.data && event.data.type === 'acme-hotels-signed-in') {
+        if (event.data?.type === 'acme-hotels-signed-in') {
             checkStoredAuth();
         }
     });
@@ -567,7 +567,7 @@ async function sendMessage() {
         hideTypingIndicator();
         
         // Add agent response
-        if (response && response.parts) {
+        if (response?.parts) {
             const textPart = response.parts.find(p => p.text);
             if (textPart) {
                 addMessage('agent', textPart.text);
@@ -662,7 +662,7 @@ async function sendToAgent(message) {
         });
         
         // Extract context ID from the response
-        if (data.result && data.result.contextId) {
+        if (data.result?.contextId) {
             contextId = data.result.contextId;
             console.log('Context ID updated:', contextId);
         }

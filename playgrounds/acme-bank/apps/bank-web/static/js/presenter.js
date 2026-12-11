@@ -63,7 +63,7 @@ async function runWarmUp() {
 /* The button says Pause or Resume: that is the state. A line says it only when the traffic is neither running nor paused. */
 function showTraffic(data) {
   const paused = Boolean(data.paused);
-  const phase = data.status && data.status.state;
+  const phase = data.status?.state;
   const button = $('#presenter-traffic');
   button.replaceChildren(icon(paused ? 'play' : 'pause'), h('span', { text: paused ? 'Resume traffic' : 'Pause traffic' }));
   button.dataset.action = paused ? 'resume' : 'pause';

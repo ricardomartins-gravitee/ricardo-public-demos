@@ -137,7 +137,7 @@ export function closeSheet({ back = true } = {}) {
   sheetView = null;
   state.hold = null;
   if (view) followNewest(view);            // an answer that came while it was read takes its place now, unless the person chose the one they read
-  if (back && opener && opener.isConnected) opener.focus({ preventScroll: true });
+  if (back && opener?.isConnected) opener.focus({ preventScroll: true });
   opener = null;
 }
 

@@ -70,7 +70,7 @@ export function renderCommands() {
   const now = signature();
   if (now === drawn && place().firstChild) return;
   drawn = now;
-  const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+  const focused = document.activeElement?.dataset?.key ?? null;
   const here = place();
   here.replaceChildren(collapsed() ? buildStrip() : build(!PHONE.matches));
   if (focused) {

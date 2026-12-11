@@ -41,7 +41,7 @@ export function signInWindow(persona, ports = PORTS) {
     const heard = (event) => {
       if (event.source !== popup || event.origin !== ports.origin()) return;
       const message = event.data;
-      if (!message || message.type !== SIGN_IN_MESSAGE) return;
+      if (message?.type !== SIGN_IN_MESSAGE) return;
       end(typeof message.outcome === 'string' && Object.hasOwn(SIGN_IN, message.outcome) ? message.outcome : 'failed');
     };
     /* A window that closes itself has told the page first, but the two are not ordered: the page looks twice before it says the person closed it. */

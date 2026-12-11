@@ -95,7 +95,7 @@ function retryAction(retry) {
   return h('button', { type: 'button', class: 'btn btn-sm', onclick: (event) => {
     const failed = event.currentTarget.closest('.msg');
     const asked = failed.previousElementSibling;            // the question that got no answer is asked again, not shown twice
-    if (asked && asked.classList.contains('user')) asked.remove();
+    if (asked?.classList.contains('user')) asked.remove();
     dropTurn(failed.dataset.turn);
     failed.remove();
     retry();

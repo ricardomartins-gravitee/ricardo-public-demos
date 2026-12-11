@@ -63,7 +63,7 @@ export const firstName = () => (state.persona ? state.persona.name.split(' ')[0]
    failure), else one hop of the app's own, with the status the app got (none when the app itself did not answer). */
 export function failedSubject(id, n, response, { text, started, title, message }) {
   const now = Date.now();
-  const sent = Array.isArray(response.data && response.data.rows) ? response.data.rows : [];
+  const sent = Array.isArray(response.data?.rows) ? response.data.rows : [];
   const own = { kind: 'error', name: '', title, system: null, direct: false, outcome: 'error', tone: 'error', word: 'Error', status: response.status || null, ms: now - started,
     summary: `Error: ${message}`, facts: [], evidence: [] };
   return { id, view: 'assistant', kind: 'failed', n, at: now, ms: now - started, gateway: true, line: `${clock(now)} · ${text}`, rows: sent.length ? sent : [own] };

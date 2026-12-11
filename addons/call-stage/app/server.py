@@ -203,13 +203,14 @@ def _covers(prefix, path):
 
 def match_api(apis, path):
     """The API whose listener path is the longest prefix of this request path."""
+    listeners = ((api, listener) for api in apis or [] for listener in api.get("listeners") or [])
     best, best_len = None, -1
-    for api in apis or []:
-        for listener in api.get("listeners") or []:
-            for item in listener.get("paths") or []:
-                prefix = str((item or {}).get("path") or "")
-                if _covers(prefix, path) and len(prefix.strip("/")) > best_len:
-                    best, best_len = api, len(prefix.strip("/"))
+    for api, listener in listeners:
+        for item in listener.get("paths") or []:
+            prefix = str((item or {}).get("path") or "")
+            length = len(prefix.strip("/"))
+            if length > best_len and _covers(prefix, path):
+                best, best_len = api, length
     return best
 
 
@@ -265,7 +266,10 @@ def gravitee_log(settings, request_id, path, opener=None, now_ms=None, sleep=tim
         f"{settings['url']}/management/v2/organizations/{urllib.parse.quote(settings['org'])}"
         f"/environments/{urllib.parse.quote(settings['env'])}/apis/{api_id}/logs"
     )
-    authorization = _authorization(settings)
+    return _poll_gravitee_log(base, _authorization(settings), request_id, opener, now_ms, sleep, attempts, pause)
+
+
+def _poll_gravitee_log(base, authorization, request_id, opener, now_ms, sleep, attempts, pause):
     for attempt in range(attempts):
         window = urllib.parse.urlencode({"from": now_ms - 120_000, "to": now_ms + 60_000, "page": 1, "perPage": 20})
         status, body = opener(f"{base}?{window}", authorization)

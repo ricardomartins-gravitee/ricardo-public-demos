@@ -68,7 +68,7 @@ function evidenceLink(item, hop) {
 
 /* The evidence of one call in Gamma, in one fixed order: the person finds Trace where Trace was. Only what exists, and only what is a way into Gamma. */
 export const EVIDENCE_ORDER = ['trace', 'logs', 'decisions', 'spend'];
-const ordered = (items) => EVIDENCE_ORDER.map((kind) => (Array.isArray(items) ? items : []).find((e) => e && e.kind === kind && safeUrl(e.url))).filter(Boolean);
+const ordered = (items) => EVIDENCE_ORDER.map((kind) => (Array.isArray(items) ? items : []).find((e) => e?.kind === kind && safeUrl(e.url))).filter(Boolean);
 
 /* The buttons of one hop, side by side: Trace, Logs, then Decisions or Spend. `hop` is its title. Nothing at all when the call has no evidence. */
 export function evidenceButtons(items, hop) {

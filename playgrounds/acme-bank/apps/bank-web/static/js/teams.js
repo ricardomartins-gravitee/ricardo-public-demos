@@ -43,7 +43,7 @@ function choose(id) {
 function renderBudget() {
   const box = $('#team-budget');
   const info = data[state.team];
-  if (!info || !info.budget) {
+  if (!info?.budget) {
     box.replaceChildren(h('div', { class: 'budget-top' }, h('span', { class: 'budget-figure' }, h('span', { class: 'none', text: '—' }), ' ', h('small', { text: 'no call yet' }))),
       h('div', { class: 'meter half', 'aria-hidden': 'true' }, h('i')));
     return;
@@ -81,16 +81,16 @@ function answerRow(subject, result, previous) {
 }
 
 function record(result) {
-  data[result.team] = { budget: result.budget || (data[result.team] && data[result.team].budget) || null,
-    reset: (result.limits && result.limits.reset) || (data[result.team] && data[result.team].reset) || null,
-    model: result.model || (data[result.team] && data[result.team].model) || null };
+  data[result.team] = { budget: result.budget || data[result.team]?.budget || null,
+    reset: result.limits?.reset || data[result.team]?.reset || null,
+    model: result.model || data[result.team]?.model || null };
   renderBudget();
 }
 
 function addToFeed(node) {
   const box = feed();
   const first = box.firstElementChild;
-  if (first && first.classList.contains('empty')) first.remove();
+  if (first?.classList.contains('empty')) first.remove();
   box.append(node);
   toEnd(box);
 }
@@ -106,7 +106,7 @@ function answered(result, { select = false } = {}) {
   answers += 1;
   const subject = { id: `m${answers}`, view: 'teams', kind: 'team', n: answers, at: Date.now(), ms: result.ms, gateway: true,
     line: `#${answers} · ${nameOf(result.team)}`, rows: result.rows };
-  const previous = (data[result.team] || {}).model || null;
+  const previous = data[result.team]?.model || null;
   record(result);
   addTurn(subject, { select });
   addToFeed(answerRow(subject, result, previous));
@@ -137,7 +137,7 @@ async function run(kind, n, { select = false } = {}) {
   const since = Date.now();
   for (let i = 0; i < n; i += 1) {
     const result = await call(kind, { since, select });
-    if (!result || result.status !== 200) break;
+    if (result?.status !== 200) break;
   }
 }
 

@@ -38,7 +38,7 @@ function addAnswer(result, question, { asked = null } = {}) {
   answers += 1;
   const box = feed();
   const first = box.firstElementChild;
-  if (first && first.classList.contains('empty')) first.remove();
+  if (first?.classList.contains('empty')) first.remove();
   const text = result.status === 200 ? result.answer : result.message;
   const subject = { id: `d${answers}`, view: 'developers', kind: 'dev', n: answers, at: Date.now(), ms: result.ms, gateway: true,
     line: `#${answers} · ${String(question).replaceAll(/\s+/g, ' ').slice(0, 120)}`, rows: result.rows };
@@ -57,7 +57,7 @@ function addAnswer(result, question, { asked = null } = {}) {
 /* The call on its way: a few dots at the end of the feed, as in the others, until the answer comes. */
 async function call(body) {
   const box = feed();
-  if (box.firstElementChild && box.firstElementChild.classList.contains('empty')) box.firstElementChild.remove();
+  if (box.firstElementChild?.classList.contains('empty')) box.firstElementChild.remove();
   const wait = waitingNode('code');
   box.append(wait);
   toEnd(box);
@@ -88,7 +88,7 @@ export function initDevelopers() {
     for (let n = 1; n <= 10; n += 1) {
       label.textContent = `Sending ${n} of 10`;
       const result = await call({ message: message(), variation: n });
-      if (!result || result.status !== 200) break;       // the first 429 says it all
+      if (result?.status !== 200) break;       // the first 429 says it all
     }
     label.textContent = 'Send x10';
   }));
@@ -100,5 +100,5 @@ export function initDevelopers() {
   feed().replaceChildren(empty('code', 'No answer yet. Send a question.'));
   renderLimit();
   bus.on('selected', (view) => { if (view === 'developers') markSelected('developers', feed()); });
-  setInterval(() => { if (!$('#view-developers').hidden && limits && limits.reset) renderLimit(); }, 1000);
+  setInterval(() => { if (!$('#view-developers').hidden && limits?.reset) renderLimit(); }, 1000);
 }

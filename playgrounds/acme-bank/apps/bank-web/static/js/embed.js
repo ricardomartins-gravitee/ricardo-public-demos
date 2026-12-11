@@ -53,7 +53,7 @@ async function hand(where, words, { parent = window.parent, sleep = pause } = {}
    until the person is handed over, so that a second click does not start a second lookup. */
 export function initEmbed() {
   document.addEventListener('click', async (event) => {
-    const link = event.target && event.target.closest ? event.target.closest('[data-gamma]') : null;
+    const link = event.target?.closest?.('[data-gamma]');
     if (!link || !embedded()) return;
     event.preventDefault();
     if (link.getAttribute('aria-busy') === 'true') return;

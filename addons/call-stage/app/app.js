@@ -146,7 +146,7 @@ function graviteeLines(log) {
 }
 
 function graviteeNote(payload) {
-  const accepted = payload.trace && payload.trace.apiAnswered;
+  const accepted = payload.trace?.apiAnswered;
   const fallback = accepted ? "Accepted" : "Rejected";
   const log = payload.gravitee;
   if (!log) return fallback;
@@ -561,7 +561,7 @@ function renderDetail(entry) {
     networkDetail.append(heading, pre);
   }
   block("URL", entry.url);
-  const logged = graviteeLines(entry.payload && entry.payload.gravitee);
+  const logged = graviteeLines(entry.payload?.gravitee);
   if (logged.length) block("Gravitee log", logged.join("\n"));
   block("Request headers", headerLines(entry.requestHeaders));
   block("Response headers", headerLines(entry.responseHeaders));
@@ -670,7 +670,7 @@ function refreshGravitee(payload) {
     if (stage._repaint) stage._repaint();
   }
   const entry = entries.find((item) => item.payload === payload);
-  if (entry && entry.id === selectedEntry) renderDetail(entry);
+  if (entry?.id === selectedEntry) renderDetail(entry);
 }
 
 function watchGravitee(payload) {
@@ -681,7 +681,7 @@ function watchGravitee(payload) {
   fetch("/api/gravitee?requestId=" + encodeURIComponent(requestId) + "&path=" + encodeURIComponent(path))
     .then((response) => response.json())
     .then((body) => {
-      if (!body || !body.log) return;
+      if (!body?.log) return;
       payload.gravitee = body.log;
       refreshGravitee(payload);
     })

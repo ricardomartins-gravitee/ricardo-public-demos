@@ -27,8 +27,8 @@ async function openTokens() {
   $('#tokens-body').replaceChildren(
     tokenCard('User token', user, [['Subject', user.sub], ['User', user.username], ['Name', user.name], ['Role', user.role],
       ['Customer', user.customer_id], ['Accounts', user.accounts]], 'Not available'),
-    tokenCard('Delegated token', delegated, [['Subject', delegated && delegated.sub], ['Acting agent', delegated && delegated.act && delegated.act.sub],
-      ['Role', delegated && delegated.role], ['Customer', delegated && delegated.customer_id], ['Accounts', delegated && delegated.accounts]],
+    tokenCard('Delegated token', delegated, [['Subject', delegated?.sub], ['Acting agent', delegated?.act?.sub],
+      ['Role', delegated?.role], ['Customer', delegated?.customer_id], ['Accounts', delegated?.accounts]],
     state.gateway ? 'None yet: ask Ace something' : 'None without the gateway'));
   $('#tokens').showModal();
 }
@@ -47,7 +47,7 @@ function copyToken() {
     try { done = document.execCommand('copy'); } catch { /* the selection is all there is */ }
     (done ? copied : selected)();
   };
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(field.value).then(copied, bySelection);
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(field.value).then(copied, bySelection);
   else bySelection();
 }
 
