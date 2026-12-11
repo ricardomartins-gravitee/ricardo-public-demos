@@ -87,7 +87,7 @@ class Bank:
     def reset(self):
         with self._lock:
             self._balances = {account_id: account["balance"] for account_id, account in ACCOUNTS.items()}
-            self._card_status = {card_id: "ACTIVE" for card_id in CARDS}
+            self._card_status = dict.fromkeys(CARDS, "ACTIVE")
             self._confirmations = itertools.count(1)
 
     def list_accounts(self, customer_id):
