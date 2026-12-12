@@ -21,6 +21,9 @@ const retry = page.el('follow-retry', 'button');
 retry.hidden = true;
 const reloads = [];
 globalThis.location.reload = () => reloads.push(1);
+const redirects = [];
+Object.assign(globalThis.location, { pathname: '/api/evidence', search: SEARCH, replace: (url) => redirects.push(url) });
+answers = [{ state: 'found', url: TRACE }];
 const { follow } = await import('../../static/js/follow.js');
 const { BEAT } = await import('../../static/js/lookup.js');
 const { EVIDENCE, GAMMA_DOWN, TRY_AGAIN } = await import('../../static/js/words.js');
@@ -37,6 +40,11 @@ const run = async (search, replies, { sleeps = [], clock = null } = {}) => {
   });
   return { went, events, result, said: text(page.ids['follow-text']) };
 };
+
+test('loading the evidence page resolves the current tab and replaces it with the item', () => {
+  assert.deepEqual(asked, ['/api/evidence?kind=trace&api=a2a&request=req-12345678&at=1791504000000&resolve=1']);
+  assert.deepEqual(redirects, [TRACE]);
+});
 
 test('it says what it is looking for, in the words of the app, and goes to the item when it is there', async () => {
   for (const kind of ['trace', 'logs', 'decisions', 'spend']) {

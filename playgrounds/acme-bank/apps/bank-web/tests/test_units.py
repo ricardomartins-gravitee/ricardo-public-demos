@@ -183,6 +183,13 @@ class Configuration(unittest.TestCase):
         local = Settings.from_env({**self.SECRETS, "ACE_DIRECT_URL": "http://acme-bank-plus-agent-direct:8000/"})
         self.assertEqual(local.ace_direct_url, "http://acme-bank-plus-agent-direct:8000/")
 
+    def test_gateway_override_checks_port_and_retains_local_ipv6(self):
+        settings = Settings.from_env({**self.SECRETS, "GATEWAY_URL": "http://[::1]:8082"})
+        self.assertEqual(settings.gateway_url, "http://[::1]:8082")
+        for address in ("https://example.test:99999", "https://example.test:0", "https:///gateway"):
+            with self.subTest(address=address), self.assertRaisesRegex(ConfigError, "GATEWAY_URL must be a valid HTTPS URL"):
+                Settings.from_env({**self.SECRETS, "GATEWAY_URL": address})
+
     def test_a_port_that_is_not_a_number_is_one_line_not_a_traceback(self):
         for port in ("http", "80.80", "-1", "\u00b2"):
             with self.assertRaisesRegex(ConfigError, "HTTP_PORT is .*: use a port number"):
