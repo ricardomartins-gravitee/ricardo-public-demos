@@ -40,6 +40,13 @@ class FromEnvironment(unittest.TestCase):
         local = Settings.from_env({**ENV, "GATEWAY_URL": "http://apim-gateway:8082"})
         self.assertEqual(local.llm_url, "http://apim-gateway:8082/acme-bank/llm")
 
+    def test_override_rejects_invalid_ports_and_accepts_ipv6_loopback(self):
+        local = Settings.from_env({**ENV, "AIM_GAMMA_URL": "http://[::1]:8083/"})
+        self.assertEqual(local.gamma_url, "http://[::1]:8083")
+        for address in ("https://example.test:99999/ace", "https://example.test:0/ace", "https:///ace"):
+            with self.subTest(address=address), self.assertRaisesRegex(ConfigError, "ACE_URL must be a valid HTTPS URL"):
+                Settings.from_env({**ENV, "ACE_URL": address})
+
     def test_what_is_missing_is_said_all_at_once(self):
         with self.assertRaises(ConfigError) as caught:
             Settings.from_env({"GATEWAY_URL": "https://gateway"})

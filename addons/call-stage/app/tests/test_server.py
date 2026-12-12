@@ -1,9 +1,12 @@
 import json
+import tempfile
 import threading
 import unittest
 import urllib.request
+from io import BytesIO
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 import server
 
@@ -23,7 +26,8 @@ class Fill(unittest.TestCase):
 
 class Calls(unittest.TestCase):
     def setUp(self):
-        self.file = Path(self.id().replace(".", "_") + ".json")
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.file = Path(folder) / "calls.json"
         self.file.write_text(json.dumps({
             "title": "Demo",
             "calls": [
@@ -31,12 +35,7 @@ class Calls(unittest.TestCase):
                 {"id": "keyed", "name": "Keyed", "url": "http://127.0.0.1:9/missing", "keyFrom": "input", "keyHeader": "X-Gravitee-Api-Key"},
             ],
         }), encoding="utf-8")
-        self.previous = server.CALLS_FILE
-        server.CALLS_FILE = self.file
-
-    def tearDown(self):
-        server.CALLS_FILE = self.previous
-        self.file.unlink(missing_ok=True)
+        self.enterContext(mock.patch.object(server, "CALLS_FILE", self.file))
 
     def test_the_page_list_hides_the_address_used_inside_the_network(self):
         listed = server.public_calls(server.load_calls({}))
@@ -49,6 +48,19 @@ class Calls(unittest.TestCase):
         self.assertTrue(listed["calls"][1]["needsKey"])
         self.assertNotIn("headers", plain)
         self.assertNotIn("hops", plain)
+
+    def test_configuration_reports_missing_header_and_token_settings(self):
+        self.file.write_text(json.dumps({"calls": [{
+            "id": "list", "url": "${API_ORIGIN}/services",
+            "method": "get", "headers": {"X-Region": "${REGION}"},
+            "token": {"url": "${OIDC_ORIGIN}/token", "clientId": "caller", "clientSecret": "${CLIENT_SETTING}"},
+        }]}), encoding="utf-8")
+        config = server.load_calls({"API_ORIGIN": "https://example.test", "REGION": "demo"})
+        call = config["calls"][0]
+        self.assertEqual(call["method"], "GET")
+        self.assertEqual(call["headers"], {"X-Region": "demo"})
+        self.assertEqual(call["missing"], ["OIDC_ORIGIN", "CLIENT_SETTING"])
+        self.assertEqual(server.perform(call, ""), {"error": "Missing setting: OIDC_ORIGIN, CLIENT_SETTING"})
 
     def test_the_diagram_is_read_from_the_response(self):
         denied = server.trace("Unauthorized", {"X-Gravitee-Request-Id": "abc"})
@@ -87,6 +99,8 @@ class Calls(unittest.TestCase):
             self.assertNotIn("live-key", json.dumps(result))
         finally:
             httpd.shutdown()
+            httpd.server_close()
+            thread.join()
 
     def test_a_token_call_sends_bearer_and_keeps_the_secret(self):
         class Token(BaseHTTPRequestHandler):
@@ -145,6 +159,8 @@ class Calls(unittest.TestCase):
             self.assertNotIn("secret-value", shown)
         finally:
             httpd.shutdown()
+            httpd.server_close()
+            thread.join()
 
 
 class GraviteeLog(unittest.TestCase):
@@ -157,6 +173,21 @@ class GraviteeLog(unittest.TestCase):
         })
         self.assertEqual(ready["url"], "http://apim:8083")
         self.assertEqual(ready["env"], "DEFAULT")
+
+    def test_management_json_carries_the_accept_header_and_handles_unavailable_responses(self):
+        url = "https://example.test/management"
+        with mock.patch.object(urllib.request, "urlopen") as open_url:
+            response = open_url.return_value.__enter__.return_value
+            response.status = 200
+            response.read.return_value = b'{"data":[{"id":"demo"}]}'
+            self.assertEqual(server._http_json(url, "test-auth"), (200, {"data": [{"id": "demo"}]}))
+            request = open_url.call_args.args[0]
+            self.assertEqual(request.get_header("Accept"), "application/json")
+            self.assertEqual(request.get_header("Authorization"), "test-auth")
+            open_url.side_effect = urllib.error.HTTPError(url, 403, "Forbidden", {}, BytesIO())
+            self.assertEqual(server._http_json(url, "test-auth"), (403, {}))
+            open_url.side_effect = urllib.error.URLError("unavailable")
+            self.assertEqual(server._http_json(url, "test-auth"), (0, {}))
 
     def test_the_request_path_selects_the_longest_api_prefix(self):
         apis = [
@@ -227,6 +258,23 @@ class GraviteeLog(unittest.TestCase):
             cache={},
         )
         self.assertIsNone(log)
+
+
+class Page(unittest.TestCase):
+    def test_browser_receives_a_noncacheable_json_health_response(self):
+        with ThreadingHTTPServer(("127.0.0.1", 0), server.Handler) as httpd:
+            thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+            thread.start()
+            self.addCleanup(thread.join)
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{httpd.server_port}/health", timeout=2) as response:
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(response.headers.get_content_type(), "application/json")
+                    self.assertEqual(response.headers["Cache-Control"], "no-store")
+                    self.assertIn("frame-ancestors", response.headers["Content-Security-Policy"])
+                    self.assertEqual(json.load(response), {"status": "ok"})
+            finally:
+                httpd.shutdown()
 
 
 if __name__ == "__main__":
