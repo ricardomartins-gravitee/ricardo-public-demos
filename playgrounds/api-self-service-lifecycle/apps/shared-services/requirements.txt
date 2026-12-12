@@ -1,4 +1,4 @@
 starlette==1.10.0
 uvicorn==0.55.0
-httpx2==2.16.2  # TestClient only
+httpx2==2.17.1  # TestClient only
 certifi==2026.11.20  # CA bundle used by the stack; first release past GHSA-6q48-6c7w-9gw2 (emSign roots whose intermediate keys were compromised)
