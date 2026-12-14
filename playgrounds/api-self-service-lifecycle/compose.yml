@@ -17,19 +17,24 @@ x-gravitee:
   kind: playground
   name: "API Self-Service Lifecycle"
   category: API
-  description: Partner API workbench for REST, the portal, API keys, and gateway policy on one synthetic service
-  tags: [API Management, Developer Portal, API keys, Subscriptions, Self-service]
-  duration: 20 min
+  description: Partner API workbench for REST, the portal, API keys, and gateway policy, then that API as tools for an approved agent
+  tags: [API Management, Developer Portal, API keys, Subscriptions, Self-service, MCP]
+  duration: 25 min
   first_start: 6 min
   requires:
     images:
       APIM_VERSION: "4.13"
       AM_VERSION: "4.13"
+    license:
+      - gamma-aim-module
+      - gamma-aim-entrypoint-mcp-studio
+      - gamma-aim-endpoint-tools-http
   consoles:
     - gamma-ui
     - call-stage-ui
     - console: apim-portal-ui
       as: user
+    - mcp-inspector
   accounts:
     - for: "Gamma console: Platform administrator"
       username: admin
@@ -60,8 +65,15 @@ x-gravitee:
 
 include:
   - ../../addons/call-stage/compose.yml
+  - ../../../gravitee/addons/mcpjam-inspector/compose.yml # Client for the tool endpoint
 
 services:
+
+  mcp-inspector:
+    environment:
+      NODE_OPTIONS: --require /opt/lab-frame-ancestors.cjs # Lets the Lab UI on port 9000 frame this console
+    volumes:
+      - ./scripts/lab-frame-ancestors.cjs:/opt/lab-frame-ancestors.cjs:ro
 
   api-self-service-lifecycle-api:
     image: ghcr.io/ricardomartins-gravitee/ricardo-public-demos/api-self-service-lifecycle-api:latest
@@ -108,6 +120,8 @@ services:
       - ./seed/apim/settings.yaml:/seed/apim/settings.yaml:ro
       - ./seed/apim/users.yaml:/seed/apim/users.yaml:ro # The built-in memory user api1, named by the APIs
       - ./seed/apim/groups:/seed/apim/groups:ro # Creates the row for api1 before the APIs are imported
+      - ./seed/aim/api-tools:/seed/aim/api-tools:ro
+      - ./seed/aim/studios:/seed/aim/studios:ro
       - ./portal-seed:/seed/apim/portal:ro # Developer Portal content the seeder reads; kept beside seed/ because this Lab's contract does not list that folder
       - ./seed/am:/seed/am:ro # Access Management domain and the short-lived caller
       - ./.state:/state # What the seed created, to remove it later
@@ -133,7 +147,7 @@ services:
       RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_TOKEN_SECRET: *token-secret # Secret of the Shared Services caller application
     labels:
       io.gravitee.name: Playground seed
-      io.gravitee.description: Creates the service owner's row, the shared APIs, Consumer App B, the probe plans, the query API, and the developer portal
+      io.gravitee.description: Creates the service owner's row, the shared APIs, Consumer App B, the probe plans, the query API, the tool endpoint, and the developer portal
       io.gravitee.group: API Management
       io.gravitee.role: seed
     networks: [internal]

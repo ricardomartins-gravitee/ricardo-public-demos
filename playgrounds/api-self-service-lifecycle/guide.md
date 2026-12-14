@@ -1,10 +1,10 @@
 # Partner API Workbench
 
-This is the API Self-Service Lifecycle playground. Shared Services stays closed until the service owner approves an application. That approval issues an API key. A second application is already approved. The same subscriber controls still cover version 2.0 and Platform Notices. The pass takes 20 minutes.
+This is the API Self-Service Lifecycle playground. Shared Services stays closed until the service owner approves an application. That approval issues an API key. A second application is already approved. The same subscriber controls still cover version 2.0 and Platform Notices. An approved agent calls the catalog as tools. The presenter card takes 20 minutes. The tools lesson follows it.
 
-AI, MCP, agents, LLM proxies, Kafka, brokers, SSE, and webhooks are not part of this pass. They are not seeded, and the portal does not list them.
+LLM proxies, Kafka, brokers, SSE, and webhooks are not part of this pass. They are not seeded, and the portal does not list them.
 
-The seed publishes **Shared Services API**, **Shared Services API 2.0**, **Platform Notices API**, **Service query**, and **Service identity** into DEFAULT. **Consumer App B** and **Probe caller** are already approved. You create **Consumer App A** during the pass.
+The seed publishes **Shared Services API**, **Shared Services API 2.0**, **Platform Notices API**, **Service query**, **Service identity**, and **Shared Services tools** into DEFAULT. **Consumer App B**, **Probe caller**, and **Audit agent** are already approved. You create **Consumer App A** during the pass.
 
 [Platform administrator](account:admin "Gamma console: Platform administrator") opens the platform. [Developer](account:user) requests access. [Service owner](account:api1) approves and revokes. The seed creates the row for the service owner.
 
@@ -16,6 +16,7 @@ flowchart LR
   post --> socket[WebSocket or GraphQL]
   socket --> revoke[Revoke A]
   revoke --> b[App B still works]
+  b --> tools[Agent tools]
 ```
 
 ## 1. Approve the REST call
@@ -95,9 +96,29 @@ On the gateway container, the technical API at `http://127.0.0.1:18082/_node/met
 
 Export **Shared Services API** from the console, or `GET /management/v2/environments/DEFAULT/apis/{apiId}/_export/definition`. The export has no API key and no signing material. The keys live on subscriptions, not in that file. The Access token plan's resource still contains the caller client secret, because the plan stores it.
 
+## 10. Call the API as tools
+
+The seed published **Shared Services tools** at `http://localhost:8082/shared-services-tools/`. The agent speaks MCP to that address. Gravitee checks the agent, applies the policies, and calls Shared Services. The agent is not given the API address.
+
+Stay signed in as [Service owner](account:api1). In the [Gamma console](http://localhost:8086), open **APIs**, then **Shared Services tools**.
+
+1. Open the tools. The endpoint grants **listServices** and **getService**. **getHealth** is on the API and is not a tool.
+2. Open **Policies** and show the flow named **Guardrails**. It applies to a tool call: 30 calls a minute, 500 calls a day, and a 32 KB request limit. An accepted tool call carries `X-Shared-Services: accepted`.
+3. Open the plan named **Agent**. It is an API key plan. **Audit agent** is subscribed to it. Copy the key from **Details**, under **Audit agent: API key**.
+
+Open [MCPJam Inspector](http://localhost:6274/#token=gravitee-lab-local-inspector). The link carries the key that signs your browser in. The first time, a dialog offers a server URL. Click **Set up later**.
+
+1. Open **Connect**, then **Add Server**.
+2. Name it `shared-services`. Leave the connection type on **HTTP**. Set the URL to `http://apim-gateway:8082/shared-services-tools/`.
+3. Open **Connection overrides** and add a header. The name is `X-Gravitee-Api-Key`. The value is the Audit agent key. Click **Add Server**.
+4. Under **Inspect**, open **Tools**. The list is listServices and getService. getHealth is not there.
+5. Open **listServices** and run it. The answer includes `service-001`. Gravitee called the API.
+
+That key is for the tool endpoint. It is not the key you revoked, and it is not the token.
+
 ## Out of scope
 
-AI, MCP, agents, LLM proxies, Kafka, brokers, SSE, and webhooks. This playground does not seed them and does not open MCPJam Inspector. A tool API left from an older seed is not part of this pass.
+LLM proxies, Kafka, brokers, SSE, and webhooks. This playground does not seed them. The MCP studio and the agent tools are seeded.
 
 ## Blocked
 
@@ -124,14 +145,15 @@ AI, MCP, agents, LLM proxies, Kafka, brokers, SSE, and webhooks. This playground
 | One scraped gateway metric, `generic_events` | Verified on demand |
 | API export has no API keys or signing key; the access-token client secret stays in the plan | Verified on demand |
 | gRPC, WebSocket, mTLS, OTel, GKO, Terraform | Blocked |
-| AI, MCP, agents, LLM proxies, Kafka, brokers, SSE, webhooks | Out of scope |
+| MCP studio, Shared Services tools, Audit agent | Seeded |
+| LLM proxies, Kafka, brokers, SSE, webhooks | Out of scope |
 
 ## Start again
 
 1. In the [Gamma console](http://localhost:8086), close Consumer App A's subscription and delete the application.
 2. Re-seed this playground in the Lab UI.
 
-Re-seed republishes the REST APIs, Consumer App B, the probe plans, Service query, Service identity, the subscriber controls, and this portal. Consumer App A is absent. The shared limits stay 60 a minute and 5000 a day.
+Re-seed republishes the REST APIs, Consumer App B, the probe plans, Service query, Service identity, the subscriber controls, the tool endpoint, and this portal. Audit agent, Shared Services gateway, and Shared Services caller stay. Consumer App A is absent. The shared limits stay 60 a minute and 5000 a day.
 
 ## If something does not work
 
@@ -140,3 +162,6 @@ Re-seed republishes the REST APIs, Consumer App B, the probe plans, Service quer
 - **A valid key returns 401 or 403.** Use the key from the subscription you accepted. A key you just accepted or revoked can take a few seconds to reach the gateway. A revoked Consumer App A key is supposed to be rejected. Consumer App B's key is a different key.
 - **The portal shows a different demo.** Re-seed this playground. Another playground that publishes into DEFAULT replaces this content.
 - **POST contains `"source": "backend"`.** Call `http://localhost:8082/shared-services/v1/services`, not port 8140.
+- **The health tool is in the list.** Re-seed. The tool endpoint grants list and get only.
+- **MCPJam Inspector says Open MCPJam from your terminal.** Open it from [its link](http://localhost:6274/#token=gravitee-lab-local-inspector). The link carries the key that signs the browser in.
+- **The server does not connect.** The URL is `http://apim-gateway:8082/shared-services-tools/`, from inside the inspector, and the header is the Audit agent key. Without that header the endpoint rejects the session.
