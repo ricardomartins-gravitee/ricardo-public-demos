@@ -164,3 +164,5 @@ services:
       - ./call-stage/calls.json:/app/calls.json:ro # The buttons this playground shows
       - ./call-stage/server.py:/app/server.py:ro # This branch's Call Stage, which sends a GraphQL document
       - ./call-stage/app.js:/app/app.js:ro # Shows that document on the request, so the query is not another REST call
+      - ./call-stage/index.html:/app/index.html:ro # Loads that script as a module; the published page does not, so the buttons never appear
+      - ./call-stage/app.css:/app/app.css:ro # Styles that page, including the call detail dialog
