@@ -97,6 +97,8 @@ function shortBody(body) {
     if (typeof data.count === "number") return data.count + (data.count === 1 ? " service" : " services");
     if (data.message) return String(data.message);
     if (data.error) return String(data.error);
+    const service = data.data && data.data.service;
+    if (service && service.id) return service.name ? service.id + " · " + service.name : String(service.id);
   } catch { /* A backend can return plain text rather than JSON. */ }
   return text.length > 64 ? text.slice(0, 64) + "…" : text;
 }
@@ -104,6 +106,15 @@ function shortBody(body) {
 function pretty(body = "") {
   const text = body ?? "";
   try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; }
+}
+
+function queryLine(body) {
+  if (!body) return "";
+  try {
+    const data = JSON.parse(body);
+    if (typeof data.query === "string") return data.query;
+  } catch { /* The document is shown as it was sent. */ }
+  return "";
 }
 
 function headerLines(headers) {
@@ -160,7 +171,8 @@ function detailBlocks(payload, note, includeLog) {
   if (logged.length) blocks.push({ label: "Gravitee log", text: logged.join("\n") });
   blocks.push({
     label: "Request",
-    text: payload.request.method + " " + payload.request.url + "\n\n" + headerLines(payload.request.headers),
+    text: payload.request.method + " " + payload.request.url + "\n\n" + headerLines(payload.request.headers)
+      + (payload.request.body ? "\n\n" + pretty(payload.request.body) : ""),
   }, {
     label: "Response",
     text: payload.status + " · " + payload.elapsed + " ms\n\n" + headerLines(payload.responseHeaders) + "\n\n" + pretty(payload.body),
@@ -381,7 +393,8 @@ function fillFlight(node, payload, kind) {
   if (kind === "request") {
     title.textContent = payload.request.method;
     const headers = briefHeaders(payload.request.headers);
-    detail.textContent = pathOf(payload.request.url) + (headers ? "\n" + headers : "");
+    const query = queryLine(payload.request.body);
+    detail.textContent = pathOf(payload.request.url) + (query ? "\n" + query : "") + (headers ? "\n" + headers : "");
   } else {
     title.textContent = String(payload.status);
     detail.textContent = shortBody(payload.body);

@@ -1,0 +1,1 @@
+../../../addons/call-stage/app/app.js

@@ -162,6 +162,53 @@ class Calls(unittest.TestCase):
             httpd.server_close()
             thread.join()
 
+    def test_a_graphql_query_is_posted_as_its_document(self):
+        class Query(BaseHTTPRequestHandler):
+            seen = {}
+
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                Query.seen["path"] = self.path
+                Query.seen["type"] = self.headers.get("Content-Type")
+                Query.seen["key"] = self.headers.get("X-Gravitee-Api-Key")
+                Query.seen["body"] = self.rfile.read(length).decode()
+                body = b'{"data":{"service":{"id":"service-001","name":"Reporting Service"}}}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, fmt, *args):
+                return
+
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), Query)
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        port = httpd.server_address[1]
+        try:
+            self.file.write_text(json.dumps({"calls": [{
+                "id": "graphql-query", "name": "GraphQL query", "method": "POST",
+                "url": f"http://127.0.0.1:{port}/service-query/graphql",
+                "show": "http://localhost:8082/service-query/graphql",
+                "headers": {"Content-Type": "application/json", "X-Gravitee-Api-Key": "${QUERY_KEY}"},
+                "body": {"query": '{ service(id: "service-001") { id name } }'},
+            }]}), encoding="utf-8")
+            call = server.load_calls({"QUERY_KEY": "partner-b-query"})["calls"][0]
+            result = server.perform(call, "")
+            self.assertEqual(result["status"], 200)
+            self.assertEqual(Query.seen["path"], "/service-query/graphql")
+            self.assertEqual(Query.seen["type"], "application/json")
+            self.assertEqual(Query.seen["key"], "partner-b-query")
+            self.assertEqual(json.loads(Query.seen["body"])["query"], '{ service(id: "service-001") { id name } }')
+            self.assertIn("query", result["request"]["body"])
+            self.assertEqual(result["request"]["headers"]["X-Gravitee-Api-Key"], "••••")
+            self.assertNotIn("partner-b-query", json.dumps(result))
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            thread.join()
+
 
 class GraviteeLog(unittest.TestCase):
     def test_the_management_api_is_used_only_when_it_is_configured(self):

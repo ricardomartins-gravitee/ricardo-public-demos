@@ -68,7 +68,7 @@ Set a value in the playground's settings, or in the shell, before the first star
 | Service query | http://localhost:8082/service-query/graphql |
 | Shared Services API | http://localhost:8140/v1/services |
 
-Follow `guide.md` beside the consoles. Each lesson links to the console it uses, and that link opens in the matching tab. The Call Stage tab sends the REST calls and draws the path of each one. MCPJam Inspector calls the tool endpoint. The presenter card is 20 minutes. The tools lesson and the later lessons follow it.
+Follow `guide.md` beside the consoles. Each lesson links to the console it uses, and that link opens in the matching tab. The Call Stage tab sends the REST calls and the GraphQL query, and draws the path of each one. MCPJam Inspector calls the tool endpoint. The presenter card is 20 minutes. The tools lesson and the later lessons follow it.
 
 ## Accounts
 

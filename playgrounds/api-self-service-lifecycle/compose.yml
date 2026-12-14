@@ -159,5 +159,8 @@ services:
       CALL_STAGE_MANAGEMENT_PASSWORD: *apim-password # Password of that user
       CALL_STAGE_MANAGEMENT_ENV: ${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_ENV_ID:-DEFAULT} # Environment the log is read from
       RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_TOKEN_SECRET: *token-secret # Secret Access Management uses for the short-lived caller
+      RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_PARTNER_B_QUERY_KEY: *partner-b-query-key # Query key of Consumer App B, sent with the GraphQL call
     volumes:
       - ./call-stage/calls.json:/app/calls.json:ro # The buttons this playground shows
+      - ./call-stage/server.py:/app/server.py:ro # This branch's Call Stage, which sends a GraphQL document
+      - ./call-stage/app.js:/app/app.js:ro # Shows that document on the request, so the query is not another REST call

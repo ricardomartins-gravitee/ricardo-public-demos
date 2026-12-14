@@ -3,6 +3,7 @@
 The browser never calls the target. It asks this process, which calls only an id from the file,
 so the page is not an open proxy. A header value written ${NAME} is read from the environment.
 A call with "keyFrom": "input" takes the key from the request body and does not store it.
+A call with "body" sends that document. A JSON object is sent as JSON. ${NAME} in a string is read from the environment.
 A call with "token" asks Access Management for a client-credentials token and sends it as Bearer. The secret stays here.
 """
 
@@ -81,6 +82,7 @@ def resolve_call(call, environ):
         headers[str(name)] = filled
         header_gaps.extend(gaps)
     token, token_gaps = read_token(call.get("token"), environ)
+    body, body_gaps = read_body(call.get("body"), environ)
     return {
         "id": str(call["id"]),
         "name": str(call.get("name") or call["id"]),
@@ -88,14 +90,26 @@ def resolve_call(call, environ):
         "url": url,
         "show": str(call.get("show") or url),
         "headers": headers,
+        "body": body,
         "keyHeader": call.get("keyHeader") or "",
         "keyFrom": str(call.get("keyFrom") or ""),
         "token": token,
         "group": str(call.get("group") or ""),
         "panel": str(call.get("panel") or ""),
         "hint": str(call.get("hint") or ""),
-        "missing": missing + header_gaps + token_gaps,
+        "missing": missing + header_gaps + token_gaps + body_gaps,
     }
+
+
+def read_body(spec, environ):
+    """The document a call sends. A JSON object is encoded. A string may contain ${NAME}. Empty when the call has none."""
+    if spec is None:
+        return "", []
+    if isinstance(spec, (dict, list)):
+        return json.dumps(spec, separators=(",", ":")), []
+    if not isinstance(spec, str):
+        raise ValueError("A call body must be text or JSON")
+    return substitute(spec, environ)
 
 
 def read_token(spec, environ):
@@ -320,7 +334,9 @@ def perform(call, key):
         if problem:
             return {"error": problem}
         headers["Authorization"] = "Bearer " + access
-    request = urllib.request.Request(call["url"], method=call["method"], headers=headers)
+    document = call.get("body") or ""
+    request = urllib.request.Request(
+        call["url"], data=document.encode() if document else None, method=call["method"], headers=headers)
     started = time.perf_counter()
     response_headers = {}
     try:
@@ -341,7 +357,7 @@ def perform(call, key):
         "elapsed": elapsed,
         "body": text,
         "truncated": len(body) > BODY_LIMIT,
-        "request": {"method": call["method"], "url": call["show"], "headers": mask(headers)},
+        "request": {"method": call["method"], "url": call["show"], "headers": mask(headers), "body": call.get("body") or ""},
         "responseHeaders": response_headers,
         "trace": trace(text, response_headers),
     }

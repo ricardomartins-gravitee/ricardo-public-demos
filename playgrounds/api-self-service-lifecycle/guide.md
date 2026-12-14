@@ -44,13 +44,13 @@ The rule is the shared policy group **Subscriber controls**: GET, HEAD, and OPTI
 
 Minutes 8 to 13. The WebSocket entrypoint on this gateway accepts no QoS the management API will import, so that call is blocked and not seeded. Use GraphQL for this window.
 
-Copy **Consumer App B: Service query key** from **Details**. Post this body to `http://localhost:8082/service-query/graphql`:
+Open [Call Stage](http://localhost:8155). Choose **GraphQL query** and press **Call**. This is a GraphQL query, not another REST call. The page posts to `http://localhost:8082/service-query/graphql` with Consumer App B's query key in `X-Gravitee-Api-Key` and this body:
 
 ```json
 {"query":"{ service(id: \"service-001\") { id name } }"}
 ```
 
-Send header `X-Gravitee-Api-Key` with the query key. The data is `service-001` and `Reporting Service`, and no other field. The same post with no key is 401 or 403, and the query is not run. This proxy does not apply a policy per field.
+The request on the diagram shows that query. The data is `service-001` and `Reporting Service`, and no other field. Choose **GraphQL, no key** and press **Call**. The status is 401 or 403, and the query is not run. This proxy does not apply a policy per field.
 
 gRPC is not on this gateway. Use the GraphQL call when you need the second protocol.
 
