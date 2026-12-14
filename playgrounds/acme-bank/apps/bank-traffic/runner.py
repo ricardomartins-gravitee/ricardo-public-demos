@@ -40,7 +40,7 @@ class Counters:
         self.scenarios: dict[str, dict[str, Any]] = {}
 
     def record(self, name: str, result: Result, ms: int) -> None:
-        entry = self.scenarios.setdefault(name, {"runs": 0, **{status: 0 for status in STATUSES}})
+        entry = self.scenarios.setdefault(name, {"runs": 0, **dict.fromkeys(STATUSES, 0)})
         entry["runs"] += 1
         entry[result.status] += 1
         entry["last"] = {"outcome": result.status, "ms": ms, "tokens": result.tokens, "detail": result.detail,

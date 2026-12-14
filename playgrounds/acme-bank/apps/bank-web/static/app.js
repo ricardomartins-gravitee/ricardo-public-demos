@@ -45,4 +45,4 @@ async function start() {
   initActions();         // the page runs the commands, so the guide may ask for them (inside the Lab UI): it says so when it can
 }
 
-start();
+await start();

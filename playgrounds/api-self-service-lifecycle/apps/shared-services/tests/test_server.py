@@ -1,9 +1,11 @@
 import json
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from starlette.testclient import TestClient
 
+import server
 from catalog import get_service
 from server import OPENAPI_DOCUMENT, app
 
@@ -27,6 +29,16 @@ OPENAPI_PATH_KEYS = {
 
 
 class SharedServicesApiTests(unittest.TestCase):
+    def test_the_listener_requires_an_explicit_setting_to_bind_beyond_loopback(self):
+        for settings, host in (({}, "127.0.0.1"), ({"HTTP_HOST": ""}, "127.0.0.1"), ({"HTTP_HOST": "0.0.0.0"}, "0.0.0.0")):
+            with (
+                self.subTest(settings=settings),
+                mock.patch.dict("os.environ", {**{}, **settings}, clear=True),
+                mock.patch.object(server.uvicorn, "run") as serve,
+            ):
+                server.main()
+            self.assertEqual(serve.call_args.kwargs["host"], host)
+
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(app)

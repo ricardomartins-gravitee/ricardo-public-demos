@@ -7,7 +7,8 @@ import { SIGN_IN, SIGN_IN_MESSAGE } from './words.js';
 
 /* The window is named, so that a second sign-in goes to the same window and not to another; the name is this page's own, so that a second tab of the app has a window of its
    own and not the first tab's. The size is that of Access Management's login page: its form, and nothing under it. */
-const NAME = `acme-bank-sign-in-${Math.random().toString(36).slice(2, 10)}`;
+const windowId = Array.from(globalThis.crypto.getRandomValues(new Uint32Array(2)), (part) => part.toString(16).padStart(8, "0")).join("");
+const NAME = `acme-bank-sign-in-${windowId}`;
 const FEATURES = 'popup,width=660,height=620';
 const WATCH = 500;          // ms between two looks at whether the window was closed
 
@@ -41,7 +42,7 @@ export function signInWindow(persona, ports = PORTS) {
     const heard = (event) => {
       if (event.source !== popup || event.origin !== ports.origin()) return;
       const message = event.data;
-      if (!message || message.type !== SIGN_IN_MESSAGE) return;
+      if (message?.type !== SIGN_IN_MESSAGE) return;
       end(typeof message.outcome === 'string' && Object.hasOwn(SIGN_IN, message.outcome) ? message.outcome : 'failed');
     };
     /* A window that closes itself has told the page first, but the two are not ordered: the page looks twice before it says the person closed it. */

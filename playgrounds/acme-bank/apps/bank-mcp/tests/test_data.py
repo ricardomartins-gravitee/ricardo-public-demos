@@ -3,6 +3,7 @@ import sys
 import threading
 import unittest
 from datetime import date
+from decimal import Decimal
 
 from mcp.server.mcpserver.exceptions import ToolError
 
@@ -54,7 +55,7 @@ class Transactions(unittest.TestCase):
                 dates = [row["date"] for row in rows]
                 self.assertEqual(dates, sorted(dates, reverse=True))
                 self.assertLess(dates[0], TODAY.isoformat())
-                self.assertTrue({row["category"] for row in rows} <= CATEGORIES)
+                self.assertLessEqual({row["category"] for row in rows}, CATEGORIES)
 
     def test_dates_count_back_from_the_day_given(self):
         first = self.bank.list_transactions("ACC-1001", 1, None)["transactions"][0]
@@ -71,12 +72,12 @@ class Transactions(unittest.TestCase):
     def test_the_default_listing_gives_a_count_and_a_total(self):
         result = self.bank.list_transactions("ACC-1001", 3, None)
         self.assertEqual(result["count"], 3)
-        self.assertEqual(result["total"], round(-63.40 - 14.90 - 42.00, 2))
+        self.assertEqual(Decimal(str(result["total"])), Decimal("-120.30"))
 
     def test_a_category_narrows_the_rows_and_the_total(self):
         result = self.bank.list_transactions("ACC-1001", 10, "Groceries")
         self.assertEqual({row["category"] for row in result["transactions"]}, {"groceries"})
-        self.assertEqual(result["total"], round(-63.40 - 27.85 - 51.30, 2))
+        self.assertEqual(Decimal(str(result["total"])), Decimal("-142.55"))
         self.assertEqual(self.bank.list_transactions("ACC-1001", 10, "nothing")["count"], 0)
 
     def test_the_limit_stays_between_one_and_fifty(self):

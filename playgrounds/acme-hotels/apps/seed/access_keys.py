@@ -59,6 +59,26 @@ def stamp(records, key, keys_of, add, name=SUBSCRIPTION):
     return found, placed is not False
 
 
+def _key_request(root, token, method, path, body=None, key=""):
+    data = json.dumps(body).encode() if body is not None else None
+    request = urllib.request.Request(
+        root + path,
+        data=data,
+        headers={"Authorization": f"Basic {token}", "Content-Type": "application/json", "Accept": "application/json"},
+        method=method,
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            raw = response.read().decode()
+            return json.loads(raw) if raw else None
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode(errors="replace")
+        if method == "POST" and error.code == 405:
+            return False
+        if method == "POST" and error.code in (400, 409) and ("already" in detail.lower() or (key and key in detail)):
+            return None
+        raise SystemExit(f"API Management {method} {path} failed: {error.code} {detail[:180]}")
+
 def main():
     if not STATE.is_file():
         raise SystemExit(f"The seed record is not at {STATE}")
@@ -69,25 +89,6 @@ def main():
     token = base64.b64encode(f"{os.environ['APIM_USERNAME']}:{os.environ['APIM_PASSWORD']}".encode()).decode()
     root = f"{base}/management/v2/organizations/{org}/environments/{env}"
 
-    def call(method, path, body=None, key=""):
-        data = json.dumps(body).encode() if body is not None else None
-        request = urllib.request.Request(
-            root + path,
-            data=data,
-            headers={"Authorization": f"Basic {token}", "Content-Type": "application/json", "Accept": "application/json"},
-            method=method,
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=30) as response:
-                raw = response.read().decode()
-                return json.loads(raw) if raw else None
-        except urllib.error.HTTPError as error:
-            detail = error.read().decode(errors="replace")
-            if method == "POST" and error.code == 405:
-                return False
-            if method == "POST" and error.code in (400, 409) and ("already" in detail.lower() or (key and key in detail)):
-                return None
-            raise SystemExit(f"API Management {method} {path} failed: {error.code} {detail[:180]}")
 
     missing = []
     for name, env_name in ((SUBSCRIPTION, "DESK_API_KEY"), (LOYALTY_SUBSCRIPTION, "LOYALTY_MCP_KEY")):
@@ -96,10 +97,10 @@ def main():
             raise SystemExit(f"{env_name} is not set")
 
         def keys_of(found, key=key):
-            return call("GET", f"/apis/{found['api']}/subscriptions/{found['id']}/api-keys", key=key) or []
+            return _key_request(root, token, "GET", f"/apis/{found['api']}/subscriptions/{found['id']}/api-keys", key=key) or []
 
         def add(found, wanted, key=key):
-            return call("POST", key_write(found["api"], found["id"]), {"customApiKey": wanted}, key)
+            return _key_request(root, token, "POST", key_write(found["api"], found["id"]), {"customApiKey": wanted}, key)
 
         found, placed = stamp(records, key, keys_of, add, name)
         if found is None:

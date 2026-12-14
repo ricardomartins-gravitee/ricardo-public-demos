@@ -1,9 +1,9 @@
 // Configuration
 let config = {
-    agentCardUrl: window.APP_CONFIG?.agentCardUrl,
-    oidcUrl: window.APP_CONFIG?.oidcUrl,
-    clientId: window.APP_CONFIG?.clientId,
-    redirectUri: window.APP_CONFIG?.redirectUri,
+    agentCardUrl: globalThis.APP_CONFIG?.agentCardUrl,
+    oidcUrl: globalThis.APP_CONFIG?.oidcUrl,
+    clientId: globalThis.APP_CONFIG?.clientId,
+    redirectUri: globalThis.APP_CONFIG?.redirectUri,
     agentUrl: null,
     oidcConfig: null,
     isConnected: false,
@@ -81,24 +81,24 @@ document.addEventListener('DOMContentLoaded', () => {
     const criticalElements = ['settingsBtn', 'connectAgentBtn', 'testOidcBtn', 'chatWindow'];
     criticalElements.forEach(id => {
         const element = elements[id];
-        if (!element) {
-            console.error(`Critical element missing: ${id}`);
-        } else {
+        if (element) {
             console.log(`Element found: ${id}`);
+        } else {
+            console.error(`Critical element missing: ${id}`);
         }
     });
     
     initializeEventListeners();
     loadConfigFromStorage();
     // The Lab shows this site in a frame. Sign-in finishes in another window and writes the token here.
-    window.addEventListener('storage', (event) => {
+    globalThis.addEventListener('storage', (event) => {
         if (event.key === 'access_token' || event.key === 'user_info') {
             checkStoredAuth();
         }
     });
-    window.addEventListener('message', (event) => {
-        if (event.origin !== window.location.origin) return;
-        if (event.data && event.data.type === 'acme-hotels-signed-in') {
+    globalThis.addEventListener('message', (event) => {
+        if (event.origin !== globalThis.location.origin) return;
+        if (event.data?.type === 'acme-hotels-signed-in') {
             checkStoredAuth();
         }
     });
@@ -113,11 +113,11 @@ function initializeEventListeners() {
     console.log('Setting up event listeners...');
     
     // Settings
-    if (elements.settingsBtn) elements.settingsBtn.addEventListener('click', openSettings);
-    if (elements.closeSettingsBtn) elements.closeSettingsBtn.addEventListener('click', closeSettings);
-    if (elements.cancelSettingsBtn) elements.cancelSettingsBtn.addEventListener('click', closeSettings);
-    if (elements.settingsOverlay) elements.settingsOverlay.addEventListener('click', closeSettings);
-    if (elements.saveSettingsBtn) elements.saveSettingsBtn.addEventListener('click', saveSettings);
+    elements.settingsBtn?.addEventListener('click', openSettings);
+    elements.closeSettingsBtn?.addEventListener('click', closeSettings);
+    elements.cancelSettingsBtn?.addEventListener('click', closeSettings);
+    elements.settingsOverlay?.addEventListener('click', closeSettings);
+    elements.saveSettingsBtn?.addEventListener('click', saveSettings);
     
     if (elements.connectAgentBtn) {
         elements.connectAgentBtn.addEventListener('click', () => {
@@ -140,21 +140,19 @@ function initializeEventListeners() {
     }
     
     // Chat
-    if (elements.openChatBtn) elements.openChatBtn.addEventListener('click', openChat);
-    if (elements.chatWidgetBtn) elements.chatWidgetBtn.addEventListener('click', openChat);
-    if (elements.closeChatBtn) elements.closeChatBtn.addEventListener('click', closeChat);
-    if (elements.toggleChatSizeBtn) elements.toggleChatSizeBtn.addEventListener('click', toggleChatSize);
-    if (elements.sendBtn) elements.sendBtn.addEventListener('click', sendMessage);
-    if (elements.chatInput) {
-        elements.chatInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') sendMessage();
-        });
-    }
+    elements.openChatBtn?.addEventListener('click', openChat);
+    elements.chatWidgetBtn?.addEventListener('click', openChat);
+    elements.closeChatBtn?.addEventListener('click', closeChat);
+    elements.toggleChatSizeBtn?.addEventListener('click', toggleChatSize);
+    elements.sendBtn?.addEventListener('click', sendMessage);
+    elements.chatInput?.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') sendMessage();
+    });
     
     // Suggestion buttons
     document.querySelectorAll('.suggestion-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-            const msg = btn.getAttribute('data-message');
+            const msg = btn.dataset.message ?? null;
             if (msg && config.isConnected) {
                 elements.chatInput.value = msg;
                 sendMessage();
@@ -163,19 +161,19 @@ function initializeEventListeners() {
     });
 
     // Auth
-    if (elements.signInBtn) elements.signInBtn.addEventListener('click', login);
-    if (elements.userMenuBtn) elements.userMenuBtn.addEventListener('click', () => {
+    elements.signInBtn?.addEventListener('click', login);
+    elements.userMenuBtn?.addEventListener('click', () => {
         toggleUserDropdown();
         updateSessionTimeDisplay();
     });
-    if (elements.logoutBtn) elements.logoutBtn.addEventListener('click', logout);
-    if (elements.navLogoutBtn) elements.navLogoutBtn.addEventListener('click', logout);
+    elements.logoutBtn?.addEventListener('click', logout);
+    elements.navLogoutBtn?.addEventListener('click', logout);
 
     // Session expired modal
     const sessionExpiredCloseBtn = document.getElementById('sessionExpiredCloseBtn');
     const sessionExpiredSignInBtn = document.getElementById('sessionExpiredSignInBtn');
-    if (sessionExpiredCloseBtn) sessionExpiredCloseBtn.addEventListener('click', closeSessionExpiredModal);
-    if (sessionExpiredSignInBtn) sessionExpiredSignInBtn.addEventListener('click', () => {
+    sessionExpiredCloseBtn?.addEventListener('click', closeSessionExpiredModal);
+    sessionExpiredSignInBtn?.addEventListener('click', () => {
         closeSessionExpiredModal();
         login();
     });
@@ -188,20 +186,12 @@ function initializeEventListeners() {
     });
     
     // Inspector Panel
-    if (elements.collapseInspectorBtn) {
-        elements.collapseInspectorBtn.addEventListener('click', () => collapseInspector());
-    }
-    if (elements.inspectorExpandBtn) {
-        elements.inspectorExpandBtn.addEventListener('click', () => expandInspector());
-    }
-    if (elements.clearInspectorBtn) {
-        elements.clearInspectorBtn.addEventListener('click', () => clearDebugHistory());
-    }
-    if (elements.inspectorPanel) {
-        elements.inspectorPanel.querySelectorAll('.inspector-tab').forEach(tab => {
-            tab.addEventListener('click', () => switchInspectorTab(tab.dataset.tab));
-        });
-    }
+    elements.collapseInspectorBtn?.addEventListener('click', () => collapseInspector());
+    elements.inspectorExpandBtn?.addEventListener('click', () => expandInspector());
+    elements.clearInspectorBtn?.addEventListener('click', () => clearDebugHistory());
+    elements.inspectorPanel?.querySelectorAll('.inspector-tab').forEach(tab => {
+        tab.addEventListener('click', () => switchInspectorTab(tab.dataset.tab));
+    });
     if (elements.inspectorResizeHandle) {
         initializeInspectorResize();
     }
@@ -567,7 +557,7 @@ async function sendMessage() {
         hideTypingIndicator();
         
         // Add agent response
-        if (response && response.parts) {
+        if (response?.parts) {
             const textPart = response.parts.find(p => p.text);
             if (textPart) {
                 addMessage('agent', textPart.text);
@@ -662,7 +652,7 @@ async function sendToAgent(message) {
         });
         
         // Extract context ID from the response
-        if (data.result && data.result.contextId) {
+        if (data.result?.contextId) {
             contextId = data.result.contextId;
             console.log('Context ID updated:', contextId);
         }
@@ -710,9 +700,9 @@ function addMessage(sender, content) {
     
     // Simple markdown-like parsing
     let formattedContent = content;
-    formattedContent = formattedContent.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-    formattedContent = formattedContent.replace(/\*(.*?)\*/g, '<em>$1</em>');
-    formattedContent = formattedContent.replace(/\n/g, '<br>');
+    formattedContent = formattedContent.replaceAll(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    formattedContent = formattedContent.replaceAll(/\*(.*?)\*/g, '<em>$1</em>');
+    formattedContent = formattedContent.replaceAll('\n', '<br>');
     
     contentDiv.innerHTML = `<p>${formattedContent}</p>`;
     
@@ -783,7 +773,7 @@ async function login() {
         const authState = generateRandomString(16);
         sessionStorage.setItem('code_verifier', codeVerifier);
         sessionStorage.setItem('auth_state', authState);
-        if (window.top !== window.self) {
+        if (globalThis.top !== globalThis.self) {
             localStorage.setItem('code_verifier', codeVerifier);
             localStorage.setItem('auth_state', authState);
         }
@@ -803,14 +793,14 @@ async function login() {
         console.log('Redirecting to:', authUrl);
         
         // Access Management sends X-Frame-Options: DENY, so the Lab's frame cannot show the sign-in page.
-        if (window.top !== window.self) {
-            const popup = window.open(authUrl, 'acme-hotels-sign-in', 'popup,width=480,height=720');
+        if (globalThis.top !== globalThis.self) {
+            const popup = globalThis.open(authUrl, 'acme-hotels-sign-in', 'popup,width=480,height=720');
             if (!popup) {
                 alert('Allow pop-ups for this site, then click Sign In again. The Gravitee sign-in page cannot be shown inside the Lab.');
             }
             return;
         }
-        window.location.href = authUrl;
+        globalThis.location.href = authUrl;
     } catch (error) {
         console.error('Login error:', error);
         alert('Failed to initiate login. Please check your OIDC configuration in settings.');
@@ -818,7 +808,7 @@ async function login() {
 }
 
 async function handleOAuthCallback() {
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(globalThis.location.search);
     const code = params.get('code');
     const state = params.get('state');
     
@@ -826,7 +816,7 @@ async function handleOAuthCallback() {
         const oauthError = params.get('error');
         if (oauthError) {
             alert('Authentication failed: ' + (params.get('error_description') || oauthError));
-            window.history.replaceState({}, document.title, window.location.pathname);
+            globalThis.history.replaceState({}, document.title, globalThis.location.pathname);
         }
         // Not a callback, check if we have stored auth
         checkStoredAuth();
@@ -837,7 +827,7 @@ async function handleOAuthCallback() {
     const storedState = sessionStorage.getItem('auth_state') || localStorage.getItem('auth_state');
     if (state !== storedState) {
         console.error('State mismatch - possible CSRF attack');
-        window.history.replaceState({}, document.title, window.location.pathname);
+        globalThis.history.replaceState({}, document.title, globalThis.location.pathname);
         return;
     }
     
@@ -908,10 +898,10 @@ async function handleOAuthCallback() {
         sessionStorage.removeItem('auth_state');
         localStorage.removeItem('code_verifier');
         localStorage.removeItem('auth_state');
-        window.history.replaceState({}, document.title, window.location.pathname);
-        if (window.opener && !window.opener.closed) {
-            window.opener.postMessage({type: 'acme-hotels-signed-in'}, window.location.origin);
-            window.close();
+        globalThis.history.replaceState({}, document.title, globalThis.location.pathname);
+        if (globalThis.opener && !globalThis.opener.closed) {
+            globalThis.opener.postMessage({type: 'acme-hotels-signed-in'}, globalThis.location.origin);
+            globalThis.close();
         }
         
     } catch (error) {
@@ -921,7 +911,7 @@ async function handleOAuthCallback() {
         sessionStorage.removeItem('auth_state');
         localStorage.removeItem('code_verifier');
         localStorage.removeItem('auth_state');
-        window.history.replaceState({}, document.title, window.location.pathname);
+        globalThis.history.replaceState({}, document.title, globalThis.location.pathname);
     }
 }
 
@@ -1001,7 +991,7 @@ function logout() {
         console.log('Redirecting to logout endpoint:', logoutUrl);
         
         // Redirect to IAM logout endpoint
-        window.location.href = logoutUrl;
+        globalThis.location.href = logoutUrl;
     } else {
         console.log('No end_session_endpoint available, local logout only');
     }
@@ -1051,9 +1041,9 @@ function updateUserDisplay() {
 // JWT Helper
 function parseJwt(token) {
     const base64Url = token.split('.')[1];
-    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const base64 = base64Url.replaceAll('-', '+').replaceAll('_', '/');
     const jsonPayload = decodeURIComponent(
-        atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join('')
+        atob(base64).split('').map(c => '%' + ('00' + c.codePointAt(0).toString(16)).slice(-2)).join('')
     );
     return JSON.parse(jsonPayload);
 }
@@ -1101,7 +1091,7 @@ async function validateToken() {
             showSessionExpired();
             return;
         }
-    } catch (e) {
+    } catch {
         console.log('Token validity check: invalid token');
         showSessionExpired();
         return;
@@ -1182,7 +1172,7 @@ function updateSessionTimeDisplay() {
 
         const timeStr = issuedAt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
         el.textContent = `Session started ${timeStr} (${duration} ago)`;
-    } catch (e) {
+    } catch {
         el.textContent = '';
     }
 }
@@ -1202,11 +1192,11 @@ async function generateCodeChallenge(verifier) {
 }
 
 function base64URLEncode(buffer) {
-    const base64 = btoa(String.fromCharCode(...buffer));
+    const base64 = btoa(String.fromCodePoint(...buffer));
     return base64
-        .replace(/\+/g, '-')
-        .replace(/\//g, '_')
-        .replace(/=/g, '');
+        .replaceAll('+', '-')
+        .replaceAll('/', '_')
+        .replaceAll('=', '');
 }
 
 function generateRandomString(length) {
@@ -1223,7 +1213,7 @@ function saveConfigToStorage() {
 }
 
 function loadConfigFromStorage() {
-    const appVersion = window.APP_CONFIG?.version || '0';
+    const appVersion = globalThis.APP_CONFIG?.version || '0';
     const storedVersion = localStorage.getItem('app_version');
 
     // Clear stale config when app version changes
@@ -1250,7 +1240,8 @@ function loadConfigFromStorage() {
 
 // Utility Functions
 function generateId() {
-    return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    const id = crypto.getRandomValues(new Uint32Array(2));
+    return Array.from(id, (part) => part.toString(16).padStart(8, "0")).join("");
 }
 
 // Inspector Panel Functions
@@ -1299,7 +1290,7 @@ function initializeInspectorResize() {
     let startX = 0;
     let startWidth = 0;
     const minWidth = 320;
-    const maxWidth = () => window.innerWidth * 0.8;
+    const maxWidth = () => globalThis.innerWidth * 0.8;
     const overlay = elements.inspectorDragOverlay;
 
     elements.inspectorResizeHandle.addEventListener('mousedown', (e) => {
@@ -1337,7 +1328,7 @@ function initializeInspectorResize() {
         }
     });
 
-    window.addEventListener('resize', () => {
+    globalThis.addEventListener('resize', () => {
         if (!inspectorOpen) return;
         const currentWidth = elements.inspectorPanel.offsetWidth;
         const max = maxWidth();
@@ -1396,7 +1387,8 @@ function updateDebugPanel() {
     // Render request list
     elements.debugPanelList.innerHTML = requestHistory.map(request => {
         const duration = request.duration ? `${request.duration}ms` : 'Pending...';
-        const statusClass = request.status ? (request.status < 400 ? 'success' : 'error') : 'pending';
+        const statusTone = request.status < 400 ? 'success' : 'error';
+        const statusClass = request.status ? statusTone : 'pending';
         const statusText = request.status || 'Pending';
         
         const time = new Date(request.timestamp);
@@ -1468,7 +1460,7 @@ function decodeJwt(token) {
         const parts = token.split('.');
         if (parts.length !== 3) return null;
         // base64url → base64 → decode
-        const payload = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const payload = parts[1].replaceAll('-', '+').replaceAll('_', '/');
         const json = atob(payload);
         return JSON.parse(json);
     } catch { return null; }
@@ -1478,9 +1470,9 @@ function formatJwtClaims(claims) {
     const lines = JSON.stringify(claims, null, 2);
     // Syntax-highlight keys, strings, numbers
     const highlighted = escapeHtml(lines)
-        .replace(/"([^"]+)":/g, '<span class="jwt-claim-key">"$1"</span>:')
-        .replace(/: "([^"]*)"/g, ': <span class="jwt-claim-str">"$1"</span>')
-        .replace(/: (\d+)/g, ': <span class="jwt-claim-num">$1</span>');
+        .replaceAll(/"([^"]+)":/g, '<span class="jwt-claim-key">"$1"</span>:')
+        .replaceAll(/: "([^"]*)"/g, ': <span class="jwt-claim-str">"$1"</span>')
+        .replaceAll(/: (\d+)/g, ': <span class="jwt-claim-num">$1</span>');
     return highlighted;
 }
 
@@ -1498,7 +1490,6 @@ function formatHeaders(headers) {
                 const token = value.replace(/^Bearer\s+/i, '');
                 const claims = decodeJwt(token);
                 if (claims) {
-                    const uid = 'jwt-' + Math.random().toString(36).slice(2, 8);
                     jwtBlock = `
                         <button class="jwt-claims-toggle" onclick="this.classList.toggle('open');this.nextElementSibling.style.display=this.classList.contains('open')?'block':'none'">
                             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg>
@@ -1522,7 +1513,7 @@ function formatJson(data) {
     try {
         const formatted = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
         return `<div class="debug-code-block"><pre>${escapeHtml(formatted)}</pre></div>`;
-    } catch (e) {
+    } catch {
         return `<div class="debug-code-block"><pre>Error formatting data: ${escapeHtml(String(data))}</pre></div>`;
     }
 }
@@ -1585,5 +1576,5 @@ function escapeHtml(text) {
 }
 
 // Make functions globally accessible for onclick handlers
-window.toggleDebugRequest = toggleDebugRequest;
-window.switchDebugTab = switchDebugTab;
+globalThis.toggleDebugRequest = toggleDebugRequest;
+globalThis.switchDebugTab = switchDebugTab;

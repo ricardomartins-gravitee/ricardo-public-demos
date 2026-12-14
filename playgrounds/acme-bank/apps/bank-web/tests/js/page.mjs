@@ -4,7 +4,12 @@ export function installPage({ stored = {}, visible = true, fetch = async () => {
   const listeners = { window: {}, document: {} };
   const on = (target) => (name, fn) => { (listeners[target][name] ||= []).push(fn); };
   const define = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
-  define('window', { matchMedia: () => ({ matches: true, addEventListener() {} }), addEventListener: on('window') });
+  const win = { matchMedia: () => ({ matches: true, addEventListener() {} }), addEventListener: on('window') };
+  define('window', win);
+  define('self', globalThis);
+  define('matchMedia', win.matchMedia);
+  define('addEventListener', win.addEventListener);
+  define('parent', globalThis);
   define('document', { visibilityState: visible ? 'visible' : 'hidden', addEventListener: on('document') });
   define('localStorage', {
     getItem: (key) => (key in stored ? stored[key] : null),

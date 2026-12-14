@@ -48,7 +48,7 @@ class TheGuide(unittest.TestCase):
         found = ACTION.findall(self.guide)
         self.assertTrue(found, "the guide has no button")
         for label, id in found:
-            self.assertTrue(id in commands.COMMANDS, f"the guide has a button for '{id}': the app has no such command")
+            self.assertIn(id, commands.COMMANDS, f"the guide has a button for '{id}': the app has no such command")
             self.assertEqual(label, commands.COMMANDS[id].label, f"the button '{id}' of the guide is not named as the command of the app")
 
     def test_every_command_of_the_app_has_its_button_in_a_lesson(self):
@@ -56,7 +56,7 @@ class TheGuide(unittest.TestCase):
         after = re.search(r"^## (?!\d+\. )", self.guide[start:], re.MULTILINE)      # the numbered steps end at the first section that is not one
         lessons = self.guide[start:start + after.start()] if after else self.guide[start:]
         for id, command in commands.COMMANDS.items():
-            self.assertTrue(f"[{command.label}](action:{id})" in lessons, f"no lesson has the button of '{command.label}'")
+            self.assertIn(f"[{command.label}](action:{id})", lessons, f"no lesson has the button of '{command.label}'")
 
     def test_a_hop_the_guide_quotes_is_titled_as_the_app_titles_it(self):
         """Behind the answer names each hop from one table (`hops.TITLES`): a bold phrase of the guide that reads like a hop is one of those titles."""

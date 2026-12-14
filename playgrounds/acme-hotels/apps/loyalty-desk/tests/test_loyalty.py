@@ -4,6 +4,8 @@ import io
 import json
 import unittest
 import urllib.error
+from unittest import mock
+from urllib.parse import parse_qs
 
 import loyalty
 import register
@@ -130,7 +132,54 @@ class Mcp(unittest.TestCase):
         self.assertEqual(json.loads(seen[2].data.decode())["params"]["name"], "searchHotels")
 
 
+    def test_unavailable_and_failed_mcp_results_remain_distinct(self):
+        for payload, reason in (
+            (None, "returned nothing"),
+            ({"error": {"message": "The tool is unavailable"}}, "tool is unavailable"),
+            ({"result": {"isError": True, "content": [{"type": "text", "text": "Booking not found"}]}}, "Booking not found"),
+        ):
+            with self.subTest(payload=payload), self.assertRaisesRegex(RuntimeError, reason):
+                loyalty.mcp_text(payload)
+
+
+class Exchange(unittest.TestCase):
+    def test_the_actor_and_delegation_requests_both_accept_json(self):
+        requests = []
+
+        def opener(request, timeout):
+            requests.append(request)
+            value = "actor" if len(requests) == 1 else "delegated"
+            return Response({"access_token": value})
+
+        with mock.patch.multiple(loyalty, AM_TOKEN_URL="https://example.test/token",
+                                 AM_CLIENT_ID="loyalty", AM_CLIENT_SECRET="fixture"):
+            self.assertEqual(loyalty.exchange("guest", opener), "delegated")
+        self.assertEqual([request.get_header("Accept") for request in requests], ["application/json"] * 2)
+        actor, delegated = [parse_qs(request.data.decode()) for request in requests]
+        self.assertEqual(actor["grant_type"], ["client_credentials"])
+        self.assertEqual(delegated["subject_token"], ["guest"])
+        self.assertEqual(delegated["actor_token"], ["actor"])
+
+
 class Http(unittest.TestCase):
+    def test_health_and_unknown_routes_keep_the_plain_text_contract(self):
+        self.assertEqual(loyalty.respond("GET", "/health", b""), (200, b"ok", "text/plain"))
+        self.assertEqual(loyalty.respond("GET", "/unknown", b""), (404, b"not found", "text/plain"))
+
+    def test_blocked_and_failed_offers_have_distinct_json_replies(self):
+        def blocked(question, authorization):
+            raise loyalty.Blocked("This offer cannot be quoted.")
+
+        def unavailable(question, authorization):
+            raise RuntimeError("The booking system is unavailable.")
+
+        status, body, kind = loyalty.respond("POST", "/invocations", b"{", blocked)
+        self.assertEqual((status, kind), (200, "application/json"))
+        self.assertEqual(json.loads(body)["result"]["parts"], [{"text": "This offer cannot be quoted."}])
+        status, body, kind = loyalty.respond("POST", "/invocations", b'{"id":9}', unavailable)
+        self.assertEqual((status, kind), (200, "application/json"))
+        self.assertEqual(json.loads(body), {"jsonrpc": "2.0", "id": 9,
+                                          "error": {"code": -32000, "message": "The booking system is unavailable."}})
     def test_ping_and_the_card_are_served(self):
         status, payload, _ = loyalty.respond("GET", "/ping", b"")
         self.assertEqual(json.loads(payload)["status"], "Healthy")

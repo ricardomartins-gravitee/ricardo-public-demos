@@ -9,8 +9,8 @@ import { icon } from './icons.js';
 import { state, DOCKED, followNewest, selectTurn, subjectOf } from './store.js';
 import { badge, clamped, empty, evidenceButtons, remeasure, say, summaryNode } from './ui.js';
 
-const VIEWS = ['assistant', 'teams', 'developers'];
-const TONES = ['ok', 'deny', 'block', 'limit', 'error'];
+const VIEWS = new Set(['assistant', 'teams', 'developers']);
+const TONES = new Set(['ok', 'deny', 'block', 'limit', 'error']);
 export const clock = (at) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 /* What the call held, behind one "Details" that is closed: the same on every hop that has something to show. */
@@ -33,14 +33,16 @@ function statusBadge(row, tone) {
 
 /* One hop. The rail is a column of the row: a stem as tall as the row, and the dot on it. Rows touch, so the stems of two rows are one line whatever the rows hold. */
 function hopNode(row) {
-  const tone = TONES.includes(row.tone) ? row.tone : 'error';
+  const tone = TONES.has(row.tone) ? row.tone : 'error';
   const time = duration(row.ms);
+  const systemHint = row.direct ? 'Nothing is in front of this call, so nothing was recorded' : row.system;
+  const systemClass = row.direct ? 'system direct' : 'system';
   return h('li', { class: `hop ${tone}`, 'data-kind': row.kind },
     h('div', { class: 'hop-rail', 'aria-hidden': 'true' }, h('span', { class: 'stem' }), h('span', { class: 'dot' })),
     h('div', { class: 'hop-main' },
       h('div', { class: 'hop-title', text: row.title }),
       h('div', { class: 'badges' },
-        row.system ? badge(`system ${row.direct ? 'direct' : ''}`.trim(), row.system, { title: row.direct ? 'Nothing is in front of this call, so nothing was recorded' : row.system }) : null,
+        row.system ? badge(systemClass, row.system, { title: systemHint }) : null,
         statusBadge(row, tone),
         time ? badge('time', time) : null),
       h('p', { class: 'hop-summary', text: row.summary || '' }),
@@ -58,7 +60,7 @@ let sheetView = null;           // the view whose answer the sheet shows
 let drawn = null;               // what the inspector last drew: nothing is drawn again, nor the scroll and the focus lost, when nothing it shows changed
 
 function renderInspector() {
-  const view = sheetView || (VIEWS.includes(state.view) ? state.view : null);
+  const view = sheetView || (VIEWS.has(state.view) ? state.view : null);
   if (!view) return;
   const subject = subjectOf(view);
   const waiting = Boolean(state.working && view === 'assistant');
@@ -137,7 +139,7 @@ export function closeSheet({ back = true } = {}) {
   sheetView = null;
   state.hold = null;
   if (view) followNewest(view);            // an answer that came while it was read takes its place now, unless the person chose the one they read
-  if (back && opener && opener.isConnected) opener.focus({ preventScroll: true });
+  if (back && opener?.isConnected) opener.focus({ preventScroll: true });
   opener = null;
 }
 
@@ -148,7 +150,7 @@ function trap(event) {
   const stops = $$('a[href], button:not([disabled]), [tabindex="0"]', $('#inspector')).filter((node) => node.offsetParent !== null);
   if (!stops.length) return;
   const first = stops[0];
-  const last = stops[stops.length - 1];
+  const last = stops.at(-1);
   if (event.shiftKey && (document.activeElement === first || document.activeElement === $('#behind-title'))) { event.preventDefault(); last.focus(); }
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
 }

@@ -13,7 +13,7 @@ class Keys(unittest.IsolatedAsyncioTestCase):
             workspace = Workspace(settings(), platform.transports()[0])
             await workspace.load(deployed=True)
             self.assertEqual((workspace.key("team-care"), workspace.key("team-fraud"), workspace.entrypoint),
-                             ("key-care", "key-fraud", "http://gateway/acme-bank-teams"))
+                             ("key-care", "key-fraud", "https://gateway/acme-bank-teams"))
             await workspace.aclose()
 
     async def test_team_hackathon_is_never_asked_for(self):

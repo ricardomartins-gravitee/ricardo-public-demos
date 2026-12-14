@@ -43,13 +43,15 @@ function choose(id) {
 function renderBudget() {
   const box = $('#team-budget');
   const info = data[state.team];
-  if (!info || !info.budget) {
+  if (!info?.budget) {
     box.replaceChildren(h('div', { class: 'budget-top' }, h('span', { class: 'budget-figure' }, h('span', { class: 'none', text: '—' }), ' ', h('small', { text: 'no call yet' }))),
       h('div', { class: 'meter half', 'aria-hidden': 'true' }, h('i')));
     return;
   }
   const { limit, left, percent_left: percent } = info.budget;
-  const meter = h('div', { class: `meter half ${percent === 0 ? 'empty' : percent <= 25 ? 'low' : ''}`.trim(), role: 'meter', 'aria-label': 'Budget left',
+  const amount = percent === 0 ? 'empty' : '';
+  const low = percent !== 0 && percent <= 25 ? 'low' : '';
+  const meter = h('div', { class: ['meter half', amount, low].filter(Boolean).join(' '), role: 'meter', 'aria-label': 'Budget left',
     'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(percent), 'aria-valuetext': `${usd(left)} left of ${usd(limit)}` }, h('i'));
   meter.firstChild.style.setProperty('--w', percent);
   box.replaceChildren(
@@ -70,27 +72,30 @@ function spentOf(budget) {
 function answerRow(subject, result, previous) {
   const text = result.status === 200 ? result.answer : result.message;
   const spent = spentOf(result.budget);
-  const model = result.model ? (previous && previous !== result.model ? `${previous} → ${result.model}` : result.model) : null;
+  const modelChanged = previous && result.model && previous !== result.model;
+  const model = modelChanged ? `${previous} → ${result.model}` : result.model;
+  const modelTone = result.model === 'lite' ? 'lite' : 'smart';
+  const spendTone = spent >= 50 ? 'limit' : 'note';
   return h('article', { class: 'answer', 'data-turn': subject.id, onclick: (event) => clicked(event, subject.id) },
     h('div', { class: 'answer-top' }, h('strong', { class: 'num', text: `#${subject.n}` }),
-      model ? chip(result.model === 'lite' ? 'lite' : 'smart', model) : null,
-      spent === null ? null : chip(spent >= 50 ? 'limit' : 'note', `${spent}% spent`),
+      model ? chip(modelTone, model) : null,
+      spent === null ? null : chip(spendTone, `${spent}% spent`),
       behindButton(subject.id)),
     clamped(text, result.status === 200 ? '' : 'muted'),
     pickButton(subject));
 }
 
 function record(result) {
-  data[result.team] = { budget: result.budget || (data[result.team] && data[result.team].budget) || null,
-    reset: (result.limits && result.limits.reset) || (data[result.team] && data[result.team].reset) || null,
-    model: result.model || (data[result.team] && data[result.team].model) || null };
+  data[result.team] = { budget: result.budget || data[result.team]?.budget || null,
+    reset: result.limits?.reset || data[result.team]?.reset || null,
+    model: result.model || data[result.team]?.model || null };
   renderBudget();
 }
 
 function addToFeed(node) {
   const box = feed();
   const first = box.firstElementChild;
-  if (first && first.classList.contains('empty')) first.remove();
+  if (first?.classList.contains('empty')) first.remove();
   box.append(node);
   toEnd(box);
 }
@@ -106,12 +111,12 @@ function answered(result, { select = false } = {}) {
   answers += 1;
   const subject = { id: `m${answers}`, view: 'teams', kind: 'team', n: answers, at: Date.now(), ms: result.ms, gateway: true,
     line: `#${answers} · ${nameOf(result.team)}`, rows: result.rows };
-  const previous = (data[result.team] || {}).model || null;
+  const previous = data[result.team]?.model || null;
   record(result);
   addTurn(subject, { select });
   addToFeed(answerRow(subject, result, previous));
   markSelected('teams', feed());
-  say(`Answer ${answers} of ${nameOf(result.team)}: ${result.status === 200 ? String(result.answer || '').replace(/\s+/g, ' ').slice(0, 200) : result.message}`);
+  say(`Answer ${answers} of ${nameOf(result.team)}: ${result.status === 200 ? String(result.answer || '').replaceAll(/\s+/g, ' ').slice(0, 200) : result.message}`);
   return subject;
 }
 
@@ -137,7 +142,7 @@ async function run(kind, n, { select = false } = {}) {
   const since = Date.now();
   for (let i = 0; i < n; i += 1) {
     const result = await call(kind, { since, select });
-    if (!result || result.status !== 200) break;
+    if (result?.status !== 200) break;
   }
 }
 

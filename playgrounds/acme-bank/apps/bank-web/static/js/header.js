@@ -4,19 +4,19 @@ import { $, $$, h, safeUrl } from './dom.js';
 import { icon } from './icons.js';
 import { state } from './store.js';
 
-const SYSTEM_DARK = window.matchMedia('(prefers-color-scheme: dark)');
+const SYSTEM_DARK = globalThis.matchMedia('(prefers-color-scheme: dark)');
 const BAR = { light: '#f6f5f3', dark: '#0e0d0c' };            // the browser's own bar follows the page (the same as --bg)
 const THEMES = [['system', 'System', 'monitor'], ['light', 'Light', 'sun'], ['dark', 'Dark', 'moon']];
 
 /* ---- theme ------------------------------------------------------------------------------------------------------- */
 
 /* The theme the person chose, else nothing (the system decides); and the theme the page shows. */
-const chosen = () => document.documentElement.getAttribute('data-theme');
+const chosen = () => document.documentElement.dataset.theme ?? null;
 const showing = () => chosen() || (SYSTEM_DARK.matches ? 'dark' : 'light');
 
 function setTheme(theme) {
-  if (theme) document.documentElement.setAttribute('data-theme', theme);
-  else document.documentElement.removeAttribute('data-theme');
+  if (theme) document.documentElement.dataset.theme = theme;
+  else delete document.documentElement.dataset.theme;
   try {
     if (theme) localStorage.setItem('acme-bank.theme', theme);
     else localStorage.removeItem('acme-bank.theme');
@@ -27,7 +27,8 @@ function setTheme(theme) {
 function paintTheme() {
   const dark = showing() === 'dark';
   const button = $('#theme');
-  button.replaceChildren(icon(chosen() ? (dark ? 'moon' : 'sun') : 'monitor'));
+  const themeIcon = dark ? 'moon' : 'sun';
+  button.replaceChildren(icon(chosen() ? themeIcon : 'monitor'));
   button.setAttribute('aria-label', `Theme: ${chosen() || 'system'}`);
   button.title = `Theme: ${chosen() || 'system'}`;
   for (const bar of $$('meta[name="theme-color"]')) {

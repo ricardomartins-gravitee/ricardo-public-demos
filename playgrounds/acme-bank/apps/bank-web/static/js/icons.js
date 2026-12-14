@@ -80,8 +80,8 @@ function logo() {
 /* Every <span data-icon="name"> of the page's own markup becomes its icon. */
 export function hydrate(root = document) {
   for (const holder of root.querySelectorAll('[data-icon]')) {
-    const name = holder.getAttribute('data-icon');
+    const name = holder.dataset.icon;
     holder.replaceChildren(name === 'logo' ? logo() : icon(name));
-    holder.removeAttribute('data-icon');
+    delete holder.dataset.icon;
   }
 }

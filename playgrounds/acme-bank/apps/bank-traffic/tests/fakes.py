@@ -35,8 +35,8 @@ from runner import Pace
 from server import assemble
 from settings import Settings
 
-ENV = {"GATEWAY_URL": "http://gateway", "AM_TOKEN_URL": "http://am/acme-bank/oauth/token",
-       "APIM_MANAGEMENT_URL": "http://apim", "APIM_USERNAME": "admin", "APIM_PASSWORD": "admin",
+ENV = {"GATEWAY_URL": "https://gateway", "AM_TOKEN_URL": "https://am/acme-bank/oauth/token",
+       "APIM_MANAGEMENT_URL": "https://apim", "APIM_USERNAME": "admin", "APIM_PASSWORD": "admin",
        "BANK_DEMO_PASSWORD": "demo-password", "TRAFFIC_CLIENT_SECRET": "traffic-secret", "TRAFFIC_LLM_API_KEY": "traffic-key"}
 PASSWORD, TRAFFIC_KEY = ENV["BANK_DEMO_PASSWORD"], ENV["TRAFFIC_LLM_API_KEY"]
 
@@ -432,7 +432,7 @@ class Platform:
 
     def _ace_gateway(self) -> Callable:
         card = AgentCard(name="Ace", description="ACME Bank's assistant", version="1.0.0",
-                         supported_interfaces=[AgentInterface(url="http://gateway/acme-bank/ace/",
+                         supported_interfaces=[AgentInterface(url="https://gateway/acme-bank/ace/",
                                                               protocol_binding="JSONRPC", protocol_version="1.0")],
                          capabilities=AgentCapabilities(streaming=False), default_input_modes=["text/plain"],
                          default_output_modes=["text/plain"], skills=[])

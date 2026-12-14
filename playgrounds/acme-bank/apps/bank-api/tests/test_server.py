@@ -1,9 +1,11 @@
 """The API as a client sees it, and the OpenAPI document that describes it."""
 import hashlib
 import json
+import runpy
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 from starlette.testclient import TestClient
 
@@ -31,6 +33,16 @@ class SharedTables(unittest.TestCase):
 
 
 class Routes(unittest.TestCase):
+    def test_the_listener_requires_an_explicit_setting_to_bind_beyond_loopback(self):
+        for settings, host in (({}, "127.0.0.1"), ({"HTTP_HOST": ""}, "127.0.0.1"), ({"HTTP_HOST": "0.0.0.0"}, "0.0.0.0")):
+            with (
+                self.subTest(settings=settings),
+                mock.patch.dict("os.environ", {**{}, **settings}, clear=True),
+                mock.patch.object(server.uvicorn, "run") as serve,
+            ):
+                runpy.run_path(server.__file__, run_name="__main__")
+            self.assertEqual(serve.call_args.kwargs["host"], host)
+
     def setUp(self):
         self.client = TestClient(server.app)
 

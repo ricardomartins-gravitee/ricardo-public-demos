@@ -8,7 +8,7 @@ import { BEAT, GIVE_UP, destination, pause, wordsOf } from './lookup.js';
 import { toast } from './ui.js';
 import { GAMMA_DOWN } from './words.js';
 
-export const embedded = () => window.parent !== window;
+export const embedded = () => globalThis.parent !== globalThis.self;
 
 /* Where the Lab UI is, the same two origins as the `frame-ancestors` of security.py (a test holds them equal). What is said to it goes to them, and what is
    heard from it must come from one of them. Where the browser does not say who the parent is (Firefox has no `ancestorOrigins`, and a page may be sent with no
@@ -53,7 +53,7 @@ async function hand(where, words, { parent = window.parent, sleep = pause } = {}
    until the person is handed over, so that a second click does not start a second lookup. */
 export function initEmbed() {
   document.addEventListener('click', async (event) => {
-    const link = event.target && event.target.closest ? event.target.closest('[data-gamma]') : null;
+    const link = event.target?.closest?.('[data-gamma]');
     if (!link || !embedded()) return;
     event.preventDefault();
     if (link.getAttribute('aria-busy') === 'true') return;

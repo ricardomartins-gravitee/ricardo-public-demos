@@ -15,27 +15,12 @@ export function avatar(persona, size = '') {
 
 /* ---- the gateway: the question goes through it, or straight to Ace ------------------------------------------------------ */
 
-function setGateway(on) {
-  state.gateway = on;
-  for (const option of $$('.gateway-option')) option.setAttribute('aria-checked', String((option.dataset.mode === 'on') === on));
-}
-
 function initGateway() {
-  const options = $$('.gateway-option');
-  const syncTabindex = () => { for (const option of options) option.tabIndex = option.getAttribute('aria-checked') === 'true' ? 0 : -1; };
-  for (const option of options) {
-    option.addEventListener('click', () => { setGateway(option.dataset.mode === 'on'); syncTabindex(); });
-    option.addEventListener('keydown', (event) => {
-      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-      if (!step) return;
-      event.preventDefault();
-      const next = options[(options.indexOf(option) + step + options.length) % options.length];
-      setGateway(next.dataset.mode === 'on');
-      syncTabindex();
-      next.focus();
+  for (const option of $$('#gateway input')) {
+    option.addEventListener('change', () => {
+      if (option.checked) state.gateway = option.value === 'on';
     });
   }
-  syncTabindex();
 }
 
 /* ---- the person ---------------------------------------------------------------------------------------------------------- */

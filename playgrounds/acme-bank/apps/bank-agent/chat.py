@@ -141,7 +141,6 @@ class Ace:
         messages: list[dict[str, Any]] = [{"role": "system", "content": system}, {"role": "user", "content": question}]
         nudged = used_tools = asked_again = False
         bad_arguments = 0
-        missing_argument = False
         for _ in range(MAX_TURNS):
             completion = await self.llm.complete(messages, tools, transaction_id)
             add_llm_row(trace, self.llm.model, completion)
@@ -153,24 +152,35 @@ class Ace:
                 return without_tool_calls(completion.content) or EMPTY_ANSWER
             used_tools = True
             messages.append(assistant_message(completion))
-            for call in completion.tool_calls:
-                arguments = parse_arguments(call.arguments)
-                if arguments is None:
-                    bad_arguments += 1
-                    result = ToolResult("error", INVALID_ARGUMENTS, NOT_AN_OBJECT, 0)
-                else:
-                    result = await call_tool(mcp, recorder, call.name, arguments)
-                add_tool_row(trace, call.name, result, arguments or {})
-                if bad_arguments > 1:               # the model had its one retry
-                    return GAVE_UP
-                messages.append({"role": "tool", "tool_call_id": call.id, "content": result.content})
-                if result.outcome == "error" and MISSING_ARGUMENT.search(result.content) and not asked_again:
-                    asked_again = True
-                    missing_argument = True
-            if missing_argument:
-                missing_argument = False
+            bad_arguments, retry = await tool_replies(completion.tool_calls, messages, mcp, recorder, trace,
+                                                      bad_arguments, asked_again)
+            if bad_arguments > 1:
+                return GAVE_UP
+            if retry:
+                asked_again = True
                 messages.append({"role": "user", "content": CALL_AGAIN})
         return GAVE_UP
+
+
+async def tool_replies(calls, messages, mcp, recorder, trace, bad_arguments, asked_again):
+    retry = False
+    for call in calls:
+        arguments, result = await resolved_call(mcp, recorder, call)
+        add_tool_row(trace, call.name, result, arguments or {})
+        bad_arguments += int(arguments is None)
+        if bad_arguments > 1:
+            break
+        messages.append({"role": "tool", "tool_call_id": call.id, "content": result.content})
+        if not (retry or asked_again) and result.outcome == "error":
+            retry = bool(MISSING_ARGUMENT.search(result.content))
+    return bad_arguments, retry
+
+
+async def resolved_call(mcp, recorder, call):
+    arguments = parse_arguments(call.arguments)
+    if arguments is None:
+        return None, ToolResult("error", INVALID_ARGUMENTS, NOT_AN_OBJECT, 0)
+    return arguments, await call_tool(mcp, recorder, call.name, arguments)
 
 
 def assistant_message(completion: Completion) -> dict[str, Any]:

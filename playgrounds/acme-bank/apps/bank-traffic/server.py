@@ -1,6 +1,7 @@
 """bank-traffic: a gentle trickle of realistic calls through the gateway, so the dashboards and the logs of the
 demo are never empty. Run it with `python server.py`; the settings are environment variables (README.md)."""
 import logging
+import os
 import random
 import sys
 from typing import Awaitable, Callable
@@ -55,7 +56,7 @@ def main() -> None:
                    else "off: a call that goes through is accepted")
     log.info("starting: rate %g, %s, protections %s, control port %d", settings.rate,
              "on" if settings.enabled else "paused until /resume", protections, settings.port)
-    uvicorn.run(build_app(runner, close), host="0.0.0.0", port=settings.port, log_level="warning")
+    uvicorn.run(build_app(runner, close), host=(os.getenv("HTTP_HOST") or "127.0.0.1"), port=settings.port, log_level="warning")
 
 
 if __name__ == "__main__":

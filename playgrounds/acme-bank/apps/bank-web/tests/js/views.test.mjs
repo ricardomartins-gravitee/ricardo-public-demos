@@ -581,3 +581,118 @@ test('no answer of a team or of a developer has a chip for its status: how the c
   assert.equal(ui.statusChip, undefined);
   assert.equal(Object.hasOwn(ui, 'chip'), true, 'the chips that say which model answered and how much was spent stay');
 });
+
+test('the developer burst stops at the first rate limit and restores its controls', async () => {
+  const requests = [];
+  route((path, options) => {
+    assert.equal(path, '/api/dev/llm');
+    requests.push(JSON.parse(options.body));
+    const limited = requests.length === 2;
+    return { body: { status: limited ? 429 : 200, answer: 'Available', message: 'Token budget exhausted',
+      ms: 2, rows: [hop()], limits: { limit: 3000, remaining: limited ? 0 : 600, reset: Date.now() + 3000 } } };
+  });
+  page.ids['dev-message'].value = 'Explain a mortgage';
+  page.ids['dev-burst'].click();
+  await flush();
+  assert.deepEqual(requests, [
+    { message: 'Explain a mortgage', variation: 1 }, { message: 'Explain a mortgage', variation: 2 },
+  ]);
+  const last = page.ids['dev-feed'].querySelectorAll('.answer').at(-1);
+  assert.match(text(last), /Token budget exhausted/);
+  assert.equal(last.querySelector('.answer-ask'), null);
+  const meter = page.ids['dev-limit'].querySelector('[role="meter"]');
+  assert.equal(meter.getAttribute('aria-valuenow'), '0');
+  assert.equal(meter.classList.contains('empty'), true);
+  assert.equal(meter.classList.contains('low'), false);
+  assert.equal(text(page.ids['dev-burst']), 'Send x10');
+  assert.equal(page.ids['dev-burst'].disabled, false);
+  mock.timers.tick(3000);
+  assert.match(text(page.ids['dev-limit']), /Resets now/);
+});
+
+test('the developer FAQ asks the same question twice for caching and stops when the service is unavailable', async () => {
+  const requests = [];
+  route((_path, options) => {
+    requests.push(JSON.parse(options.body));
+    return { body: { status: 200, answer: 'Account information.', question: 'Where are my accounts?', ms: 1,
+      rows: [hop()], limits: { limit: 3000, remaining: 600 } } };
+  });
+  page.ids['dev-faq'].click();
+  await flush();
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[0], requests[1]);
+  assert.deepEqual(Object.keys(requests[0]), ['faq']);
+  const last = page.ids['dev-feed'].querySelectorAll('.answer').at(-1);
+  assert.equal(text(last.querySelector('.answer-ask')), 'Where are my accounts?');
+  assert.equal(page.ids['dev-limit'].querySelector('[role="meter"]').classList.contains('low'), true);
+  assert.equal(page.ids['dev-limit'].querySelector('.budget-foot'), null);
+  const turns = store.turnsOf('developers').length;
+  route((_path, options) => {
+    requests.push(JSON.parse(options.body));
+    return { status: 503, body: { error: 'Try again' } };
+  });
+  page.ids['dev-faq'].click();
+  await flush();
+  assert.equal(requests.length, 3);
+  assert.notEqual(requests[2].faq, requests[0].faq);
+  assert.equal(store.turnsOf('developers').length, turns);
+  assert.ok(page.ids['dev-feed'].querySelector('[role="alert"]'));
+});
+
+test('Teams shows the model change and retains the last reported budget when the next answer has none', async () => {
+  state.team = 'team-hackathon';
+  route(() => ({ body: callOf(10, 0.09) }));
+  page.ids['team-short'].click();
+  await flush();
+  route(() => ({ body: callOf(11, 0.02, { model: 'lite' }) }));
+  page.ids['team-short'].click();
+  await flush();
+  let last = page.ids['team-feed'].querySelectorAll('.answer').at(-1);
+  assert.match(text(last.querySelector('.answer-top')), /smart → lite/);
+  assert.equal(page.ids['team-budget'].querySelector('[role="meter"]').classList.contains('low'), true);
+  route(() => ({ body: callOf(12, 0, { budget: null, limits: null, model: null }) }));
+  page.ids['team-short'].click();
+  await flush();
+  last = page.ids['team-feed'].querySelectorAll('.answer').at(-1);
+  assert.doesNotMatch(text(last.querySelector('.answer-top')), /% spent|smart|lite/);
+  assert.match(text(page.ids['team-budget']), /\$0\.02\s*left of \$0\.12/);
+  assert.equal(page.ids['team-budget'].querySelector('.end.lite').classList.contains('here'), true);
+});
+
+test('a failed team request ends a batch and leaves the last successful budget on screen', async () => {
+  state.team = 'team-hackathon';
+  route(() => ({ body: callOf(13, 0.06) }));
+  page.ids['team-short'].click();
+  await flush();
+  const meter = page.ids['team-budget'].querySelector('[role="meter"]').getAttribute('aria-valuenow');
+  let count = 0;
+  route(() => {
+    count += 1;
+    return { status: 503, body: { error: 'Try again' } };
+  });
+  page.ids['team-triple'].click();
+  await flush();
+  assert.equal(count, 1);
+  assert.ok(page.ids['team-feed'].querySelector('[role="alert"]'));
+  assert.equal(page.ids['team-budget'].querySelector('[role="meter"]').getAttribute('aria-valuenow'), meter);
+  assert.equal(page.ids['team-triple'].disabled, false);
+});
+
+test('the typed payment reference is submitted and included as text in the receipt', async () => {
+  fresh();
+  const amount = page.ids['money-amount'];
+  const reference = 'Invoice 42';
+  amount.valueAsNumber = 20;
+  page.ids['money-ref'].value = reference;
+  const calls = [];
+  route((path, options) => {
+    calls.push([path, JSON.parse(options.body)]);
+    return { body: payment() };
+  });
+  page.ids['money-form'].dispatchEvent(new Event('submit'));
+  await flush();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], '/api/send-money');
+  assert.equal(calls[0][1].reference, reference);
+  assert.match(text(page.ids.conversation.querySelector('.receipt-what')), /EUR 20.*reference Invoice 42/);
+});

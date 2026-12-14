@@ -382,7 +382,7 @@ class ThePageOfALink(AppCase):
         self.assertIn('<script src="/theme.js"></script>', html)                 # a chosen theme is the page's too
         self.assertNotIn(REQUEST, html, "the address says which call: the script reads it, the page holds nothing")
         self.assertNotIn(LLM_API, html)
-        self.assertIn('role="status"', html)                                       # what it says is said to a screen reader
+        self.assertRegex(html, r'<output[^>]+id="follow-text"[^>]*>')                   # output has the implicit status role
         self.assertEqual(html.count("Gamma"), 1, "its words are the app's (words.js): only what a page without scripts must say is written here")
         self.assertIn("needs JavaScript", html)
 

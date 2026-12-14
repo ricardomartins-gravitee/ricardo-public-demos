@@ -19,6 +19,8 @@ from urllib.parse import urlsplit
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse
 
+API_PATH_PREFIX = "/api/"
+
 SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 HOST = re.compile(r"^(\[[^\]]+\]|[^:]+)(?::\d+)?$")
 LAB_UI = "http://localhost:9000 http://127.0.0.1:9000"       # the Lab UI shows the app next to the guide: no other page may frame it
@@ -38,7 +40,7 @@ def host_allowed(host: str, allowed: tuple[str, ...]) -> bool:
 
 def asked_by_the_page(method: str, path: str, headers: Headers) -> bool:
     """Whether a GET of an /api route carries the header the page adds to its own calls (the other requests are not asked)."""
-    if method not in ("GET", "HEAD") or not path.startswith("/api/") or path in LINKED:      # HEAD runs a GET route's work too
+    if method not in ("GET", "HEAD") or not path.startswith(API_PATH_PREFIX) or path in LINKED:      # HEAD runs a GET route's work too
         return True
     return headers.get(PAGE_HEADER) == PAGE_VALUE
 
@@ -64,7 +66,7 @@ class Guard:
         if scope["path"] != "/health":            # the health check calls by the container's own name
             if not host_allowed(headers.get("host", ""), self.allowed):
                 return await self._refuse(scope, receive, send, "This host name is not in ALLOWED_HOSTS", 421)
-            asks = scope["method"] not in SAFE_METHODS or scope["path"].startswith("/api/") or scope["path"] == STARTS
+            asks = scope["method"] not in SAFE_METHODS or scope["path"].startswith(API_PATH_PREFIX) or scope["path"] == STARTS
             if asks and not (from_this_page(headers) and asked_by_the_page(scope["method"], scope["path"], headers)):
                 return await self._refuse(scope, receive, send, "The request does not come from this page", 403)
         await self.app(scope, receive, self._hardened(scope, send))
@@ -76,7 +78,7 @@ class Guard:
     @staticmethod
     def _hardened(scope, send):
         in_sign_in = scope["path"] in SIGN_IN_PATHS
-        no_cache = "no-store" if scope["path"].startswith("/api/") or in_sign_in else "no-cache"
+        no_cache = "no-store" if scope["path"].startswith(API_PATH_PREFIX) or in_sign_in else "no-cache"
 
         async def wrapped(message):
             if message["type"] == "http.response.start":

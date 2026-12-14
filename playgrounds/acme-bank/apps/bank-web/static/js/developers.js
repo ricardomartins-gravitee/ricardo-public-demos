@@ -25,23 +25,25 @@ function renderLimit() {
   }
   const percent = Math.round((100 * limits.remaining) / limits.limit);
   const seconds = limits.reset ? Math.max(0, Math.round((limits.reset - Date.now()) / 1000)) : null;
-  const meter = h('div', { class: `meter ${percent === 0 ? 'empty' : percent <= 25 ? 'low' : ''}`.trim(), role: 'meter', 'aria-label': 'Model tokens left this minute',
+  const amount = percent === 0 ? 'empty' : '';
+  const low = percent !== 0 && percent <= 25 ? 'low' : '';
+  const meter = h('div', { class: ['meter', amount, low].filter(Boolean).join(' '), role: 'meter', 'aria-label': 'Model tokens left this minute',
     'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(percent), 'aria-valuetext': `${count(limits.remaining)} of ${count(limits.limit)} tokens left` }, h('i'));
   meter.firstChild.style.setProperty('--w', percent);
   box.replaceChildren(
     h('div', { class: 'budget-top' }, h('span', { class: 'budget-figure' }, count(limits.remaining), ' ', h('small', { text: `left of ${count(limits.limit)}` }))),
     meter,
-    seconds !== null ? h('div', { class: 'budget-foot' }, h('span', { text: seconds ? 'Resets in ' : 'Resets ' }), h('b', { text: seconds ? `${seconds} s` : 'now' })) : null);
+    seconds === null ? null : h('div', { class: 'budget-foot' }, h('span', { text: seconds ? 'Resets in ' : 'Resets ' }), h('b', { text: seconds ? `${seconds} s` : 'now' })));
 }
 
 function addAnswer(result, question, { asked = null } = {}) {
   answers += 1;
   const box = feed();
   const first = box.firstElementChild;
-  if (first && first.classList.contains('empty')) first.remove();
+  if (first?.classList.contains('empty')) first.remove();
   const text = result.status === 200 ? result.answer : result.message;
   const subject = { id: `d${answers}`, view: 'developers', kind: 'dev', n: answers, at: Date.now(), ms: result.ms, gateway: true,
-    line: `#${answers} · ${String(question).replace(/\s+/g, ' ').slice(0, 120)}`, rows: result.rows };
+    line: `#${answers} · ${String(question).replaceAll(/\s+/g, ' ').slice(0, 120)}`, rows: result.rows };
   addTurn(subject);
   box.append(h('article', { class: 'answer', 'data-turn': subject.id, onclick: (event) => clicked(event, subject.id) },
     h('div', { class: 'answer-top' }, h('strong', { class: 'num', text: `#${answers}` }),
@@ -51,13 +53,13 @@ function addAnswer(result, question, { asked = null } = {}) {
   markSelected('developers', box);
   toEnd(box);
   if (result.limits) { limits = result.limits; renderLimit(); }
-  say(`Answer ${answers}: ${String(text || '').replace(/\s+/g, ' ').slice(0, 200)}`);
+  say(`Answer ${answers}: ${String(text || '').replaceAll(/\s+/g, ' ').slice(0, 200)}`);
 }
 
 /* The call on its way: a few dots at the end of the feed, as in the others, until the answer comes. */
 async function call(body) {
   const box = feed();
-  if (box.firstElementChild && box.firstElementChild.classList.contains('empty')) box.firstElementChild.remove();
+  if (box.firstElementChild?.classList.contains('empty')) box.firstElementChild.remove();
   const wait = waitingNode('code');
   box.append(wait);
   toEnd(box);
@@ -71,7 +73,7 @@ async function call(body) {
     return null;
   }
   /* What was asked is under the number of its answer: the cached FAQ is a question the server picks, and it says which. A burst asks one question ten times. */
-  addAnswer(response.data, body.faq !== undefined ? 'The cached FAQ' : body.message, { asked: body.variation === undefined ? response.data.question || null : null });
+  addAnswer(response.data, body.faq === undefined ? body.message : 'The cached FAQ', { asked: body.variation === undefined ? response.data.question || null : null });
   return response.data;
 }
 
@@ -88,7 +90,7 @@ export function initDevelopers() {
     for (let n = 1; n <= 10; n += 1) {
       label.textContent = `Sending ${n} of 10`;
       const result = await call({ message: message(), variation: n });
-      if (!result || result.status !== 200) break;       // the first 429 says it all
+      if (result?.status !== 200) break;       // the first 429 says it all
     }
     label.textContent = 'Send x10';
   }));
@@ -100,5 +102,5 @@ export function initDevelopers() {
   feed().replaceChildren(empty('code', 'No answer yet. Send a question.'));
   renderLimit();
   bus.on('selected', (view) => { if (view === 'developers') markSelected('developers', feed()); });
-  setInterval(() => { if (!$('#view-developers').hidden && limits && limits.reset) renderLimit(); }, 1000);
+  setInterval(() => { if (!$('#view-developers').hidden && limits?.reset) renderLimit(); }, 1000);
 }

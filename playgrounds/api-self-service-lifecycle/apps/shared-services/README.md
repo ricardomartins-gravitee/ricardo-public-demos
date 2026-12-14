@@ -25,6 +25,7 @@ The same routes are available under a context prefix when a gateway forwards tha
 | Name | Meaning | Default |
 | --- | --- | --- |
 | `HTTP_PORT` | TCP port the server listens on | `8000` |
+| `HTTP_HOST` | Address to listen on. Compose sets `0.0.0.0` inside the container. | `127.0.0.1` |
 
 ## Run
 
@@ -33,7 +34,12 @@ pip install -r requirements.txt
 python server.py
 ```
 
-Or build and run the Docker image from this directory.
+To run the image directly, set the container's listener and publish its port on host loopback.
+
+```sh
+docker build -t shared-services-api .
+docker run --rm -e HTTP_HOST=0.0.0.0 -p 127.0.0.1:8000:8000 shared-services-api
+```
 
 ## Tests
 

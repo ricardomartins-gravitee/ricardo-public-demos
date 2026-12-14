@@ -194,8 +194,10 @@ class Evidence:
     def _whole(spans: object, request: str) -> bool:
         """Whether the spans are the whole trace of the request: they name it (`gravitee.request.id`) and the root span, which ends last, is among them. The gateway
         writes the spans as they end, and a trace opened before its root is there shows some of the spans only, which Gamma does not read again."""
-        spans = [span for span in spans if isinstance(span, dict)] if isinstance(spans, list) else []
-        return any((span.get("attributes") or {}).get(ATTRIBUTE) == request for span in spans) and any(not span.get("parentSpanId") for span in spans)
+        if not isinstance(spans, list):
+            return False
+        rows = [span for span in spans if isinstance(span, dict)]
+        return any((span.get("attributes") or {}).get(ATTRIBUTE) == request for span in rows) and any(not span.get("parentSpanId") for span in rows)
 
     async def _decision(self, item: Item) -> str | None:
         found = await self.management.post(

@@ -1,12 +1,14 @@
 """Deterministic catalog data for the Shared Services API."""
 
+PLATFORM_TEAM = "Platform Team"
+
 SERVICES = [
     {
         "id": "service-001",
         "name": "Reporting Service",
         "status": "operational",
         "category": "shared-services",
-        "owner": "Platform Team",
+        "owner": PLATFORM_TEAM,
         "description": "Scheduled and on-demand operational reports.",
     },
     {
@@ -14,7 +16,7 @@ SERVICES = [
         "name": "Notification Service",
         "status": "operational",
         "category": "shared-services",
-        "owner": "Platform Team",
+        "owner": PLATFORM_TEAM,
         "description": "Delivery of application notifications.",
     },
     {
@@ -22,7 +24,7 @@ SERVICES = [
         "name": "Directory Service",
         "status": "degraded",
         "category": "shared-services",
-        "owner": "Platform Team",
+        "owner": PLATFORM_TEAM,
         "description": "Lookup of shared organizational units.",
     },
     {
@@ -30,7 +32,7 @@ SERVICES = [
         "name": "Billing Service",
         "status": "operational",
         "category": "shared-services",
-        "owner": "Platform Team",
+        "owner": PLATFORM_TEAM,
         "description": "Usage records for shared platform services.",
     },
 ]

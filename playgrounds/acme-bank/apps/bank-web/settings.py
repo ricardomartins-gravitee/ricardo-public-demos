@@ -2,10 +2,26 @@
 import os
 from dataclasses import dataclass
 from typing import Mapping
+from urllib.parse import urlsplit
 
 
 class ConfigError(Exception):
     """A setting is missing or wrong: the container says which and stops."""
+
+
+def _endpoint(value: str, setting: str, *services: str) -> str:
+    """Permit cleartext only for loopback and the named services on the Lab network."""
+    message = f"{setting} must be a valid HTTPS URL or use HTTP with an allowed local address"
+    try:
+        url = urlsplit(value)
+        port = url.port
+    except ValueError:
+        raise ConfigError(message) from None
+    if not url.hostname or port == 0 or any(char.isspace() for char in value) or url.username is not None or url.password is not None:
+        raise ConfigError(message)
+    if url.scheme == "https" or (url.scheme == "http" and url.hostname in ("localhost", "127.0.0.1", "::1", *services)):
+        return value
+    raise ConfigError(message)
 
 
 def _split(value: str) -> tuple[str, ...]:
@@ -54,24 +70,24 @@ class Settings:
             web_client_secret=read("WEB_CLIENT_SECRET"),
             demo_password=read("BANK_DEMO_PASSWORD"),
             web_client_id=read("WEB_CLIENT_ID", defaults.web_client_id),
-            am_token_url=read("AM_TOKEN_URL", defaults.am_token_url),
-            am_authorize_url=read("AM_AUTHORIZE_URL", defaults.am_authorize_url),
-            ace_url=read("ACE_URL", defaults.ace_url),
-            ace_direct_url=read("ACE_DIRECT_URL", defaults.ace_direct_url),
-            mcp_url=read("MCP_URL", defaults.mcp_url),
-            mcp_direct_url=read("MCP_DIRECT_URL", defaults.mcp_direct_url),
-            llm_url=read("LLM_URL", defaults.llm_url),
-            gateway_url=read("GATEWAY_URL", defaults.gateway_url),
+            am_token_url=_endpoint(read("AM_TOKEN_URL", defaults.am_token_url), "AM_TOKEN_URL", "am-gateway"),
+            am_authorize_url=_endpoint(read("AM_AUTHORIZE_URL", defaults.am_authorize_url), "AM_AUTHORIZE_URL"),
+            ace_url=_endpoint(read("ACE_URL", defaults.ace_url), "ACE_URL", "apim-gateway"),
+            ace_direct_url=_endpoint(read("ACE_DIRECT_URL", defaults.ace_direct_url), "ACE_DIRECT_URL", "bank-agent-direct", "acme-bank-plus-agent-direct"),
+            mcp_url=_endpoint(read("MCP_URL", defaults.mcp_url), "MCP_URL", "apim-gateway"),
+            mcp_direct_url=_endpoint(read("MCP_DIRECT_URL", defaults.mcp_direct_url), "MCP_DIRECT_URL", "bank-mcp", "acme-bank-plus-mcp"),
+            llm_url=_endpoint(read("LLM_URL", defaults.llm_url), "LLM_URL", "apim-gateway"),
+            gateway_url=_endpoint(read("GATEWAY_URL", defaults.gateway_url), "GATEWAY_URL", "apim-gateway"),
             dev_llm_api_key=read("DEV_LLM_API_KEY"),
             admin_token=read("ADMIN_TOKEN"),
-            apim_management_url=read("APIM_MANAGEMENT_URL", defaults.apim_management_url),
+            apim_management_url=_endpoint(read("APIM_MANAGEMENT_URL", defaults.apim_management_url), "APIM_MANAGEMENT_URL", "apim-management-api"),
             apim_org=read("APIM_ORG", defaults.apim_org),
             apim_env=read("APIM_ENV", defaults.apim_env),
             apim_username=read("APIM_USERNAME"),
             apim_password=read("APIM_PASSWORD"),
             apim_token=read("APIM_TOKEN"),
-            gamma_url=read("GAMMA_URL", defaults.gamma_url),
-            traffic_url=read("TRAFFIC_URL", defaults.traffic_url),
+            gamma_url=_endpoint(read("GAMMA_URL", defaults.gamma_url), "GAMMA_URL"),
+            traffic_url=_endpoint(read("TRAFFIC_URL", defaults.traffic_url), "TRAFFIC_URL", "bank-traffic", "acme-bank-plus-traffic"),
             allowed_hosts=_split(read("ALLOWED_HOSTS")) or defaults.allowed_hosts,
             http_port=int(port),
         )

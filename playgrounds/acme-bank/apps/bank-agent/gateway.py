@@ -51,7 +51,10 @@ def wait_seconds(headers: Mapping[str, str]) -> int | None:
 
 def try_again(wait: int | None) -> str:
     """The end of a limit sentence: " Try again in 7 seconds.", or nothing when the gateway did not say."""
-    return "" if wait is None else f" Try again in {wait} second{'s' if wait != 1 else ''}."
+    if wait is None:
+        return ""
+    unit = "second" if wait == 1 else "seconds"
+    return f" Try again in {wait} {unit}."
 
 
 def incoming_transaction(headers: Mapping[str, str]) -> str | None:

@@ -41,8 +41,8 @@ function pieces(text) {
 export function inline(line) {
   const out = [];
   const add = (piece) => {
-    const last = out[out.length - 1];
-    if (piece.type === 'text' && last && last.type === 'text') last.text += piece.text;
+    const last = out.at(-1);
+    if (piece.type === 'text' && last?.type === 'text') last.text += piece.text;
     else out.push(piece);
   };
   String(line).split('\n').forEach((text, n) => {
@@ -70,47 +70,82 @@ function headingText(text) {
   return text.slice(0, end);
 }
 
+function readFence(lines, start, lang) {
+  const body = [];
+  let next = start + 1;
+  while (next < lines.length && !matches(FENCE, lines[next])) {
+    body.push(lines[next]);
+    next += 1;
+  }
+  return [{ type: 'code', lang, text: body.join('\n') }, next + 1];
+}
+
+function readTable(lines, start) {
+  const head = cells(lines[start]);
+  const rows = [];
+  let next = start + 2;
+  while (next < lines.length && lines[next].includes('|') && lines[next].trim() && short(lines[next])) {
+    rows.push(cells(lines[next]));
+    next += 1;
+  }
+  return [{ type: 'table', head, rows }, next];
+}
+
+function readList(lines, start, type, pattern) {
+  const items = [];
+  let next = start;
+  while (next < lines.length && short(lines[next])) {
+    const match = pattern.exec(lines[next]);
+    if (!match) break;
+    items.push(match[1]);
+    next += 1;
+  }
+  return [{ type, items }, next];
+}
+
+function readParagraph(lines, start) {
+  const body = [];
+  let next = start;
+  while (next < lines.length && lines[next].trim() && !startsBlock(lines[next]) && !startsTable(lines[next], lines[next + 1])) {
+    body.push(lines[next]);
+    next += 1;
+  }
+  return [{ type: 'p', text: body.join('\n') }, next];
+}
+
+function readBlock(lines, start) {
+  const line = lines[start];
+  if (short(line)) {
+    const fence = FENCE.exec(line);
+    if (fence) return readFence(lines, start, fence[1]);
+    const heading = HEADING.exec(line);
+    if (heading) {
+      const block = { type: 'heading', level: Math.min(heading[1].length, 3), text: headingText(heading[2]) };
+      return [block, start + 1];
+    }
+    if (startsTable(line, lines[start + 1])) return readTable(lines, start);
+    if (BULLET.test(line)) return readList(lines, start, 'ul', BULLET);
+    if (NUMBER.test(line)) return readList(lines, start, 'ol', NUMBER);
+  }
+  return readParagraph(lines, start);
+}
+
 /* The blocks of an answer: { type: 'p', text } | { type: 'heading', level, text } | { type: 'ul' | 'ol', items } |
    { type: 'code', lang, text } | { type: 'table', head, rows }. A fence that is never closed runs to the end. */
 export function blocks(text) {
   const all = String(text);
   const clipped = all.length > MAX_TEXT ? `${all.slice(0, MAX_TEXT)}... ${SHORTENED}` : all;
-  const lines = clipped.replace(/\r\n?/g, '\n').trim().split('\n');
+  const lines = clipped.replaceAll(/\r\n?/g, '\n').trim().split('\n');
   const out = [];
-  let i = 0;
-  while (i < lines.length) {
-    const line = lines[i];
-    if (!line.trim()) { i += 1; continue; }
-    const fence = short(line) ? FENCE.exec(line) : null;
-    if (fence) {
-      const body = [];
-      i += 1;
-      while (i < lines.length && !matches(FENCE, lines[i])) { body.push(lines[i]); i += 1; }
-      i += 1;
-      out.push({ type: 'code', lang: fence[1], text: body.join('\n') });
+  let start = 0;
+  while (start < lines.length) {
+    if (!lines[start].trim()) {
+      start += 1;
       continue;
     }
-    const heading = short(line) ? HEADING.exec(line) : null;
-    if (heading) { out.push({ type: 'heading', level: Math.min(heading[1].length, 3), text: headingText(heading[2]) }); i += 1; continue; }
-    if (startsTable(line, lines[i + 1])) {
-      const head = cells(line);
-      const rows = [];
-      i += 2;
-      while (i < lines.length && lines[i].includes('|') && lines[i].trim() && short(lines[i])) { rows.push(cells(lines[i])); i += 1; }
-      out.push({ type: 'table', head, rows });
-      continue;
-    }
-    const kind = matches(BULLET, line) ? 'ul' : matches(NUMBER, line) ? 'ol' : null;
-    if (kind) {
-      const pattern = kind === 'ul' ? BULLET : NUMBER;
-      const items = [];
-      while (i < lines.length && matches(pattern, lines[i])) { items.push(pattern.exec(lines[i])[1]); i += 1; }
-      out.push({ type: kind, items });
-      continue;
-    }
-    const body = [];
-    while (i < lines.length && lines[i].trim() && !startsBlock(lines[i]) && !startsTable(lines[i], lines[i + 1])) { body.push(lines[i]); i += 1; }
-    out.push({ type: 'p', text: body.join('\n') });
+    const [block, next] = readBlock(lines, start);
+    out.push(block);
+    start = next;
   }
   return out;
 }

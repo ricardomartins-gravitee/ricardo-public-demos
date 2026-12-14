@@ -1,7 +1,7 @@
 /* Loaded by node before the inspector, through NODE_OPTIONS. The image keeps its own command.
    The playground's agent list is read when a call arrives. With no list, the page is the public one plus the octopus. */
-const fs = require("fs");
-const Module = require("module");
+const fs = require("node:fs");
+const Module = require("node:module");
 
 const DIR = "/opt/agent-inspector-agents";
 const AGENTS = process.env.AGENT_INSPECTOR_AGENTS || DIR + "/agents.json";

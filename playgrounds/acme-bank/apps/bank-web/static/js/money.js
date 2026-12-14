@@ -31,11 +31,12 @@ const euros = (amount) => `EUR ${Number(amount).toLocaleString('en-US', { maximu
    not beside it, the control that opens it. */
 function receipt(subject, request, result) {
   const moved = result.tone === 'ok';
+  const reference = request.reference ? ', reference ' + request.reference : '';
   return h('article', { class: 'msg pay', 'data-turn': subject.id, onclick: (event) => clicked(event, subject.id) },
     h('span', { class: 'tile sm' }, icon('send')),
     h('div', { class: 'reply' },
       h('div', { class: 'bubble receipt' },
-        h('div', { class: 'receipt-what' }, h('strong', { text: euros(request.amount) }), ` from ${request.from} to ${request.to}${request.reference ? `, reference ${request.reference}` : ''}`),
+        h('div', { class: 'receipt-what' }, h('strong', { text: euros(request.amount) }), ` from ${request.from} to ${request.to}${reference}`),
         h('div', { class: `receipt-state ${moved ? 'moved' : 'refused'}`, text: moved ? 'Moved' : 'Not moved' })),
       h('div', { class: 'meta' }, h('span', { class: 'time', text: clock(subject.at) }), h('span', { class: 'route', text: result.protected ? 'without Ace' : 'without Ace · Direct' }), behindButton(subject.id)),
       pickButton(subject)));

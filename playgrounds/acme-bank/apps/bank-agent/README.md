@@ -79,6 +79,7 @@ reaches Ace by another.
 | `AGENT_CLIENT_ID`, `AGENT_CLIENT_SECRET` | Ace's application at AM, needed with `DELEGATION=on` | `ace-agent` | |
 | `PUBLIC_URL` | where clients call Ace, in the agent card (default `http://localhost:HTTP_PORT`) | the A2A proxy's URL | |
 | `HTTP_PORT` | port to listen on (default `8000`) | | |
+| `HTTP_HOST` | address to listen on (default `127.0.0.1`) | `0.0.0.0` | |
 | `ALLOWED_HOSTS` | names Ace is reached by, comma separated, without port (default `localhost,127.0.0.1,[::1]`) | `acme-bank-plus-agent` and the loopback names | `acme-bank-plus-agent-direct` and the loopback names |
 
 `LLM_URL`, `LLM_MODEL` and `MCP_URL` are required: a missing one stops the container and says which.
@@ -92,7 +93,7 @@ Compose runs the image twice with the playground (`acme-bank-plus-agent` and `ac
 required settings; `DELEGATION=off` skips the token exchange at AM:
 
 ```bash
-docker build -q -t acme-bank-plus-agent . && docker run --rm -p 127.0.0.1:8000:8000 -e DELEGATION=off \
+docker build -q -t acme-bank-plus-agent . && docker run --rm -e HTTP_HOST=0.0.0.0 -p 127.0.0.1:8000:8000 -e DELEGATION=off \
   -e LLM_URL=<OpenAI-compatible URL> -e LLM_MODEL=<model> -e MCP_URL=<MCP server URL> acme-bank-plus-agent
 ```
 

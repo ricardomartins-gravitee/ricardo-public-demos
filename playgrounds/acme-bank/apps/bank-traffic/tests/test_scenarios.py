@@ -262,7 +262,7 @@ class WhenAceCannotReachWhatItNeeds(unittest.IsolatedAsyncioTestCase):
                     SKIPPED, "Ace's session with the bank's tools was limited: Rate limit exceeded"), name)
             self.assertEqual(runner._trouble["alice-accounts"], 0)
             self.assertEqual(runner.world.ledger.used("ace"), 0)
-            self.assertEqual(runner.world.ledger.refusal({"ace": 1}), None)          # the plan of Ace is not blamed
+            self.assertIsNone(runner.world.ledger.refusal({"ace": 1}))          # the plan of Ace is not blamed
 
 
 class WhenTheGatewayIsSlow(unittest.IsolatedAsyncioTestCase):

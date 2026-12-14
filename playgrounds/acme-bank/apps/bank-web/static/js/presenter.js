@@ -44,9 +44,18 @@ async function runCheck() {
   }
   list.append(...nodes);
   $('#check-list').replaceChildren(list);
-  const words = !ready ? 'Not ready' : toCheck ? `Ready, ${toCheck} to check` : 'Ready';
-  summary.className = `chip ${!ready ? 'fail' : toCheck ? 'warn' : 'ok'}`;
-  summary.replaceChildren(icon(!ready ? 'x' : toCheck ? 'alert' : 'check', 'sm'), h('span', { text: words }));
+  let words = 'Ready', tone = 'ok', glyph = 'check';
+  if (!ready) {
+    words = 'Not ready';
+    tone = 'fail';
+    glyph = 'x';
+  } else if (toCheck) {
+    words = `Ready, ${toCheck} to check`;
+    tone = 'warn';
+    glyph = 'alert';
+  }
+  summary.className = `chip ${tone}`;
+  summary.replaceChildren(icon(glyph, 'sm'), h('span', { text: words }));
   summary.title = `The check took ${duration(ms)}`;
   summary.hidden = false;
   say(words);
@@ -63,7 +72,7 @@ async function runWarmUp() {
 /* The button says Pause or Resume: that is the state. A line says it only when the traffic is neither running nor paused. */
 function showTraffic(data) {
   const paused = Boolean(data.paused);
-  const phase = data.status && data.status.state;
+  const phase = data.status?.state;
   const button = $('#presenter-traffic');
   button.replaceChildren(icon(paused ? 'play' : 'pause'), h('span', { text: paused ? 'Resume traffic' : 'Pause traffic' }));
   button.dataset.action = paused ? 'resume' : 'pause';

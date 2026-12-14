@@ -34,4 +34,4 @@ export async function follow(search, { go = (url) => location.replace(url), slee
   return where;
 }
 
-if (typeof document !== 'undefined' && $('follow-text') && typeof location !== 'undefined' && location.pathname === '/api/evidence') follow(location.search);
+if (typeof document !== 'undefined' && $('follow-text') && typeof location !== 'undefined' && location.pathname === '/api/evidence') await follow(location.search);

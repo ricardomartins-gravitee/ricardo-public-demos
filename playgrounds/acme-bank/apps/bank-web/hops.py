@@ -146,7 +146,12 @@ def asked_ace(person: Persona | None, *, gateway: bool, status: Any, ms: Any, tr
               calls: int = 0) -> dict:
     """The call that brought the question to Ace, through the A2A proxy or straight to it: the first hop of every answer. It lasted as long as the
     answer took, the `calls` Ace made meanwhile (the hops below it) included: its line says so."""
-    said = f"Ace answered after the {calls} calls below." if calls > 1 else "Ace answered after the call below." if calls else "Ace answered."
+    if calls > 1:
+        said = f"Ace answered after the {calls} calls below."
+    elif calls:
+        said = "Ace answered after the call below."
+    else:
+        said = "Ace answered."
     return hop("a2a", TITLES["a2a"].format(person=name_of(person)), outcome_of(status), ok=said, detail=detail,
                gateway=gateway, status=status, ms=ms, transaction_id=transaction_id, request_id=request_id)
 
@@ -165,8 +170,11 @@ def answer_of(result: dict, title: str, kind: str) -> dict:
     total = whole(tokens.get("total"))
     if result.get("cached"):
         said = "The semantic cache answered."
+    elif model:
+        tokens_note = f", {total:,} tokens" if total else ""
+        said = f"The {model} model answered{tokens_note}."
     else:
-        said = f"The {model} model answered{f', {total:,} tokens' if total else ''}." if model else "The model answered."
+        said = "The model answered."
     facts = [fact("Model", model), fact("Tokens", f"{total:,}" if total else "")]
     # What the gateway refused with is the answer itself, which the turn shows: the hop says the word, not the sentence again
     return hop(kind, title, outcome_of(result.get("status")), ok=said, status=result.get("status"), ms=result.get("ms"),
@@ -232,24 +240,34 @@ def _token(step: dict, person: Persona, claims: dict | None, common: dict) -> di
     return hop("exchange", title, name=name, ok=f"Access Management issued it: {who}.", facts=facts, **common)
 
 
+def _model_hop(steps, index, last_model, title, name, common):
+    chosen = _chose(steps, index)
+    if chosen:
+        summary = f"The model chose {_and(chosen)}."
+    elif index == last_model:
+        summary = "The model wrote the answer."
+    else:
+        summary = "The model chose no tool."
+    tokens = TOKENS.search(common["detail"])
+    facts = [fact("Model", name), fact("Tokens", f"{int(tokens.group(1)):,}" if tokens else "")]
+    return hop("llm", TITLES[title], ok=summary, facts=facts, name=name, **common)
+
+
 def rows(trace: Any, *, person: Persona, gateway: bool, claims: dict | None = None, offered: list[str] | None = None,
          catalog: list[str] | None = None) -> list[dict]:
     """Ace's trace as hops. The model's calls say why Ace made them (what to do until a tool has answered, the answer after it) and what the model
     decided (read from what follows: the tools it chose, else the answer); the tools Ace may use are those it listed, out of the bank's catalog."""
     steps = [s for s in trace if isinstance(s, dict)] if isinstance(trace, list) else []
     last_model = max((i for i, s in enumerate(steps) if s.get("step") == "llm"), default=-1)
-    out, answered, asked_model = [], False, False
+    out, answered, model_title = [], False, "first"
     for index, step in enumerate(steps):
         kind, detail, name = _kind(step), clip(step.get("detail")), clip(step.get("name"), 60)
-        common = dict(outcome=step.get("outcome", ""), detail=detail, gateway=gateway, status=step.get("status"), ms=step.get("ms"),
-                      transaction_id=step.get("transaction_id"), request_id=step.get("request_id"))
+        common = {"outcome": step.get("outcome", ""), "detail": detail, "gateway": gateway, "status": step.get("status"), "ms": step.get("ms"),
+                  "transaction_id": step.get("transaction_id"), "request_id": step.get("request_id")}
         if kind == "llm":
-            chosen = _chose(steps, index)
-            ok = f"The model chose {_and(chosen)}." if chosen else "The model wrote the answer." if index == last_model else "The model chose no tool."
-            tokens = TOKENS.search(detail)
-            facts = [fact("Model", name), fact("Tokens", f"{int(tokens.group(1)):,}" if tokens else "")]
-            out.append(hop("llm", TITLES["later" if answered else "again" if asked_model else "first"], ok=ok, facts=facts, name=name, **common))
-            asked_model = True
+            title = "later" if answered else model_title
+            out.append(_model_hop(steps, index, last_model, title, name, common))
+            model_title = "again"
         elif kind == "tool":
             answered = True
             args = arguments(step.get("arguments"))

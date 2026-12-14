@@ -1,7 +1,10 @@
 """The booking desk's MCP answers and the text it reads from an A2A reply."""
 
 import json
+import threading
 import unittest
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
 
 import desk
 
@@ -73,6 +76,20 @@ class Tool(unittest.TestCase):
             {"id": 1, "method": "tools/call", "params": {"name": "ask_booking_desk", "arguments": {}}},
             lambda question, authorization: "")
         self.assertTrue(result["isError"])
+
+    def test_a_refused_booking_question_has_a_tool_error(self):
+        def closed(question, authorization):
+            self.assertEqual(question, "Paris")
+            self.assertIsNone(authorization)
+            raise RuntimeError("The desk is closed.")
+
+        result = desk.rpc_result(
+            {"id": 5, "method": "tools/call", "params": {
+                "name": "ask_booking_desk", "arguments": {"question": "  Paris  "},
+            }},
+            closed,
+        )
+        self.assertEqual(result, {"content": [{"type": "text", "text": "The desk is closed."}], "isError": True})
 
     def test_a_notification_has_no_result(self):
         self.assertIsNone(desk.rpc_result({"method": "notifications/initialized"}, lambda question, authorization: ""))
@@ -168,6 +185,48 @@ class Call(unittest.TestCase):
     def test_the_cards_name_both_agents(self):
         self.assertEqual(desk.CONCIERGE_CARD["name"], "ACME Hotels Concierge")
         self.assertEqual(desk.BOOKING_CARD["supportedInterfaces"][0]["url"], "http://localhost:8082/booking-desk/")
+
+
+class Http(unittest.TestCase):
+    def connect(self, handler):
+        httpd = self.enterContext(ThreadingHTTPServer(("127.0.0.1", 0), handler))
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(httpd.shutdown)
+        client = HTTPConnection("127.0.0.1", httpd.server_port, timeout=2)
+        self.addCleanup(client.close)
+        return client
+
+    def response(self, client, method, path, body=b""):
+        client.request(method, path, body)
+        reply = client.getresponse()
+        return reply.status, reply.headers.get_content_type(), reply.read()
+
+    def test_mcp_returns_json_for_calls_and_plain_text_for_health_and_unusable_requests(self):
+        client = self.connect(desk.DeskHandler)
+        self.assertEqual(self.response(client, "GET", "/health"), (200, "text/plain", b"ok"))
+        self.assertEqual(self.response(client, "GET", "/unknown"), (404, "text/plain", b"not found"))
+        self.assertEqual(self.response(client, "POST", "/unknown"), (404, "text/plain", b"not found"))
+        status, kind, _ = self.response(client, "POST", "/mcp", b"{")
+        self.assertEqual((status, kind), (400, "text/plain"))
+        notice = json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        self.assertEqual(self.response(client, "POST", "/mcp", notice), (202, "application/json", b""))
+        request = json.dumps({"jsonrpc": "2.0", "id": 4, "method": "tools/list"})
+        status, kind, payload = self.response(client, "POST", "/mcp", request)
+        self.assertEqual((status, kind), (200, "application/json"))
+        self.assertEqual(json.loads(payload), {"jsonrpc": "2.0", "id": 4, "result": {"tools": desk.TOOLS}})
+
+    def test_the_card_endpoint_serves_both_agents(self):
+        client = self.connect(desk.CardHandler)
+        self.assertEqual(self.response(client, "GET", "/health?probe=1"), (200, "text/plain", b"ok"))
+        for name, card in (("booking", desk.BOOKING_CARD), ("concierge", desk.CONCIERGE_CARD)):
+            with self.subTest(name=name):
+                status, kind, body = self.response(client, "GET", f"/{name}/.well-known/agent-card.json")
+                self.assertEqual((status, kind), (200, "application/json"))
+                self.assertEqual(json.loads(body), card)
+        self.assertEqual(self.response(client, "GET", "/unknown/.well-known/agent-card.json"),
+                         (404, "text/plain", b"not found"))
 
 
 if __name__ == "__main__":

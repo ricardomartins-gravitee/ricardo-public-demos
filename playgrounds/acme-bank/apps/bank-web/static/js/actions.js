@@ -12,15 +12,6 @@ import { toast } from './ui.js';
 
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;        // what the Lab UI draws as a button: `action:<id>` with 1 to 64 of these
 
-/* The id a message from the Lab UI asks for, or null for everything the page does not act on: a message from another window or another origin, one that is
-   not an action, an id that is not an id. */
-export function actionOf(event) {
-  if (event.source !== window.parent || !LAB_ORIGINS.includes(event.origin)) return null;
-  const message = event.data;
-  if (!message || message.type !== 'gravitee-lab:action' || typeof message.id !== 'string' || !ID.test(message.id)) return null;
-  return message.id;
-}
-
 /* What an action uses: the command of an id, how it runs, the sheet of Behind the answer, and the notice. A test hands in its own. */
 const PORTS = { groups: () => state.groups, run: runCommand, close: () => closeSheet({ back: false }), toast };
 
@@ -41,8 +32,10 @@ export function act(id, ports = PORTS) {
 export function initActions(ports = PORTS) {
   if (!embedded()) return;
   window.addEventListener('message', (event) => {
-    const id = actionOf(event);
-    if (id) act(id, ports);
+    if (!LAB_ORIGINS.includes(event.origin) || event.source !== window.parent) return;
+    const message = event.data;
+    if (message?.type !== 'gravitee-lab:action' || typeof message.id !== 'string' || !ID.test(message.id)) return;
+    act(message.id, ports);
   });
   tell({ type: 'gravitee-lab:ready' });
 }

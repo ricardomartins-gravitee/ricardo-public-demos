@@ -172,7 +172,7 @@ class PauseAndResume(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rig.readiness.waiting, {"llm": "not checked yet", "mcp": "not checked yet"})   # not even asked
         rig.runner.resume()
         await rig.until(lambda: len(ran) >= 1)
-        self.assertEqual(rig.runner.paused, False)
+        self.assertIs(rig.runner.paused, False)
         await rig.stop()
 
     async def test_pause_stops_new_scenarios_and_resume_goes_on(self):
