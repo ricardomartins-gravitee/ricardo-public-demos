@@ -103,6 +103,8 @@ services:
       - ./seed/apim/applications:/seed/apim/applications:ro
       - ./seed/apim/subscriptions:/seed/apim/subscriptions:ro
       - ./seed/apim/settings.yaml:/seed/apim/settings.yaml:ro
+      - ./seed/apim/users.yaml:/seed/apim/users.yaml:ro # The built-in memory user api1, named by the APIs
+      - ./seed/apim/groups:/seed/apim/groups:ro # Creates the row for api1 before the APIs are imported
       - ./seed/aim/api-tools:/seed/aim/api-tools:ro
       - ./seed/aim/studios:/seed/aim/studios:ro
       - ./portal-seed:/seed/apim/portal:ro # Developer Portal content the seeder reads; kept beside seed/ because this Lab's contract does not list that folder
@@ -126,7 +128,7 @@ services:
       RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_TOKEN_SECRET: *token-secret # Secret of the Shared Services caller application
     labels:
       io.gravitee.name: Playground seed
-      io.gravitee.description: Creates the shared APIs, the subscriber controls, the tool endpoint, the developer portal and the short-lived caller
+      io.gravitee.description: Creates the service owner's row, the shared APIs, the subscriber controls, the tool endpoint, the developer portal and the short-lived caller
       io.gravitee.group: API Management
       io.gravitee.role: seed
     networks: [internal]

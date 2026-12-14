@@ -27,7 +27,7 @@ Revoke, renew, and expiration are separate operations:
 ## Prerequisites
 
 - A Lab with API Management 4.13 or later, and Docker.
-- The platform admin account, the built-in service owner `api1`, and the built-in Developer Portal user `user`.
+- The platform admin account, the built-in service owner `api1`, and the built-in Developer Portal user `user`. The seed creates the row for `api1`.
 - A license that includes the Gamma MCP studio modules.
 
 The Shared Services API image and Call Stage are published with this catalog and pulled at start. A pull that is refused builds that image here. MCPJam Inspector comes from the Gravitee public catalog. Plan about 6 minutes.
@@ -68,7 +68,7 @@ Follow `guide.md` beside the consoles. Each lesson links to the console it uses,
 Copy usernames, passwords, and keys from **Details → Accounts**. The values there follow the settings, so a password changed for this Lab stays out of the guide.
 
 - **Platform administrator.** Username `admin`, for the Gamma console.
-- **Service owner.** The platform's built-in user `api1`, for the Gamma console. The seed makes this account the owner of Shared Services API and Shared Services tools. This account approves and revokes Consumer App A's key.
+- **Service owner.** The platform's built-in user `api1`, for the Gamma console. The seed creates that user's row and makes this account the owner of Shared Services API and Shared Services tools. This account approves and revokes Consumer App A's key.
 - **Developer.** The platform's built-in user `user`, shown as Developer Portal: Developer.
 - **Audit agent.** The API key MCPJam sends to the tool endpoint. Shared Services gateway is the application Gravitee uses when a tool calls the API. Its key is not an account.
 - **AM Console.** Username `admin`. This is the Access Management password, separate from the API Management administrator.

@@ -4,7 +4,7 @@ Shared Services is closed until the service owner approves an application. That 
 
 The seed already published **Shared Services API**, **Shared Services API 2.0**, **Platform Notices API**, and **Shared Services tools** into the DEFAULT environment. You create **Consumer App A** during the pass.
 
-Three built-in users carry it. [Platform administrator](account:admin "Gamma console: Platform administrator") opens the platform. [Developer](account:user) requests access. [Service owner](account:api1) approves and revokes the key. Gravitee already has these users.
+Three built-in users carry it. [Platform administrator](account:admin "Gamma console: Platform administrator") opens the platform. [Developer](account:user) requests access. [Service owner](account:api1) approves and revokes the key. The seed creates the row for the service owner.
 
 The pass takes about 25 minutes, including putting the lab back.
 
