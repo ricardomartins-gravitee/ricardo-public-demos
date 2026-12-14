@@ -1,161 +1,142 @@
-# API Self-Service & Credential Lifecycle
+# Partner API Workbench
 
-Shared Services is closed until the service owner approves an application. That approval issues an API key, and the owner can stop the key. A caller that should not hold a key uses a token that lasts two minutes. The same subscriber controls then cover the next version of the catalog and a second API. An approved agent calls the catalog as tools.
+This is the API Self-Service Lifecycle playground. Shared Services stays closed until the service owner approves an application. That approval issues an API key. A second application is already approved. The same subscriber controls still cover version 2.0 and Platform Notices. The pass takes 20 minutes.
 
-The seed already published **Shared Services API**, **Shared Services API 2.0**, **Platform Notices API**, and **Shared Services tools** into the DEFAULT environment. You create **Consumer App A** during the pass.
+AI, MCP, agents, LLM proxies, Kafka, brokers, SSE, and webhooks are not part of this pass. They are not seeded, and the portal does not list them.
 
-Three built-in users carry it. [Platform administrator](account:admin "Gamma console: Platform administrator") opens the platform. [Developer](account:user) requests access. [Service owner](account:api1) approves and revokes the key. The seed creates the row for the service owner.
+The seed publishes **Shared Services API**, **Shared Services API 2.0**, **Platform Notices API**, **Service query**, and **Service identity** into DEFAULT. **Consumer App B** and **Probe caller** are already approved. You create **Consumer App A** during the pass.
 
-The pass takes about 25 minutes, including putting the lab back.
+[Platform administrator](account:admin "Gamma console: Platform administrator") opens the platform. [Developer](account:user) requests access. [Service owner](account:api1) approves and revokes. The seed creates the row for the service owner.
 
 ```mermaid
 flowchart LR
-  closed[Closed API] --> discover[Portal]
-  discover --> request[Request key]
-  request --> approve[Approve]
-  approve --> call[Call with key]
-  call --> revoke[Revoke key]
-  revoke --> token[Short-lived token]
-  token --> shared[Shared controls]
-  shared --> tools[Agent tools]
+  portal[Portal] --> approve[Approve App A]
+  approve --> get[GET service-001]
+  get --> post[POST denied]
+  post --> socket[WebSocket or GraphQL]
+  socket --> revoke[Revoke A]
+  revoke --> b[App B still works]
 ```
 
-## 1. Show the closed API
+## 1. Approve the REST call
 
-Open the [Gamma console](http://localhost:8086) and sign in as [admin](account:admin "Gamma console: Platform administrator") when the console asks.
+Minutes 0 to 4. Open the [Developer Portal](http://localhost:8085/next/) and sign in as [Developer](account:user).
 
-1. In the left navigation, open **APIs**.
-2. Open **Shared Services API**.
-3. Open **Plans**. Show the plan named **API Key**. Subscription validation is manual: a request waits until the service owner approves it, and the platform then issues the key.
-4. The gateway context path is `/shared-services`. Calls from this machine use `http://localhost:8082`.
+1. Open **Shared Services API**. Show `GET /v1/services/{id}` and the example for `service-001`.
+2. Create an application named exactly `Consumer App A`.
+3. Subscribe it to the **API Key** plan. Leave the key empty. The subscription stays pending.
 
-Open [Call Stage](http://localhost:8155). The calls are tabs. Choose one, then press **Call**.
+In the [Gamma console](http://localhost:8086), sign in as [Service owner](account:api1). Open **Shared Services API**, then **Consumers**. Accept Consumer App A and copy the key the platform generated.
 
-1. Choose **Backend** and press **Call**. The request goes straight to the API. The status is 200, and the list includes `service-001`.
-2. Choose **No key** and press **Call**. Gravitee answers and the API does not. The status is 401 or 403.
+Open [Call Stage](http://localhost:8155). Choose **With a key**, paste that key, and press **Call**. The status is 200 and the list includes `service-001`.
 
-## 2. Open the API in the portal
+## 2. Deny a POST at the gateway
 
-Open the [Developer Portal](http://localhost:8085/next/) and sign in as [Developer](account:user). Developer is the platform's built-in user `user`.
+Minutes 4 to 8. Stay on [Call Stage](http://localhost:8155) with Consumer App A's key still in the panel.
 
-1. Open the catalog.
-2. Open **Shared Services API**.
-3. Open its OpenAPI documentation. Show `GET /v1/services`, `GET /v1/services/{id}`, and `GET /v1/health`, including the example for `service-001`. Leave **Try it out** until the service owner has approved a key.
-4. Open **Access** and show **Request access**.
-5. Show the **API Key** plan on that API.
+1. Choose **POST with a key** and press **Call**. Gravitee answers. The API is not called. The status is 405, and the body does not contain `"source": "backend"`.
+2. Choose **Backend POST** and press **Call**. That request goes to port 8140 and skips the gateway. The status is 405 and the body is `{"detail":"Method Not Allowed","source":"backend"}`.
 
-This is the DEFAULT environment's Developer Portal. Another playground that publishes into it replaces this content.
+The rule is the shared policy group **Subscriber controls**: GET, HEAD, and OPTIONS only. The 60-a-minute and 5000-a-day limits on that group are unchanged.
 
-## 3. Create Consumer App A
+## 3. Query the service
 
-Consumer App A is not in the seed. Create it now, and name it exactly `Consumer App A`.
+Minutes 8 to 13. The WebSocket entrypoint on this gateway accepts no QoS the management API will import, so that call is blocked and not seeded. Use GraphQL for this window.
 
-1. In the portal, open **Applications**.
-2. Create an application and set its name to `Consumer App A`.
-3. Return to **Shared Services API** in the catalog.
-4. Subscribe that application to the **API Key** plan. Choose Consumer App A and the API Key plan.
+Copy **Consumer App B: Service query key** from **Details**. Post this body to `http://localhost:8082/service-query/graphql`:
 
-The subscription stays pending. Leave the key field empty: the platform generates the key when you approve.
+```json
+{"query":"{ service(id: \"service-001\") { id name } }"}
+```
 
-## 4. Approve the subscription
+Send header `X-Gravitee-Api-Key` with the query key. The data is `service-001` and `Reporting Service`, and no other field. The same post with no key is 401 or 403, and the query is not run. This proxy does not apply a policy per field.
 
-Sign out of the platform administrator. In the [Gamma console](http://localhost:8086), sign in as [Service owner](account:api1). Open **Shared Services API**.
+gRPC is not on this gateway. Use the GraphQL call when you need the second protocol.
 
-1. Open **Consumers**. A 4.13 console uses that label for the subscription list. The same list is where you look when a console labels it Subscriptions.
-2. Select the pending subscription for **Consumer App A**.
-3. Accept it.
-4. Open the subscription's API keys and copy the key the platform generated.
+## 4. Revoke App A and keep App B
 
-That key belongs to Consumer App A.
+Minutes 13 to 17. Stay signed in as [Service owner](account:api1). Open **Shared Services API**, **Consumers**, Consumer App A, and **Revoke** the key you called with. Do not revoke Consumer App B.
 
-Say this while the subscription is open. The service owner runs this API and is the person who approves a consumer. Another team owns its own API. This sign-in is refused that API. The platform administrator can open every API, and is not the person who approves Consumer App A.
+On [Call Stage](http://localhost:8155), **With a key** and App A's key is 401 or 403. Paste **Consumer App B: API key** and press **Call**. The status is 200 and the list includes `service-001`.
 
-## 5. Call with the approved key
+## 5. If a step fails
 
-Open [Call Stage](http://localhost:8155). **With a key** opens a panel for the key. **Slow draw** walks the path. Click a Gravitee box to read the log API Management kept for that call: the plan, the application, and the gateway's own reason. It appears a few seconds after the call.
+Minutes 17 to 20. Use this only when the pass stalls.
 
-1. Choose **No key** and press **Call**. The diagram stops at Gravitee. The status is 401 or 403.
-2. Choose **With a key**. Paste Consumer App A's key, then press **Call**. The status is 200. The response includes `X-Rate-Limit-Remaining`, `X-Quota-Remaining`, and `X-Shared-Services: accepted`. The list includes `service-001`.
-3. Return to the OpenAPI page in the [Developer Portal](http://localhost:8085/next/). Choose **Authorize**, select the API key, paste the same key, and confirm. Open `GET /v1/services`, choose **Try it out**, then **Execute**. The status is 200 and the list includes `service-001`. The browser calls the gateway, and the key travels in `X-Gravitee-Api-Key`.
+- The portal shows another demo. Re-seed this playground. It publishes into the DEFAULT portal.
+- POST contains `"source": "backend"`. That was port 8140. Call the gateway on port 8082.
+- gRPC, WebSocket, mTLS, an OTel trace, Gravitee Kubernetes Operator, and Terraform are blocked. Do not spend this window on them. The blocked list says why.
 
-## 6. Revoke that key
+## 6. Spend a disposable limit
 
-Stay signed in as [Service owner](account:api1). In the [Gamma console](http://localhost:8086), open **Shared Services API**, then **Consumers**, then Consumer App A's subscription. In its API keys, use **Revoke** on the key you just called with.
+On demand. **Probe rate** allows 2 calls a minute. **Probe quota** allows 2 calls a day. Neither plan uses **Subscriber controls**, so the shared 60-a-minute and 5000-a-day limits stay as they are.
 
-On [Call Stage](http://localhost:8155), choose **With a key** and press **Call** again. The gateway rejects it, with 401 or 403.
+Call `http://localhost:8082/shared-services/v1/services` with **Probe caller: rate key** three times. The third status is 429 from the rate limit. Wait one minute and the same key works again. Repeat with **Probe caller: quota key**. The third status is 429 from the quota. That counter lasts the day. Re-seed does not clear it.
 
-Open **Analytics** on the same API and filter by **Consumer App A**. The successful call and the rejected call are both traffic. Refresh once if the charts are still empty.
+## 7. Use a short-lived token
 
-Say what you did, and what you left alone:
+On demand. Open [Call Stage](http://localhost:8155) and choose **With a token**. The status is 200. Choose **Invalid token**. The gateway rejects `Bearer not-a-token`.
 
-- Revoke stops an existing key. Consumer App A's key no longer opens the API.
-- Renew issues another key. It is a separate operation. The previous key can remain valid until you revoke it or until it expires.
-- Expiration is the time a key stops being valid on its own. This demo leaves the keys without an expiry.
+The token from **With a token** lasts 120 seconds. Call with that same bearer after it expires. Access Management reports it inactive and the gateway rejects it. A new token is accepted.
 
-## 7. Call with a short-lived token
+## 8. Show a signed token
 
-The revoked key stays refused until someone issues another one. Shared Services API has a second plan for a caller that should not hold a key.
+On demand. **Service identity** is a separate API. Its plan checks an RS256 signature. It is not a plan on Shared Services API.
 
-Open the [AM Console](http://localhost:8081) and sign in with the AM Console account from **Details**. That password is the Access Management one.
+Sign a JWT with **Service identity: signing material** from **Details**. That value is base64 of a PKCS#1 key. Set `client_id` to `partner-b` and `sub` to `partner`. Consumer App B is already subscribed to this plan. Call `http://localhost:8082/service-identity/v1/services/service-001` with `Authorization: Bearer` and that token. The status is 200 and the id is `service-001`.
 
-1. Open the domain **Shared Services**.
-2. Open the application **Shared Services caller**.
-3. Show the access token lifetime. It is 120 seconds. The scope is `shared-services`.
+Sign again with any other key. The gateway rejects the token.
 
-Stay signed in as [Service owner](account:api1). In the [Gamma console](http://localhost:8086), open **APIs**, then **Shared Services API**.
+## 9. Read analytics and export the API
 
-1. Open **Resources**. **shared-services-am** is a Gravitee Access Management authorization server. The gateway asks that server whether the token is still valid.
-2. Open **Plans** and select **Access token**. The security is OAuth2. The plan requires the scope `shared-services`. **Shared Services caller** is subscribed to this plan.
+On demand. In the [Gamma console](http://localhost:8086), open **Shared Services API**, then **Analytics**. Filter by **Consumer App A** and by **Consumer App B**. A successful call and a rejected call are both there.
 
-Open [Call Stage](http://localhost:8155).
+On the gateway container, the technical API at `http://127.0.0.1:18082/_node/metrics/prometheus` serves Prometheus text. One series is `generic_events`.
 
-1. Choose **With a token** and press **Call**. The page asks Access Management for a token and sends it. The status is 200. The response includes `X-Shared-Services: accepted` and `service-001`.
-2. Say this. The API key stays valid until the service owner revokes it. This token lasts two minutes. After that, Access Management reports it inactive and the gateway refuses the same call. A new token is accepted. Both plans sit on this API, and both use the subscriber controls from the next lesson.
+Export **Shared Services API** from the console, or `GET /management/v2/environments/DEFAULT/apis/{apiId}/_export/definition`. The export has no API key and no signing material. The keys live on subscriptions, not in that file. The Access token plan's resource still contains the caller client secret, because the plan stores it.
 
-## 8. Show the shared controls
+## Out of scope
 
-The stamp and the rate and quota headers on the successful calls come from one shared policy group. Version 1.0 stays published. Version 2.0 is the next contract of the same catalog, published beside it. Gravitee keeps each version as its own API, with its own context path.
+AI, MCP, agents, LLM proxies, Kafka, brokers, SSE, and webhooks. This playground does not seed them and does not open MCPJam Inspector. A tool API left from an older seed is not part of this pass.
 
-1. In the [Gamma console](http://localhost:8086), open **Settings**, then **Gateway**, then **Shared policy groups**. Open **Subscriber controls**. A subscribed application may read only: GET, HEAD and OPTIONS. It may make 60 calls a minute and 5000 calls a day. Deploying a change here reaches every API that uses the group on the next call.
-2. Open **Shared Services API**. Its version is 1.0. Open **Policies**, the **API Key** plan, and the flow **Subscriber controls**. The request step is that group. The **Access token** plan uses the same group.
-3. Open **Shared Services API 2.0**. Its version is 2.0. The context path is `/shared-services-v2`. The plan uses the same group. A service in this version includes `channel`. `service-001` has channel `reports`.
-4. Open **Platform Notices API**. This is a different API. The context path is `/platform-notices`. The plan uses the same group. An accepted response carries `X-Platform-Notices: accepted`.
+## Blocked
 
-## 9. Call the API as tools
+- **WebSocket.** The installed entrypoint rejects `none`, `auto`, `at-most-once`, and `at-least-once`. A definition that does not import is not seeded, so it cannot block startup, and the call is not mocked on another entrypoint.
+- **gRPC.** This gateway image has no gRPC entrypoint, so `GetService` cannot be enforced at the gateway. It is not mocked.
+- **mTLS.** Port 8443 can request a client certificate. This seeder cannot subscribe a certificate to a plan, and the shared listener is left unchanged so other APIs stay as they are.
+- **OpenTelemetry.** The reporter plugin is installed. No collector endpoint is configured, and this playground does not set one on the shared gateway.
+- **Gravitee Kubernetes Operator.** `kubectl` has no cluster context.
+- **Terraform.** `terraform` is not installed, so there is no apply and no rollback.
 
-The seed published **Shared Services tools** at `http://localhost:8082/shared-services-tools/`. The agent speaks MCP to that address. Gravitee checks the agent, applies the policies, and calls Shared Services. The agent is not given the API address.
+## Checklist
 
-Stay signed in as [Service owner](account:api1). In the [Gamma console](http://localhost:8086), open **APIs**, then **Shared Services tools**.
-
-1. Open the tools. The endpoint grants **listServices** and **getService**. **getHealth** is on the API and is not a tool.
-2. Open **Policies** and show the flow named **Guardrails**. It applies to a tool call: 30 calls a minute, 500 calls a day, and a 32 KB request limit. An accepted tool call carries `X-Shared-Services: accepted`.
-3. Open the plan named **Agent**. It is an API key plan. **Audit agent** is subscribed to it. Copy the key from **Details**, under **Audit agent: API key**.
-
-Open [MCPJam Inspector](http://localhost:6274/#token=gravitee-lab-local-inspector). The link carries the key that signs your browser in. The first time, a dialog offers a server URL. Click **Set up later**.
-
-1. Open **Connect**, then **Add Server**.
-2. Name it `shared-services`. Leave the connection type on **HTTP**. Set the URL to `http://apim-gateway:8082/shared-services-tools/`.
-3. Open **Connection overrides** and add a header. The name is `X-Gravitee-Api-Key`. The value is the Audit agent key. Click **Add Server**.
-4. Under **Inspect**, open **Tools**. The list is listServices and getService. getHealth is not there.
-5. Open **listServices** and run it. The answer includes `service-001`. Gravitee called the API.
-
-That key is for the tool endpoint. It is not the key you revoked, and it is not the token.
+| Module | Status |
+|---|---|
+| Portal, approve App A, GET service-001 | Verified live |
+| POST denied by the gateway, distinct from the backend 405 | Verified live |
+| App B preapproved, revoke A, B still 200 | Verified live |
+| WebSocket get-status, bad key does not connect | Blocked |
+| GraphQL selected fields, missing key denied | Verified live |
+| Disposable rate limit and quota, base limits unchanged | Verified on demand |
+| Fresh token, invalid token, expired token | Verified on demand |
+| JWT accepted, bad signature rejected | Verified on demand |
+| Analytics for two consumers and a denial | Verified on demand |
+| One scraped gateway metric, `generic_events` | Verified on demand |
+| API export has no API keys or signing key; the access-token client secret stays in the plan | Verified on demand |
+| gRPC, WebSocket, mTLS, OTel, GKO, Terraform | Blocked |
+| AI, MCP, agents, LLM proxies, Kafka, brokers, SSE, webhooks | Out of scope |
 
 ## Start again
 
-1. In the [Gamma console](http://localhost:8086), open **Applications**, open **Consumer App A**, and close its subscription.
-2. Delete **Consumer App A**.
-3. Re-seed this playground in the Lab UI.
+1. In the [Gamma console](http://localhost:8086), close Consumer App A's subscription and delete the application.
+2. Re-seed this playground in the Lab UI.
 
-Re-seed republishes Shared Services API, Shared Services API 2.0, Platform Notices API, the subscriber controls, the Access token plan, the tool endpoint, and this demo's portal content into DEFAULT. Audit agent, Shared Services gateway, and Shared Services caller stay. The APIs stay. Consumer App A is absent.
+Re-seed republishes the REST APIs, Consumer App B, the probe plans, Service query, Service identity, the subscriber controls, and this portal. Consumer App A is absent. The shared limits stay 60 a minute and 5000 a day.
 
 ## If something does not work
 
 - **The API is missing.** Start the playground, or re-seed it. The seed is done when `api-self-service-lifecycle-seed` has exited successfully.
-- **The subscription stays pending.** The API Key plan waits for approval. Sign in as the service owner, open Shared Services API, then **Consumers**, and accept Consumer App A's subscription.
-- **A valid key returns 401 or 403.** Use the key from the subscription you accepted. A revoked Consumer App A key is supposed to be rejected.
-- **The portal shows a different demo.** This playground publishes into the DEFAULT Developer Portal. Re-seed this playground for Shared Services API. Seeding another playground into this same environment puts that playground's portal content in its place.
-- **The gateway has no API on `/shared-services`.** The seed publishes that context path. Re-seed, then call `http://localhost:8082/shared-services/v1/services`.
-- **The health tool is in the list.** Re-seed. The tool endpoint grants list and get only.
-- **MCPJam Inspector says Open MCPJam from your terminal.** Open it from [its link](http://localhost:6274/#token=gravitee-lab-local-inspector). The link carries the key that signs the browser in.
-- **The server does not connect.** The URL is `http://apim-gateway:8082/shared-services-tools/`, from inside the inspector, and the header is the Audit agent key. Without that header the endpoint rejects the session.
+- **The subscription stays pending.** Sign in as the service owner, open Shared Services API, then **Consumers**, and accept Consumer App A.
+- **A valid key returns 401 or 403.** Use the key from the subscription you accepted. A key you just accepted or revoked can take a few seconds to reach the gateway. A revoked Consumer App A key is supposed to be rejected. Consumer App B's key is a different key.
+- **The portal shows a different demo.** Re-seed this playground. Another playground that publishes into DEFAULT replaces this content.
+- **POST contains `"source": "backend"`.** Call `http://localhost:8082/shared-services/v1/services`, not port 8140.

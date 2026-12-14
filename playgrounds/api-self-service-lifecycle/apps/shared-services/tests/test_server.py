@@ -121,6 +121,28 @@ class SharedServicesApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["info"]["title"], "Shared Services API")
 
+    def test_post_is_refused_by_the_backend_itself(self):
+        response = self.client.post("/v1/services")
+        self.assertEqual(response.status_code, 405)
+        self.assertEqual(response.json(), {"detail": "Method Not Allowed", "source": "backend"})
+
+    def test_graphql_returns_only_the_selected_fields(self):
+        response = self.client.post(
+            "/graphql",
+            json={"query": '{ service(id: "service-001") { id name } }'},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"data": {"service": {"id": "service-001", "name": "Reporting Service"}}})
+        missing = self.client.post("/graphql", json={"query": '{ service(id: "missing") { id } }'})
+        self.assertEqual(missing.json()["data"]["service"], None)
+
+    def test_websocket_replies_with_service_001(self):
+        before = server.ws_accepts
+        with self.client.websocket_connect("/ws") as socket:
+            socket.send_text("get-status")
+            self.assertEqual(socket.receive_text(), "service-001")
+        self.assertEqual(server.ws_accepts, before + 1)
+
 
 if __name__ == "__main__":
     unittest.main()

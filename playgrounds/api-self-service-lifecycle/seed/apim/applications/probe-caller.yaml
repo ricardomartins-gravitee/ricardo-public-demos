@@ -1,0 +1,5 @@
+name: Probe caller
+description: Disposable application for the small rate and quota plans. It is not a partner key.
+settings:
+  app:
+    type: SIMPLE

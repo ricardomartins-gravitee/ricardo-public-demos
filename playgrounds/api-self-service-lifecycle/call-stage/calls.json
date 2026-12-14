@@ -26,6 +26,23 @@
       "keyHeader": "X-Gravitee-Api-Key"
     },
     {
+      "id": "post-with-key",
+      "panel": "Authorization",
+      "name": "POST with a key",
+      "method": "POST",
+      "url": "http://apim-gateway:8082/shared-services/v1/services",
+      "show": "http://localhost:8082/shared-services/v1/services",
+      "keyFrom": "input",
+      "keyHeader": "X-Gravitee-Api-Key"
+    },
+    {
+      "id": "backend-post",
+      "name": "Backend POST",
+      "method": "POST",
+      "url": "http://api-self-service-lifecycle-api:8000/v1/services",
+      "show": "http://localhost:8140/v1/services"
+    },
+    {
       "id": "with-token",
       "panel": "Access token",
       "name": "With a token",
@@ -39,6 +56,14 @@
         "clientSecret": "${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_TOKEN_SECRET}",
         "scope": "shared-services"
       }
+    },
+    {
+      "id": "bad-token",
+      "name": "Invalid token",
+      "method": "GET",
+      "url": "http://apim-gateway:8082/shared-services/v1/services",
+      "show": "http://localhost:8082/shared-services/v1/services",
+      "headers": {"Authorization": "Bearer not-a-token"}
     }
   ]
 }

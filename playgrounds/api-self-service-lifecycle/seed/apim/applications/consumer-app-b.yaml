@@ -1,0 +1,6 @@
+name: Consumer App B
+description: Second partner application. The seed approves it. Revoking Consumer App A leaves this key working.
+settings:
+  app:
+    type: SIMPLE
+    client_id: partner-b
