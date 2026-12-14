@@ -2,7 +2,7 @@
 
 This folder is still `api-self-service-lifecycle`. The working title of the pass is Partner API Workbench.
 
-Developer self-service for one shared REST API, then the same API as tools for an approved agent. The developer creates Consumer App A in the Developer Portal and requests an API key. The service owner approves it, and can revoke it. Consumer App B is already approved. The same API also accepts a token that lasts two minutes. A POST with a valid key is refused by the gateway. A GraphQL proxy sits beside the REST API. WebSocket is blocked on this gateway. After that, MCPJam Inspector calls the tool endpoint. LLM proxies, Kafka, brokers, SSE, and webhooks are out of scope and are not seeded.
+Developer self-service for one shared REST API, then the same API as tools for an approved agent. The developer creates Consumer App A in the Developer Portal and requests an API key. The service owner approves it, and can revoke it. Consumer App B is already approved. The same API also accepts a token that lasts two minutes. A POST with a valid key is refused by the gateway. A GraphQL proxy sits beside the REST API. Service status publishes a WebSocket entrypoint with QoS none. After that, MCPJam Inspector calls the tool endpoint. LLM proxies, Kafka, brokers, SSE, and webhooks are out of scope and are not seeded.
 
 The playground publishes into the platform DEFAULT environment and its Developer Portal. Before starting it, stop another playground that publishes into that same portal with **Delete what it created**.
 
@@ -26,7 +26,8 @@ Revoke, renew, and expiration are separate operations:
 - How a subscribed application is limited: reads only, 60 calls a minute, and 5000 calls a day. Those controls are one shared policy group. Shared Services API 1.0, Shared Services API 2.0, and Platform Notices API all use it. Version 1.0 stays published while 2.0 adds `channel`.
 - How a POST with the same key is refused by the gateway, and how that body differs from the backend's own 405.
 - How Consumer App B stays approved when Consumer App A's key is revoked.
-- How a GraphQL proxy returns only the selected fields of `service-001`, and how a missing key is refused without a per-field policy. WebSocket and gRPC are blocked on this gateway and are not seeded.
+- How a GraphQL proxy returns only the selected fields of `service-001`, and how a missing key is refused without a per-field policy.
+- How Service status opens a WebSocket with QoS none and returns `service-001`. gRPC is not seeded.
 - How disposable rate and quota plans deny a third call without changing the shared 60-a-minute and 5000-a-day limits.
 - How an approved agent calls the same API as tools, with a rate limit, a daily quota, a request size limit and a response stamp, and how a tool that was not granted is refused.
 

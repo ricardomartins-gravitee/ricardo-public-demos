@@ -42,7 +42,7 @@ The rule is the shared policy group **Subscriber controls**: GET, HEAD, and OPTI
 
 ## 3. Query the service
 
-Minutes 8 to 13. The WebSocket entrypoint on this gateway accepts no QoS the management API will import, so that call is blocked and not seeded. Use GraphQL for this window.
+Minutes 8 to 13. Use GraphQL for this window. The WebSocket is the next section.
 
 Open [Call Stage](http://localhost:8155). Choose **GraphQL query** and press **Call**. This is a GraphQL query, not another REST call. The page posts to `http://localhost:8082/service-query/graphql` with Consumer App B's query key in `X-Gravitee-Api-Key` and this body:
 
@@ -53,6 +53,12 @@ Open [Call Stage](http://localhost:8155). Choose **GraphQL query** and press **C
 The request on the diagram shows that query. The data is `service-001` and `Reporting Service`, and no other field. Choose **GraphQL, no key** and press **Call**. The status is 401 or 403, and the query is not run. This proxy does not apply a policy per field.
 
 gRPC is not on this gateway. Use the GraphQL call when you need the second protocol.
+
+## Open the WebSocket
+
+On [Call Stage](http://localhost:8155), choose **WebSocket** and press **Call**. The address is `ws://localhost:8082/service-status`, with no trailing slash. The status is 101 and the message is `service-001`.
+
+In the [Gamma console](http://localhost:8086), **Service status** has a **WebSocket** entrypoint. Its QoS is none. The plan is **Open**. No API key, and no application is subscribed. There is no Kafka, broker, SSE, or webhook.
 
 ## 4. Revoke App A and keep App B
 
@@ -66,7 +72,7 @@ Minutes 17 to 20. Use this only when the pass stalls.
 
 - The portal shows another demo. Re-seed this playground. It publishes into the DEFAULT portal.
 - POST contains `"source": "backend"`. That was port 8140. Call the gateway on port 8082.
-- gRPC, WebSocket, an OTel trace, Gravitee Kubernetes Operator, and Terraform are blocked. Do not spend this window on them. The blocked list says why. The client certificate plan is on Platform Notices. Do not subscribe an application to it.
+- gRPC, an OTel trace, Gravitee Kubernetes Operator, and Terraform are blocked. Do not spend this window on them. The blocked list says why. The WebSocket is **Service status**, opened from Call Stage. The client certificate plan is on Platform Notices. Do not subscribe an application to it.
 
 ## 6. Spend a disposable limit
 
@@ -128,7 +134,6 @@ LLM proxies, Kafka, brokers, SSE, and webhooks. This playground does not seed th
 
 ## Blocked
 
-- **WebSocket.** The installed entrypoint rejects `none`, `auto`, `at-most-once`, and `at-least-once`. A definition that does not import is not seeded, so it cannot block startup, and the call is not mocked on another entrypoint.
 - **gRPC.** This gateway image has no gRPC entrypoint, so `GetService` cannot be enforced at the gateway. It is not mocked.
 - **mTLS call.** Platform Notices API publishes the **Client certificate** plan. It requires a client certificate. No certificate is seeded, and no application is subscribed, so the pass does not subscribe to it or call through it. The seeder cannot attach a certificate to an application, and the shared listener is left unchanged.
 - **OpenTelemetry.** The reporter plugin is installed. No collector endpoint is configured, and this playground does not set one on the shared gateway.
@@ -142,7 +147,7 @@ LLM proxies, Kafka, brokers, SSE, and webhooks. This playground does not seed th
 | Portal, approve App A, GET service-001 | Verified live |
 | POST denied by the gateway, distinct from the backend 405 | Verified live |
 | App B preapproved, revoke A, B still 200 | Verified live |
-| WebSocket get-status, bad key does not connect | Blocked |
+| WebSocket on Service status, QoS none, message service-001 | Live on Call Stage |
 | GraphQL selected fields, missing key denied | Verified live |
 | Disposable rate limit and quota, base limits unchanged | Verified on demand |
 | Fresh token, invalid token, expired token | Verified on demand |
@@ -151,7 +156,7 @@ LLM proxies, Kafka, brokers, SSE, and webhooks. This playground does not seed th
 | One scraped gateway metric, `generic_events` | Verified on demand |
 | API export has no API keys or signing key; the access-token client secret stays in the plan | Verified on demand |
 | Client certificate plan on Platform Notices, no certificate and no subscription | Seeded, not called |
-| gRPC, WebSocket, OTel, GKO, Terraform | Blocked |
+| gRPC, OTel, GKO, Terraform | Blocked |
 | MCP studio, Shared Services tools, Audit agent | Seeded |
 | LLM proxies, Kafka, brokers, SSE, webhooks | Out of scope |
 

@@ -5,12 +5,15 @@ so the page is not an open proxy. A header value written ${NAME} is read from th
 A call with "keyFrom": "input" takes the key from the request body and does not store it.
 A call with "body" sends that document. A JSON object is sent as JSON. ${NAME} in a string is read from the environment.
 A call with "token" asks Access Management for a client-credentials token and sends it as Bearer. The secret stays here.
+A call with "websocket": true opens that socket and returns the first text message.
 """
 
 import base64
 import json
 import os
 import re
+import socket
+import struct
 import time
 import urllib.error
 import urllib.parse
@@ -97,6 +100,7 @@ def resolve_call(call, environ):
         "group": str(call.get("group") or ""),
         "panel": str(call.get("panel") or ""),
         "hint": str(call.get("hint") or ""),
+        "websocket": bool(call.get("websocket")),
         "missing": missing + header_gaps + token_gaps + body_gaps,
     }
 
@@ -320,10 +324,114 @@ def trace(body, response_headers):
     return {"participants": participants, "viaGravitee": via, "apiAnswered": answered or not via}
 
 
+def _read_until(sock, buffer, marker):
+    while marker not in buffer:
+        chunk = sock.recv(4096)
+        if not chunk:
+            break
+        buffer += chunk
+    return buffer
+
+
+def _fill(sock, buffer, size):
+    while len(buffer) < size:
+        chunk = sock.recv(4096)
+        if not chunk:
+            break
+        buffer += chunk
+    return buffer
+
+
+def _one_text(sock, buffer):
+    """The first text frame from the server. Close and ping frames are skipped."""
+    while True:
+        buffer = _fill(sock, buffer, 2)
+        if len(buffer) < 2:
+            return ""
+        opcode = buffer[0] & 0x0F
+        masked = buffer[1] & 0x80
+        length = buffer[1] & 0x7F
+        offset = 2
+        if length == 126:
+            buffer = _fill(sock, buffer, 4)
+            length = struct.unpack("!H", buffer[2:4])[0]
+            offset = 4
+        elif length == 127:
+            buffer = _fill(sock, buffer, 10)
+            length = struct.unpack("!Q", buffer[2:10])[0]
+            offset = 10
+        if masked:
+            offset += 4
+        buffer = _fill(sock, buffer, offset + length)
+        payload = buffer[offset:offset + length]
+        if masked:
+            mask = buffer[offset - 4:offset]
+            payload = bytes(byte ^ mask[i % 4] for i, byte in enumerate(payload))
+        if opcode == 1:
+            return payload.decode("utf-8", "replace")
+        if opcode == 8:
+            return ""
+        buffer = buffer[offset + length:]
+
+
+def websocket_call(call):
+    """Open the configured socket and return its first text message. The browser does not open it."""
+    parsed = urllib.parse.urlparse(call["url"])
+    if parsed.scheme != "ws" or not parsed.hostname:
+        return {"error": "This WebSocket call needs a ws URL"}
+    port = parsed.port or 80
+    path = parsed.path or "/"
+    if parsed.query:
+        path += "?" + parsed.query
+    key = base64.b64encode(os.urandom(16)).decode("ascii")
+    host = parsed.hostname if port == 80 else f"{parsed.hostname}:{port}"
+    request = (
+        f"GET {path} HTTP/1.1\r\n"
+        f"Host: {host}\r\n"
+        "Upgrade: websocket\r\n"
+        "Connection: Upgrade\r\n"
+        f"Sec-WebSocket-Key: {key}\r\n"
+        "Sec-WebSocket-Version: 13\r\n\r\n"
+    )
+    started = time.perf_counter()
+    sock = None
+    try:
+        sock = socket.create_connection((parsed.hostname, port), timeout=5)
+        sock.settimeout(5)
+        sock.sendall(request.encode("ascii"))
+        data = _read_until(sock, b"", b"\r\n\r\n")
+        head, rest = data.split(b"\r\n\r\n", 1)
+        status_line = head.decode("iso-8859-1", "replace").split("\r\n", 1)[0]
+        status = int(status_line.split()[1])
+        response_headers = {}
+        for line in head.decode("iso-8859-1", "replace").split("\r\n")[1:]:
+            if ":" in line:
+                name, value = line.split(":", 1)
+                response_headers[name.strip()] = value.strip()
+        body = _one_text(sock, rest) if status == 101 else ""
+    except (OSError, TimeoutError, ValueError, IndexError) as error:
+        return {"error": str(error)}
+    finally:
+        if sock is not None:
+            sock.close()
+    elapsed = int((time.perf_counter() - started) * 1000)
+    return {
+        "status": status,
+        "elapsed": elapsed,
+        "body": body,
+        "truncated": False,
+        "request": {"method": "WS", "url": call["show"], "headers": {}, "body": ""},
+        "responseHeaders": mask(response_headers),
+        "trace": trace(body, response_headers),
+    }
+
+
 def perform(call, key):
     """Send one configured call. The key is added only when the file asks the page for it."""
     if call["missing"]:
         return {"error": "Missing setting: " + ", ".join(call["missing"])}
+    if call.get("websocket"):
+        return websocket_call(call)
     headers = dict(call["headers"])
     if call["keyFrom"] == "input":
         if not key:

@@ -89,6 +89,16 @@
       "url": "http://apim-gateway:8082/shared-services/v1/services",
       "show": "http://localhost:8082/shared-services/v1/services",
       "headers": {"Authorization": "Bearer not-a-token"}
+    },
+    {
+      "id": "websocket",
+      "panel": "WebSocket",
+      "name": "WebSocket",
+      "hint": "Opens ws://localhost:8082/service-status. The entrypoint QoS is none. The server sends one message, service-001. No API key.",
+      "method": "WS",
+      "websocket": true,
+      "url": "ws://apim-gateway:8082/service-status",
+      "show": "ws://localhost:8082/service-status"
     }
   ]
 }
