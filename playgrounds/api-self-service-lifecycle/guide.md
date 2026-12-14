@@ -66,7 +66,7 @@ Minutes 17 to 20. Use this only when the pass stalls.
 
 - The portal shows another demo. Re-seed this playground. It publishes into the DEFAULT portal.
 - POST contains `"source": "backend"`. That was port 8140. Call the gateway on port 8082.
-- gRPC, WebSocket, mTLS, an OTel trace, Gravitee Kubernetes Operator, and Terraform are blocked. Do not spend this window on them. The blocked list says why.
+- gRPC, WebSocket, an OTel trace, Gravitee Kubernetes Operator, and Terraform are blocked. Do not spend this window on them. The blocked list says why. The client certificate plan is on Platform Notices. Do not subscribe an application to it.
 
 ## 6. Spend a disposable limit
 
@@ -116,6 +116,12 @@ Open [MCPJam Inspector](http://localhost:6274/#token=gravitee-lab-local-inspecto
 
 That key is for the tool endpoint. It is not the key you revoked, and it is not the token.
 
+## 11. Show the client certificate plan
+
+On demand. Open the [Gamma console](http://localhost:8086) and sign in as [Service owner](account:api1). Open **APIs**, then **Platform Notices API**, then **Plans**.
+
+**Client certificate** is published beside **API Key**. It requires a client certificate on the application. The seed registers no certificate and subscribes no application to this plan, so a subscription to it is not part of the pass. The API Key plan on this API is unchanged. The plans on Shared Services API are unchanged.
+
 ## Out of scope
 
 LLM proxies, Kafka, brokers, SSE, and webhooks. This playground does not seed them. The MCP studio and the agent tools are seeded.
@@ -124,7 +130,7 @@ LLM proxies, Kafka, brokers, SSE, and webhooks. This playground does not seed th
 
 - **WebSocket.** The installed entrypoint rejects `none`, `auto`, `at-most-once`, and `at-least-once`. A definition that does not import is not seeded, so it cannot block startup, and the call is not mocked on another entrypoint.
 - **gRPC.** This gateway image has no gRPC entrypoint, so `GetService` cannot be enforced at the gateway. It is not mocked.
-- **mTLS.** Port 8443 can request a client certificate. This seeder cannot subscribe a certificate to a plan, and the shared listener is left unchanged so other APIs stay as they are.
+- **mTLS call.** Platform Notices API publishes the **Client certificate** plan. It requires a client certificate. No certificate is seeded, and no application is subscribed, so the pass does not subscribe to it or call through it. The seeder cannot attach a certificate to an application, and the shared listener is left unchanged.
 - **OpenTelemetry.** The reporter plugin is installed. No collector endpoint is configured, and this playground does not set one on the shared gateway.
 - **Gravitee Kubernetes Operator.** `kubectl` has no cluster context.
 - **Terraform.** `terraform` is not installed, so there is no apply and no rollback.
@@ -144,7 +150,8 @@ LLM proxies, Kafka, brokers, SSE, and webhooks. This playground does not seed th
 | Analytics for two consumers and a denial | Verified on demand |
 | One scraped gateway metric, `generic_events` | Verified on demand |
 | API export has no API keys or signing key; the access-token client secret stays in the plan | Verified on demand |
-| gRPC, WebSocket, mTLS, OTel, GKO, Terraform | Blocked |
+| Client certificate plan on Platform Notices, no certificate and no subscription | Seeded, not called |
+| gRPC, WebSocket, OTel, GKO, Terraform | Blocked |
 | MCP studio, Shared Services tools, Audit agent | Seeded |
 | LLM proxies, Kafka, brokers, SSE, webhooks | Out of scope |
 

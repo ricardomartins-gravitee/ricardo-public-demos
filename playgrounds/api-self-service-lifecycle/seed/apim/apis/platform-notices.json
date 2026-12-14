@@ -162,6 +162,27 @@
         "type": "API_KEY",
         "configuration": {}
       }
+    },
+    {
+      "definitionVersion": "V4",
+      "name": "Client certificate",
+      "description": "Requires a client certificate registered on the application. The seed registers none and subscribes no application.",
+      "mode": "STANDARD",
+      "type": "API",
+      "status": "PUBLISHED",
+      "validation": "MANUAL",
+      "order": 2,
+      "tags": [],
+      "characteristics": [
+        "Client certificate"
+      ],
+      "excludedGroups": [],
+      "commentRequired": false,
+      "flows": [],
+      "security": {
+        "type": "MTLS",
+        "configuration": {}
+      }
     }
   ]
 }
