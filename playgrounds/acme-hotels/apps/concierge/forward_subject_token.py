@@ -24,7 +24,7 @@ def mark(speaker, text):
 
 
 def confirmation_of(tool_messages):
-    """The desk's own line for a booking, a date change, a cancellation or tonight, when the tool result is one.
+    """The desk's own line for a booking, a date change, a cancellation, tonight, or a refused list, when the tool result is one.
 
     The concierge's model would otherwise rewrite that line. The chat keeps the desk's sentence.
     """
@@ -32,7 +32,7 @@ def confirmation_of(tool_messages):
         if not isinstance(message, dict) or message.get("role") != "tool":
             continue
         text = _tool_text(message.get("content"))
-        if text.startswith(("Booked:", "Changed:", "Cancelled ", "Tonight:", "Sign in to ", "No booking ", "No stay ", "Book a room there first.", "A guest cannot ")):
+        if text.startswith(("Booked:", "Changed:", "Cancelled ", "Tonight:", "Sign in to ", "No booking ", "No stay ", "Book a room there first.", "A guest cannot ", "You don't have permission")):
             return text
     return None
 

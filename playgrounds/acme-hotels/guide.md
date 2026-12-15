@@ -93,7 +93,7 @@ An agent should act for a person, and only on what that person may see.
 ### Try
 
 - Send **Show me my bookings.** without signing in.
-- The concierge asks the booking desk. The desk calls `listBookings` and gets *Access denied*: bookings need an identity.
+- The concierge asks the booking desk. The chat says: You don't have permission. Sign in to see your bookings.
 - Click **Sign In**, at the top right of the website, and sign in as `john.doe@gravitee.io`. The sign-in page has a button for each guest. It fills the email and the password. The password is also in the **Details** tab of this page, with a copy button. Give your consent.
 - Send **Show me my bookings.** again.
 
@@ -132,7 +132,7 @@ sequenceDiagram
 
 Run the two sends in **Try** first. When someone asks where that token work happens, open the screens below in this order. Two lists use the word *agent*. **Catalog**, **Agents** is the card of a running agent: its name, its address and its skills. On 4.14 each card also links the OAuth client under **Agent Identity**. **Agent Identity** is that client: the AM application the agent presents.
 
-- The website is the result. Unsigned, the answer is access denied. Signed in as John, the answer is 2 bookings of 3. **Sign In** uses the browser application **ACME Hotels website**.
+- The website is the result. Unsigned, the chat says you don't have permission and to sign in. Signed in as John, the answer is 2 bookings of 3. **Sign In** uses the browser application **ACME Hotels website**.
 - The **AI Agent Inspector**, on the left of the website, shows the handoff. The concierge calls the booking desk, and the desk calls `listBookings`. The concierge forwarded John's token. The exchange is the desk's call to Access Management.
 - In the **Gamma Console** tab, open **Agent Identity**. The page follows the Access Management domain `acme-hotels`. The counters read **Hosted delegated** 3, **User-embedded** 0 and **Autonomous** 0. **New agent** offers three personas. **Desktop Productivity Agent** is a public client: the person is present, the client has no secret, and PKCE is required. **Hosted Agent** is a confidential client a server runs for a signed-in person. **Workload Agent** acts on its own, with no browser. This playground registers the three hosted agents.
 - Open **Concierge**. **Overview** shows persona **Hosted Agent**, OAuth client **Confidential**, and client id `acme-hotels-concierge`. **Identity Provider** is **Default Identity Provider**, the store the domain signs guests in with. **Credentials** is empty: that page is a key set or a SPIFFE id, and a hosted agent signs in with the client secret Access Management holds. **Booking desk** and **Loyalty desk** show the same persona. Their client ids are `acme-hotels-booking-desk` and `acme-hotels-loyalty-desk`.

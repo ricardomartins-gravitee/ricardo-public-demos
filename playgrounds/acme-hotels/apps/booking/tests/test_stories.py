@@ -131,6 +131,27 @@ class Stories(unittest.TestCase):
         self.assertEqual(stories.answer(BOOK, None, opener), "Sign in to book a room.")
         self.assertEqual(stories.answer(CHANGE, None, opener), "Sign in to change a booking.")
         self.assertEqual(stories.answer(CANCEL, None, opener), "Sign in to cancel a booking.")
+        self.assertEqual(stories.answer("Show me my bookings.", None, opener), stories.NO_PERMISSION)
+        self.assertEqual(stories.answer("Show my bookings for Paris.", None, opener), stories.NO_PERMISSION)
+
+    def test_a_booking_list_without_permission_asks_the_guest_to_sign_in(self):
+        def opener(request, timeout):
+            raise AssertionError("unsigned")
+
+        desk = "header." + urlsafe_b64encode(json.dumps({"sub": "desk"}).encode()).decode().rstrip("=") + ".sig"
+        self.assertIsNone(stories.guest_of(desk))
+        self.assertEqual(stories.answer("Show me my bookings.", desk, opener), stories.NO_PERMISSION)
+        seen = {}
+        text = stories.answer("Show me my bookings.", token_for("john.doe@gravitee.io"),
+                              opener_for(403, {"message": "Access denied"}, seen), hotels_url="http://gateway/hotels")
+        self.assertEqual(text, stories.NO_PERMISSION)
+        self.assertEqual(seen["method"], "GET")
+        self.assertEqual(seen["url"], "http://gateway/hotels/bookings")
+        self.assertNotIn("try again", text.lower())
+        self.assertNotIn("at this moment", text.lower())
+        allowed = stories.answer("Show my bookings for Paris.", token_for("john.doe@gravitee.io"),
+                                 opener_for(200, [{"id": "BK-0001"}], {}), hotels_url="http://gateway/hotels")
+        self.assertIsNone(allowed)
 
     def test_a_refused_token_is_the_sign_in_line(self):
         text = stories.answer(BOOK, token_for("john.doe@gravitee.io"),
@@ -177,6 +198,7 @@ class Stories(unittest.TestCase):
         self.assertIn(CANCEL, GUIDE)
         self.assertIn("Who is in which room tonight?", GUIDE)
         self.assertIn("A guest cannot see who is in tonight.", GUIDE)
+        self.assertIn(stories.NO_PERMISSION, GUIDE)
         self.assertIn(BOOKED, GUIDE)
         self.assertIn(CHANGED, GUIDE)
         self.assertIn(CANCELLED, GUIDE)
