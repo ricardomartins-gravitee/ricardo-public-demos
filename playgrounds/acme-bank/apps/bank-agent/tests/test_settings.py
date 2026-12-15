@@ -11,7 +11,7 @@ GATEWAY_ENV = {
     "AGENT_CLIENT_ID": "ace-agent", "AGENT_CLIENT_SECRET": "ace-agent", "DELEGATION": "on",
     "PUBLIC_URL": "http://localhost:8082/acme-bank/ace/", "HTTP_PORT": "8000",
 }
-DIRECT_ENV = {"LLM_URL": "http://host.docker.internal:11434/v1", "LLM_MODEL": "qwen3:1.7b",
+DIRECT_ENV = {"LLM_URL": "http://host.docker.internal:9931/v1", "LLM_MODEL": "qwen3:1.7b",
               "MCP_URL": "http://bank-mcp:8000/", "DELEGATION": "off"}
 
 

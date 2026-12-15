@@ -13,10 +13,10 @@ test('an app that cannot be reached is said in plain English, and the container 
   assert.match(DOWN_HINT, /container/);
 });
 
-test('a call that gave up is told as a wait that ended, and Ollama stays in the hint', () => {
+test('a call that gave up is told as a wait that ended, and llama.cpp stays in the hint', () => {
   const found = failure(response(0, 'No answer after 150 s', { timedOut: true }));
   assert.deepEqual(found, { text: 'No answer came in time. Try again in a minute.', hint: SLOW_HINT });
-  assert.match(SLOW_HINT, /Ollama/);
+  assert.match(SLOW_HINT, /llama\.cpp/);
 });
 
 test('a call the person stopped is told so, with nothing to look at', () => {

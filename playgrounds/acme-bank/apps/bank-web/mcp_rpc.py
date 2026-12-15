@@ -35,12 +35,14 @@ def _json_rpc_body(response: httpx.Response) -> Any:
     return json_body(response)
 
 
-async def call(http: httpx.AsyncClient, url: str, method: str, params: dict, token: str | None = None) -> McpReply:
+async def call(http: httpx.AsyncClient, url: str, method: str, params: dict, token: str | None = None,
+               timeout: httpx.Timeout | None = None) -> McpReply:
     headers = {**HEADERS, **({"Authorization": f"Bearer {token}"} if token else {})}
     started = time.monotonic()
     try:
         message = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
-        response = await http.post(url, headers=headers, json=message)
+        # A transfer waits for a person: that one call is given a longer read than the client's own
+        response = await http.post(url, headers=headers, json=message, **({} if timeout is None else {"timeout": timeout}))
     except httpx.HTTPError as e:
         raise UpstreamError("The bank's tools are not answering") from e
     return McpReply(response.status_code, _json_rpc_body(response), elapsed_ms(started),

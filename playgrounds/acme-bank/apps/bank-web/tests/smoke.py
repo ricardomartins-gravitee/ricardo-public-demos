@@ -263,7 +263,7 @@ def walk_the_guard() -> None:
 if __name__ == "__main__":
     with browser() as page:
         people = page.get("/api/personas").json()
-    check([p["id"] for p in people] == ["alice", "bob", "tina"], "the three users")
+    check([p["id"] for p in people] == ["alice", "bob", "tina", "sam"], "the four users")
     people_by_id.update({p["id"]: p for p in people})
     for person in people:
         walk_a_user(person)

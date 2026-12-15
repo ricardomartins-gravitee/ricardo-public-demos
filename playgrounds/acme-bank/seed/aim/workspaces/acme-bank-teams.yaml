@@ -22,7 +22,7 @@ budgets:                              # the workspace starts with the first one
 components:
   - name: ACME Bank Ollama
     provider: OPEN_AI_COMPATIBLE
-    target: ${OLLAMA_URL}/v1
+    target: ${OLLAMA_URL}/v1                       # llama.cpp; the seed appends /v1
     prefixPolicy: NO_PREFIX
     models:
       - {name: "qwen3:1.7b", aliases: [smart], inputPrice: 50, outputPrice: 50}

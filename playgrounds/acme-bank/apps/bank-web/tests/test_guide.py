@@ -62,9 +62,9 @@ class TheGuide(unittest.TestCase):
         """Behind the answer names each hop from one table (`hops.TITLES`): a bold phrase of the guide that reads like a hop is one of those titles."""
         def pattern(template: str) -> re.Pattern:
             parts = re.split(r"(\{\w+\})", template)
-            return re.compile("^" + "".join((rf"(Alice|Bob|Tina|{hops.NOBODY})" if part == "{person}" else r"[a-z_]+" if part == "{name}" else r"[A-Z][A-Za-z ]+" if part == "{team}"
+            return re.compile("^" + "".join((rf"(Alice|Bob|Tina|Sam|{hops.NOBODY})" if part == "{person}" else r"[a-z_]+" if part == "{name}" else r"[A-Z][A-Za-z ]+" if part == "{team}"
                                              else re.escape(part)) for part in parts) + "$")
         titles = [pattern(template) for template in hops.TITLES.values()]
         for phrase in quoted(self.guide):
-            if re.match(rf"(Alice|Bob|Tina|{hops.NOBODY}|Ace|A developer|Hackathon sandbox) (asked|called|got a token|could not finish)\b", phrase):
+            if re.match(rf"(Alice|Bob|Tina|Sam|{hops.NOBODY}|Ace|A developer|Hackathon sandbox) (asked|called|got a token|could not finish)\b", phrase):
                 self.assertTrue(any(title.match(phrase) for title in titles), f"the guide names a hop '{phrase}': no title of the app reads like it")

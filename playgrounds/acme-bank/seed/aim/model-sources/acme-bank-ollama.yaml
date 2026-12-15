@@ -1,6 +1,6 @@
-# Local Ollama as a custom OpenAI-compatible model source (AI Models > Add models).
+# Local llama.cpp as a custom OpenAI-compatible model source (AI Models > Add models).
 name: ACME Bank Ollama
 kind: custom
-baseUrl: ${OLLAMA_URL}/v1
+baseUrl: ${OLLAMA_URL}/v1          # OLLAMA_URL has no /v1: llama.cpp on port 9931
 format: OPEN_AI_COMPATIBLE
 auth: {type: NONE}

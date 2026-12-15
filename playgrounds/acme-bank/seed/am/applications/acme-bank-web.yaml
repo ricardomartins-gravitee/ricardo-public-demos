@@ -1,7 +1,7 @@
 # The web app signs the persona in with the authorization code flow and PKCE: Access Management's own login page opens in a
 # popup, and the app's server exchanges the code, with its secret and the verifier. The password grant is not given to it
 name: "ACME Bank web"
-description: "ACME Bank web app: signs Alice, Bob and Tina in at Access Management's login page"
+description: "ACME Bank web app: signs Alice, Bob, Tina and Sam in at Access Management's login page"
 type: "WEB"
 
 clientId: "acme-bank-web"

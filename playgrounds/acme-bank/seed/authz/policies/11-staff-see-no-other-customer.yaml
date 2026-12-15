@@ -1,0 +1,9 @@
+# Staff are not tellers. A teller may read any customer's accounts. Staff may not, and the forbid names itself in
+# Decisions, where a missing permit would only say that no policy applied. The flow Staff accounts on the MCP proxy
+# asks this on every seed. Lesson 4's step can stay off.
+name: Staff see no other customer account
+status: DEPLOYED
+policy: |
+  @id("Staff see no other customer account")
+  forbid (principal, action in [Action::"<server>.list_accounts", Action::"<server>.get_balance", Action::"<server>.list_transactions"], resource in MCPServer::"<server>")
+    when { principal.role == "staff" };

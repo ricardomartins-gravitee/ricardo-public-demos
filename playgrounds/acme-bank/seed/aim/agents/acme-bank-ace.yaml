@@ -1,8 +1,14 @@
 # Ace, registered from its agent card. The seed reads the card: the platform reads one only from a public address.
 # Its identity is the Access Management client ace-agent. The studio resolves that identity.
+# access is what the agent's ACCESS pages list: the model, the tools and the A2A proxy. Stop agent pauses
+# these subscriptions, and the next call with Ace's key is refused.
 entityId: acme-bank-ace
 source: ACME Bank                        # names the environment's source of hand-made items, if the seed has to make it
 url: ${BANK_AGENT_URL}                   # where the card is, at /.well-known/agent-card.json
 identity:
   provider: ACME Bank Access Management
   clientId: ace-agent
+access:
+  - {api: ACME Bank LLM, plan: Ace agent, apiKey: "${ACE_LLM_API_KEY}"}   # Models: the key Ace sends to the LLM proxy
+  - {mcpProxy: ACME Bank MCP, plan: Bank users}                           # Tools: the MCP proxy Ace calls for the user
+  - {api: Ace, plan: Bank users}                                          # Agents: the A2A proxy, on the plan the bank calls
