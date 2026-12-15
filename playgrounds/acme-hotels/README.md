@@ -12,7 +12,7 @@ Start Gravitee public's ACME Hotels or this playground, and turn the other off f
 |---|---|
 | An Enterprise license | It must include the AI features of API Management (the LLM, A2A and MCP tool server proxies, semantic caching, PII filtering and the AI models), Gamma Agent Management (the module, the MCP studio and the MCP tools endpoint), Gamma Authorization Management (the module, the policy engine and its AuthZEN endpoint), and the TCP reporter of the AI Agent Inspector. Add it from the **CE** chip of the Lab UI's Containers page. To get one, see [What needs a license](https://github.com/gravitee-io-labs/gravitee-lab/blob/main/docs/installation.md#what-needs-a-license). |
 | API Management and Access Management 4.14 or later | Agent identity, studio human approval and approval rules need 4.14. The playground's page checks the versions before you start. |
-| Ollama on your machine, with `gemma4:12b` | See [Start it](#start-it). ACME Hotels on Windows is untested; the Ollama setup for it is not verified. |
+| llama.cpp on your machine, alias `gemma4:12b`, port 9931 | See [Start it](#start-it). ACME Hotels on Windows is untested; the llama.cpp setup for it is not verified. |
 | Internet access | The first start builds the apps from GitHub, with their packages from PyPI, and downloads the plugin `gravitee-policy-interrupt` from download.gravitee.io. The gateway downloads its AI models (129 MB) from huggingface.co the first time it deploys the LLM proxy. Without that access the seed, a one-time job that creates the playground's sample APIs and guest, ends with a timeout. |
 | 10 GB of memory for Docker | |
 
@@ -20,13 +20,9 @@ The Lab UI checks the license features before you start: those in the `requires`
 
 ## Start it
 
-1. Install Ollama from [ollama.com/download](https://ollama.com/download), then pull the model:
+1. Run llama.cpp (`llama-server`) on port 9931 with the model alias `gemma4:12b`.
 
-   ```bash
-   ollama pull gemma4:12b
-   ```
-
-   The containers must be able to reach Ollama. On Linux and WSL 2 it listens on `127.0.0.1` only by default, which they cannot reach: [Troubleshooting](https://github.com/gravitee-io-labs/gravitee-lab/blob/main/docs/troubleshooting.md#ollama-is-not-reachable-from-the-containers) has the steps. If Ollama runs somewhere else, set `OLLAMA_URL`.
+   Bind the server so containers can reach it. A server on `127.0.0.1` only is invisible to containers. If llama.cpp runs somewhere else, set `OLLAMA_URL` (no `/v1`; the seed appends `/v1`). The seed writes that URL into the LLM proxy in API Management. An already-seeded lab needs a reseed of the LLM proxy to pick up the new URL.
 
 2. Run `make ui`, open **Playgrounds** > **🏨 ACME Hotels**, and fix the warnings under **Before you start**.
 3. Click **Start**. The first start takes about 12 minutes after the images are pulled: it builds the apps, installs the `gravitee-policy-interrupt` plugin, starts the platform, the local AWS account and the add-ons the playground brings, and runs the seed. When the start ends, the page shows the guide next to the APIM Console and Gamma.
@@ -46,6 +42,7 @@ Every port binds `127.0.0.1`. The agent's card is behind the gateway's A2A proxy
 | Port | Console | Login |
 |---|---|---|
 | 8084 | APIM Console, http://localhost:8084 | `admin` / `admin` |
+| 8085 | Developer Portal, http://localhost:8085. The new portal is http://localhost:8085/next | `admin` / `admin` |
 | 8086 | Gamma, http://localhost:8086 | `admin` / `admin` |
 | 8081 | Access Management console, http://localhost:8081 | `admin` / `adminadmin` |
 
@@ -85,7 +82,7 @@ Set them from the key button of the playground in the Lab UI. Compose reads a se
 | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_PROTECTIONS` | `off` | `off`: desks run. `on`: Re-seed pauses the booking desk's subscription to the hotels API (lesson 12) |
 | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_APIM_PASSWORD` | `admin` | Password of user `admin` in API Management, which the seed signs in with. Set it if you changed that password in the console |
 | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_AM_PASSWORD` | `adminadmin` | Password of user `admin` in Access Management, which the seed signs in with. Set it if you changed that password in the console |
-| `OLLAMA_URL` | `http://host.docker.internal:11434` | Where Ollama listens, as the containers reach it |
+| `OLLAMA_URL` | `http://host.docker.internal:9931` | Where llama.cpp listens, as the containers reach it. No `/v1`: the seed appends it |
 | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_GEMINI_API_KEY` | empty | Optional Google AI Studio key. Empty skips the Gemini provider. The LLM proxy keeps a placeholder until this is set |
 | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_OPENAI_API_KEY` | empty | Optional OpenAI key. Empty skips the OpenAI provider |
 | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_ANTHROPIC_API_KEY` | empty | Optional Anthropic key. Empty skips the Anthropic provider |
@@ -93,7 +90,7 @@ Set them from the key button of the playground in the Lab UI. Compose reads a se
 | `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_AWS_SECRET_ACCESS_KEY` | `test` | Secret key of the local AWS account |
 | `MINISTACK_VERSION` | `full` | Tag of the MiniStack image that simulates the AWS account |
 
-The playground's own settings start with `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_`. `OLLAMA_URL` names Ollama on this machine and keeps that name. The optional Gemini key is `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_GEMINI_API_KEY`.
+The playground's own settings start with `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_`. `OLLAMA_URL` is llama.cpp on this machine (port 9931, alias `gemma4:12b`) and keeps that name. The optional Gemini key is `RICARDO_PUBLIC_DEMOS_ACME_HOTELS_PLUS_GEMINI_API_KEY`.
 
 The demo secrets and passwords are settings too: they are in [Logins and secrets](#logins-and-secrets).
 
@@ -128,7 +125,7 @@ The lessons can be done again as they are: the cache forgets an entry after a mi
 
 ## What stays after a removal
 
-**Stop** with **Delete what it created** removes what the seed created in Gravitee: the APIs and the application of API Management, the Agent Management catalog of this playground, the authorization entities and policy, and the domain `acme-hotels` of Access Management, with its guest, its applications and its MCP server. A few things stay:
+**Stop** with **Delete what it created** removes what the seed created in Gravitee: the APIs and the application of API Management, the developer portal of this playground, the Agent Management catalog of this playground, the authorization entities and policy, and the domain `acme-hotels` of Access Management, with its guest, its applications and its MCP server. A few things stay:
 
 - the gateway's models volume, `data-acme-hotels-plus-gateway-models`, so that the next start does not download the AI models again
 - the history of the calls in Elasticsearch, and the cache and the counters in Redis

@@ -1,0 +1,10 @@
+# ACME Hotels API keeps its OpenAPI page on the API export. A second page of that name stops the seed.
+hrid: acme-hotels-catalog
+apis:
+  - {apiHrid: DEFAULT-acme-hotels-api, location: Catalog, order: 0, visibility: PUBLIC}
+  - {apiHrid: DEFAULT-acme-hotels-api-mcp-server, location: Catalog, order: 1, visibility: PUBLIC}
+  - {apiHrid: DEFAULT-acme-hotels-authorization, location: Catalog, order: 2, visibility: PUBLIC}
+  - {apiHrid: DEFAULT-acme-hotels-llms, location: Catalog, order: 3, visibility: PUBLIC}
+  - {apiHrid: DEFAULT-booking-desk-agent, location: Catalog, order: 4, visibility: PUBLIC}
+  - {apiHrid: DEFAULT-hotel-ai-agent, location: Catalog, order: 5, visibility: PUBLIC}
+  - {apiHrid: DEFAULT-loyalty-desk-agent, location: Catalog, order: 6, visibility: PUBLIC}

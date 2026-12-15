@@ -27,7 +27,11 @@ class SubjectToken(unittest.TestCase):
         self.assertEqual(forward.confirmation_of([{"role": "tool", "content": payload}]), line)
         refused = "A guest cannot see who is in tonight."
         self.assertEqual(forward.confirmation_of([{"role": "tool", "content": refused}]), refused)
+        denied = "You don't have permission. Sign in to see your bookings."
+        self.assertEqual(forward.confirmation_of([{"role": "tool", "content": denied}]), denied)
         self.assertIsNone(forward.confirmation_of([{"role": "tool", "content": "Two hotels in Paris."}]))
+        temporary = "I'm sorry, I'm unable to access your bookings at this moment."
+        self.assertIsNone(forward.confirmation_of([{"role": "tool", "content": temporary}]))
 
     def test_a_missing_or_other_header_is_none(self):
         self.assertIsNone(forward.subject_token(None))

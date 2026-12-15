@@ -1,9 +1,11 @@
 """The stay stories the guide walks through, answered before the booking desk's model.
 
 The guest books a room, changes those dates, and cancels, and the desk
-reads who is in which room tonight. Each of those is one short line. Hotel search,
-look_up_hotel and a booking list stay on the model. A card number is not handled here:
-the LLM proxy blocks it before this process is asked.
+reads who is in which room tonight. Each of those is one short line. Hotel search
+and look_up_hotel stay on the model. A booking list stays on the model when the
+guest may see it. Without that permission the desk says so and asks the guest to
+sign in. A card number is not handled here: the LLM proxy blocks it before this
+process is asked.
 """
 
 import json
@@ -41,6 +43,8 @@ CHANGE = re.compile(
 )
 CANCEL = re.compile(r"^Cancel the stay at (.+?)\.?$", re.IGNORECASE)
 TONIGHT = re.compile(r"^Who is in which room tonight\??$", re.IGNORECASE)
+BOOKINGS = re.compile(r"^(?:show|list)(?: me)? my bookings\b", re.IGNORECASE)
+NO_PERMISSION = "You don't have permission. Sign in to see your bookings."
 # The stay this process just booked, by hotel id. Change and cancel name the hotel, not a booking id.
 STAYS = {}
 
@@ -255,11 +259,23 @@ def cancel(token, hotel_phrase, opener, hotels_url):
     return f"Cancelled the stay at {payload.get('hotel_name') or hotel_name}."
 
 
+def list_bookings(token, opener, hotels_url):
+    """The permission line, or none when the guest may see the list and the model should write it."""
+    if guest_of(token) is None:
+        return NO_PERMISSION
+    status, _payload = call("GET", f"{hotels_url}/bookings", token, None, opener)
+    if status in (401, 403):
+        return NO_PERMISSION
+    return None
+
+
 def answer(message, token, opener=urlopen, hotels_url=None, authz_url=None, rooms=None):
     """The one line for a story sentence, or none when the model should answer."""
     text = " ".join((message or "").split())
     base = (hotels_url or HOTELS_API).rstrip("/")
     decision = authz_url or AUTHZ_URL
+    if BOOKINGS.match(text):
+        return list_bookings(token, opener, base)
     booked = BOOK.match(text)
     if booked:
         return book(token, booked.group(1), booked.group(2), booked.group(3), booked.group(4), opener, base)

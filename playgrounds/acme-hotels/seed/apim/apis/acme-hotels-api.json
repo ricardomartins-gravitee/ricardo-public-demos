@@ -214,6 +214,7 @@
     "allowMultiJwtOauth2Subscriptions": false,
     "name": "ACME Hotels API",
     "description": "ACME Hotels API",
+    "crossId": "DEFAULT-acme-hotels-api",
     "apiVersion": "1.0",
     "state": "STARTED",
     "visibility": "PRIVATE",

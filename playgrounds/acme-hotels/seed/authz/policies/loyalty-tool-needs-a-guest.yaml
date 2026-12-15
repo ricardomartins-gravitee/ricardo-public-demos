@@ -1,10 +1,11 @@
 # The studio's built-in check names this tool acme-hotels-booking-desk.ask_loyalty_desk, and names the
 # caller of the open plan as a user with no id, whether or not the request carries a token. That caller
 # is refused. The website does not call this studio: the concierge calls the desk process, and that call
-# is not this check.
+# is not this check. The resource is the booking desk's server. A file has one `<server>`, and it is the
+# hotels API server, so this slug stays.
 name: The loyalty tool needs a guest
 status: DEPLOYED
 type: MCP
 policy: |
   @id("The loyalty tool needs a guest")
-  forbid (principal == User::"", action == Action::"acme-hotels-booking-desk.ask_loyalty_desk", resource == MCPTool::"acme-hotels-booking-desk.ask_loyalty_desk");
+  forbid (principal == User::"", action == Action::"acme-hotels-booking-desk.ask_loyalty_desk", resource in MCPServer::"acme-hotels-booking-desk");

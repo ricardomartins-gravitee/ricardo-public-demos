@@ -1,3 +1,6 @@
+portalNext:
+  access:
+    enabled: true
 plan:
   security:
     customApiKey:        # a subscription can ask for the key the agent already sends

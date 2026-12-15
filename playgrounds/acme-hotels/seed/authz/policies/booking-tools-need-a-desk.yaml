@@ -1,17 +1,10 @@
 # A booking tool is allowed when the actor is the booking desk or the loyalty desk. The hotels API still
-# enforces that on the path the desks call. This is the same rule, on the MCP page, for the simulator
+# enforces that on the path the desks call. This is the same rule, on the MCP page, for the simulator.
+# The tools are one set: the resource is the hotels API server, and `<server>` is the slug the catalog gave it.
 name: Booking tools need a desk
 status: DEPLOYED
 type: MCP
 policy: |
   @id("Booking tools need a desk")
-  permit (principal, action == Action::"acme-hotels-api-mcp-server.listbookings", resource == MCPTool::"acme-hotels-api-mcp-server.listbookings")
-    when { context.agent == AgentIdentity::"<agent:acme-hotels-booking-desk>" || context.agent == AgentIdentity::"<agent:acme-hotels-loyalty-desk>" };
-  permit (principal, action == Action::"acme-hotels-api-mcp-server.getbookingbyid", resource == MCPTool::"acme-hotels-api-mcp-server.getbookingbyid")
-    when { context.agent == AgentIdentity::"<agent:acme-hotels-booking-desk>" || context.agent == AgentIdentity::"<agent:acme-hotels-loyalty-desk>" };
-  permit (principal, action == Action::"acme-hotels-api-mcp-server.createbooking", resource == MCPTool::"acme-hotels-api-mcp-server.createbooking")
-    when { context.agent == AgentIdentity::"<agent:acme-hotels-booking-desk>" || context.agent == AgentIdentity::"<agent:acme-hotels-loyalty-desk>" };
-  permit (principal, action == Action::"acme-hotels-api-mcp-server.updatebooking", resource == MCPTool::"acme-hotels-api-mcp-server.updatebooking")
-    when { context.agent == AgentIdentity::"<agent:acme-hotels-booking-desk>" || context.agent == AgentIdentity::"<agent:acme-hotels-loyalty-desk>" };
-  permit (principal, action == Action::"acme-hotels-api-mcp-server.cancelbooking", resource == MCPTool::"acme-hotels-api-mcp-server.cancelbooking")
+  permit (principal, action in [Action::"<server>.listbookings", Action::"<server>.getbookingbyid", Action::"<server>.createbooking", Action::"<server>.updatebooking", Action::"<server>.cancelbooking"], resource in MCPServer::"<server>")
     when { context.agent == AgentIdentity::"<agent:acme-hotels-booking-desk>" || context.agent == AgentIdentity::"<agent:acme-hotels-loyalty-desk>" };
