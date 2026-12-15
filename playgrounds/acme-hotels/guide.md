@@ -373,7 +373,7 @@ Who is in tonight is a fixed in-house list. It is not the stay from lessons 13 t
 
 ### Look
 
-- The booking desk asks **ACME Hotels Authorization**. The policy **Only the desk sees who is in tonight** permits the user `front.desk` on `InHouse` `tonight`. A guest has no permit, so the decision is a refusal. The list is not in that reply.
+- The booking desk asks **ACME Hotels Authorization**. The policy **Only the desk sees who is in tonight** permits a principal whose role is desk, on `InHouse` `tonight`. The front desk user has that role. A guest does not, so the decision is a refusal. The list is not in that reply.
 - Signed in as the desk, the chat shows **Tonight: Elena Voss is in room 214 at The Grand London. Hugo March is in room 508 at Le Château Paris. Aiko Sato is in room 12 at Imperial Palace Hotel Tokyo.**
 - In the **Gamma Console** tab, open **Authorization Management**. The policy and the entity `front.desk` are that decision. **Agent Management**, **Knowledge**, **ACME Hotels rooms tonight** is the same line the desk sees.
 

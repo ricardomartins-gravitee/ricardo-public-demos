@@ -4,6 +4,7 @@ schema: |
   entity Hotel {};
   entity User {
     username?: String,
+    role?: String,
     hotels?: Set<String>,
     bookings?: Set<String>
   };
@@ -29,42 +30,42 @@ schema: |
     resource: [Model, Agent],
     context: { agent?: AgentIdentity }
   };
-  action "acme-hotels-api-mcp-server.searchhotels" appliesTo {
+  action "<server>.searchhotels" appliesTo {
     principal: [User, AgentIdentity],
     resource: [MCPTool],
     context: {}
   };
-  action "acme-hotels-api-mcp-server.gethotelbyid" appliesTo {
+  action "<server>.gethotelbyid" appliesTo {
     principal: [User, AgentIdentity],
     resource: [MCPTool],
     context: {}
   };
-  action "acme-hotels-api-mcp-server.gethotelreviews" appliesTo {
+  action "<server>.gethotelreviews" appliesTo {
     principal: [User, AgentIdentity],
     resource: [MCPTool],
     context: {}
   };
-  action "acme-hotels-api-mcp-server.listbookings" appliesTo {
+  action "<server>.listbookings" appliesTo {
     principal: [User, AgentIdentity],
     resource: [MCPTool],
     context: { agent?: AgentIdentity }
   };
-  action "acme-hotels-api-mcp-server.getbookingbyid" appliesTo {
+  action "<server>.getbookingbyid" appliesTo {
     principal: [User, AgentIdentity],
     resource: [MCPTool],
     context: { agent?: AgentIdentity }
   };
-  action "acme-hotels-api-mcp-server.createbooking" appliesTo {
+  action "<server>.createbooking" appliesTo {
     principal: [User, AgentIdentity],
     resource: [MCPTool],
     context: { agent?: AgentIdentity }
   };
-  action "acme-hotels-api-mcp-server.updatebooking" appliesTo {
+  action "<server>.updatebooking" appliesTo {
     principal: [User, AgentIdentity],
     resource: [MCPTool],
     context: { agent?: AgentIdentity }
   };
-  action "acme-hotels-api-mcp-server.cancelbooking" appliesTo {
+  action "<server>.cancelbooking" appliesTo {
     principal: [User, AgentIdentity],
     resource: [MCPTool],
     context: { agent?: AgentIdentity }
