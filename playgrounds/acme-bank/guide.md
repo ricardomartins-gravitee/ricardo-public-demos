@@ -581,7 +581,7 @@ Lesson 2's **ACME Bank prompt check** and **ACME Bank IBAN check** run on the re
 **ACME Bank LLM** has failover on: one retry, and a failure goes to the secondary endpoint.
 
 - In Gamma, open **Models**. **ACME Bank Ollama** (kind custom, no authentication) holds **ACME Bank Qwen3 1.7B** (`qwen3:1.7b`, alias `acme-chat`) and **ACME Bank Qwen3 0.6B** (`qwen3:0.6b`, alias `acme-lite`).
-- **ACME Bank Ollama failover** is a second source on the same Ollama URL. Gamma keeps one custom kind, so this source uses the Mistral template and a bearer token Ollama ignores. It holds **ACME Bank Qwen3 1.7B failover**, which sends `qwen3:1.7b`.
+- **ACME Bank Ollama failover** is a second source on the same llama.cpp URL. Gamma keeps one custom kind, so this source uses the Mistral template and a bearer token the server ignores. It holds **ACME Bank Qwen3 1.7B failover**, which sends `qwen3:1.7b`.
 - Open [ACME Bank LLM](http://localhost:8086/environments/default/aim/llm-proxy/00000000-0000-4000-8000-acb100000001/overview). The endpoints come from the catalog: primary **ACME Bank Ollama**, secondary **ACME Bank Ollama failover**. Failover is on, with one retry, and a failure goes to the next endpoint.
 - Lesson 6 routes the workspace **ACME Bank Teams** between `smart` (`qwen3:1.7b`) and `lite` (`qwen3:0.6b`) from the budget. That router is the workspace. Failover is the retry on **ACME Bank LLM**.
 
@@ -629,7 +629,7 @@ Lesson 2's **ACME Bank prompt check** and **ACME Bank IBAN check** run on the re
 - **The app says the browser blocked the sign-in window.**
   Allow pop-ups for this page, then sign in again.
 - **Ace got no answer from the model.**
-  Is Ollama running? `ollama list` must show `qwen3:1.7b` and `qwen3:0.6b`. ACME Bank LLM retries a failed call once, on **ACME Bank Ollama failover**, whose model sends `qwen3:1.7b` to that same Ollama. A stopped Ollama fails the retry too.
+  Ace calls `qwen3:1.7b` and `qwen3:0.6b` on llama.cpp (llama-server) on port 9931. A server on 127.0.0.1 only is invisible to containers. ACME Bank LLM retries a failed call once, on **ACME Bank Ollama failover**, whose model sends `qwen3:1.7b` to that same server. A stopped server fails the retry too.
 - **Where a loan simulation waits.**
   Ace uses the MCP proxy at `http://localhost:8082/acme-bank/mcp`. **A loan simulation waits for a teller** holds `simulate_loan` on **ACME Bank Toolkit**, at `http://localhost:8082/acme-bank/toolkit`.
 - **The transfer's confirmation never appears.**
@@ -662,7 +662,7 @@ For people who present this playground.
 - [ ] The playground is on and **Playground seed** reads **Done** in the **Services** list.
 - [ ] **Presenter** > **Check** says **Ready**. It needs nobody signed in.
 - [ ] In the app, sign Bob and Tina in once, each with the password beside their name: no password is typed live in lessons 3 and 4. Alice signs in in lesson 1.
-- [ ] **Warm up** asks Ace as the person who is signed in: every row gets a check mark. Ollama unloads a model after five idle minutes.
+- [ ] **Warm up** asks Ace as the person who is signed in: every row gets a check mark. llama.cpp serves the model on port 9931, and the first call after it unloads is slow.
 - [ ] **Re-seed**, wait for it to end, then **Presenter** > **Start the bank over**.
 - [ ] **Pause traffic** for the live part: the background traffic and Ace share one model. **Resume traffic** fills the dashboards again.
 - [ ] Tabs ready: the app; [ACME Bank MCP](http://localhost:8086/environments/default/aim/mcp-proxy/44ab2daf-d0e3-362c-8d88-2d741faf7eab/policy-studio) on **Authorization**; [ACME Bank LLM](http://localhost:8086/environments/default/aim/llm-proxy/00000000-0000-4000-8000-acb100000001/policy-studio) on **Prompt**; [MCPs](http://localhost:8086/environments/default/authz/mcps); [Decisions](http://localhost:8086/environments/default/authz/observe/logs); the [dashboard](http://localhost:8086/environments/default/aim/observe/dashboards/acme-bank-ai-spend-and-safety).

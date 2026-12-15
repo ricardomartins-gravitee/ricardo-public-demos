@@ -13,8 +13,8 @@ class ConfigError(Exception):
 
 @dataclass(frozen=True)
 class Settings:
-    llm_url: str                  # the gateway's LLM proxy, or Ollama's /v1 for the direct Ace
-    llm_model: str                # a model alias of the proxy, or a model name for Ollama
+    llm_url: str                  # the gateway's LLM proxy, or llama.cpp's /v1 for the direct Ace
+    llm_model: str                # a model alias of the proxy, or a model name for llama.cpp
     llm_api_key: str              # empty for a model reached directly
     llm_reasoning_effort: str     # what the model is asked for; set to an empty value, it is not asked at all
     mcp_url: str                  # the gateway's MCP proxy, or the bank's MCP server for the direct Ace

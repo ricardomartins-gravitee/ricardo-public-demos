@@ -40,14 +40,14 @@ x-gravitee:
       - gamma-aim-endpoint-tools-mcp
       - gamma-aim-endpoint-tools-http
     host:
-      - name: Ollama with qwen3:1.7b
-        check: http://localhost:11434/api/tags
+      - name: llama.cpp with qwen3:1.7b
+        check: http://localhost:9931/v1/models
         expect: qwen3:1.7b
-        help: Install Ollama (ollama.com/download), then run `ollama pull qwen3:1.7b`; the containers must be able to reach it (Troubleshooting, Ollama)
-      - name: Ollama with qwen3:0.6b
-        check: http://localhost:11434/api/tags
+        help: Run llama.cpp (llama-server) on port 9931 with the model alias qwen3:1.7b, bound so containers can reach it. A server on 127.0.0.1 only is invisible to containers
+      - name: llama.cpp with qwen3:0.6b
+        check: http://localhost:9931/v1/models
         expect: qwen3:0.6b
-        help: Run `ollama pull qwen3:0.6b`; the containers must be able to reach Ollama (Troubleshooting, Ollama)
+        help: Run llama.cpp (llama-server) on port 9931 with the model alias qwen3:0.6b, bound so containers can reach it. A server on 127.0.0.1 only is invisible to containers
       - name: Hugging Face (the gateway's AI models)
         check: https://huggingface.co
         help: The gateway downloads its AI models (129 MB) from huggingface.co when it first deploys the LLM proxy. Without access the seed ends with a timeout
@@ -154,11 +154,11 @@ services:
     ports:
       - "127.0.0.1:8114:8000"   # Ace with no gateway, identity or policy
     extra_hosts:
-      - "host.docker.internal:host-gateway"   # Lets the container reach Ollama on this machine, also on Linux
+      - "host.docker.internal:host-gateway"   # Lets the container reach llama.cpp on this machine, also on Linux
     environment:
       HTTP_HOST: "0.0.0.0" # Listen on the container network for Compose peers and local port forwards
-      LLM_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}/v1   # Ollama itself, with no LLM proxy; OLLAMA_URL is where Ollama listens
-      LLM_MODEL: qwen3:1.7b                                 # Ollama model name
+      LLM_URL: ${OLLAMA_URL:-http://host.docker.internal:9931}/v1   # llama.cpp itself, with no LLM proxy; OLLAMA_URL has no /v1
+      LLM_MODEL: qwen3:1.7b                                 # Model alias on llama.cpp
       MCP_URL: http://acme-bank-plus-mcp:8000/                        # The MCP server itself, with no MCP proxy
       DELEGATION: "off"                                     # No token exchange: the user's token is forwarded as is
       PUBLIC_URL: http://localhost:8114/                    # Where clients call this Ace
@@ -315,7 +315,7 @@ services:
       BANK_API_URL: http://acme-bank-plus-api:8000                    # The open API
       BANK_WEB_URL: http://localhost:8110                   # The web app, as your browser reaches it
       BANK_WEB_LOOPBACK_URL: http://127.0.0.1:8110          # The same, by IP address
-      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}   # Ollama, as the gateway reaches it
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:9931}   # llama.cpp on port 9931, as the gateway reaches it. The seed appends /v1
       REDIS_URL: redis://redis:6379                         # The core's Redis
       REDIS_PASSWORD: ${REDIS_PASSWORD:-redispassword}      # The core's Redis password
       GEMINI_API_KEY: ${RICARDO_PUBLIC_DEMOS_ACME_BANK_GEMINI_API_KEY:-}                   # Optional Google AI Studio key: with one, the catalog gets a Gemini provider; empty seeds none
@@ -338,7 +338,7 @@ services:
 
   apim-gateway:
     extra_hosts:
-      - "host.docker.internal:host-gateway"   # Ollama on this machine, also on Linux
+      - "host.docker.internal:host-gateway"   # llama.cpp on this machine, also on Linux
     volumes:
       - data-acme-bank-plus-gateway-models:/opt/graviteeio-gateway/models   # The AI models downloaded on first start (129 MB)
 

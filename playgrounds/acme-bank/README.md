@@ -10,7 +10,7 @@ All of ACME Bank's data is invented: its people, accounts, branches and addresse
 |---|---|
 | An Enterprise license | It must include Gamma's Agent Management and Authorization modules, and the MCP proxy. Add it from the **CE** chip of the Lab UI's Containers page. To get one, see [What needs a license](https://github.com/gravitee-io-labs/gravitee-lab/blob/main/docs/installation.md#what-needs-a-license). |
 | API Management 4.14.0 or later | The default of an up-to-date Gravitee Lab. With an older version set on the Images page, the playground's page says so under **Before you start**, and Start names every image that is too old in one sentence. |
-| Ollama on your machine, with `qwen3:1.7b` and `qwen3:0.6b` | See [Start it](#start-it). ACME Bank on Windows is untested; the Ollama setup for it is not verified. |
+| llama.cpp on your machine, aliases `qwen3:1.7b` and `qwen3:0.6b`, port 9931 | See [Start it](#start-it). ACME Bank on Windows is untested; the llama.cpp setup for it is not verified. |
 | Internet access | The gateway downloads its AI models (129 MB) from huggingface.co the first time it deploys the LLM proxy. Without access the seed, a one-time job that creates the playground's sample APIs and users, ends with a timeout. |
 | 10 GB of memory for Docker | |
 | A recent browser | ACME Bank app: Chrome or Edge 123, Firefox 120 or Safari 17.5, or later, because its colors use `light-dark()`. The Lab UI that shows it needs Chrome or Edge 117, Firefox 121 or Safari 16.4, or later. |
@@ -19,23 +19,9 @@ The Lab UI checks the license features before you start. They are in the `requir
 
 ## Start it
 
-1. Install Ollama from [ollama.com/download](https://ollama.com/download), then pull the two models:
+1. Run llama.cpp (`llama-server`) on port 9931 with the model aliases `qwen3:1.7b` and `qwen3:0.6b`.
 
-   ```bash
-   ollama pull qwen3:1.7b
-   ```
-
-   ```bash
-   ollama pull qwen3:0.6b
-   ```
-
-   The containers must be able to reach Ollama. On Linux and WSL 2 it listens on `127.0.0.1` only by default, which they cannot reach, so start Ollama with `OLLAMA_HOST` set to the address of Docker's bridge, which the containers reach as `host.docker.internal`. Find the address:
-
-   ```bash
-   docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}'
-   ```
-
-   Ollama then answers on that address only, so the Lab UI's check at `localhost` warns that it is not reachable. If that does not work, use `OLLAMA_HOST=0.0.0.0`, which makes Ollama listen on every network interface, with no sign-in: use a firewall. [Troubleshooting](https://github.com/gravitee-io-labs/gravitee-lab/blob/main/docs/troubleshooting.md#ollama-is-not-reachable-from-the-containers) has the steps. If Ollama runs somewhere else, set `OLLAMA_URL`.
+   Bind the server so containers can reach it. A server on `127.0.0.1` only is invisible to containers. If llama.cpp runs somewhere else, set `OLLAMA_URL` (no `/v1`; the seed appends `/v1`). The seed writes that URL into the LLM proxy in API Management. An already-seeded lab needs a reseed of the LLM proxy to pick up the new URL.
 
 2. Run `make ui`, open **Playgrounds** > **ACME Bank**, and fix the warnings under **Before you start**.
 3. Click **Start**. The first start takes about 10 minutes after the images are pulled: it builds the apps, starts the platform and runs the seed. When the start ends, the page shows the guide next to the ACME Bank app and Gamma.
@@ -99,10 +85,10 @@ Set them from the key button of the playground in the Lab UI. Compose reads a se
 | `RICARDO_PUBLIC_DEMOS_ACME_BANK_GATEWAY_READY_TIMEOUT` | `300` | Seconds the seed waits for the gateway to serve each API |
 | `RICARDO_PUBLIC_DEMOS_ACME_BANK_APIM_PASSWORD` | `admin` | Password of user `admin` in API Management, which the seed, the web app and the traffic generator sign in with. Set it if you changed that password in the console |
 | `RICARDO_PUBLIC_DEMOS_ACME_BANK_AM_PASSWORD` | `adminadmin` | Password of user `admin` in Access Management, which the seed signs in with. Set it if you changed that password in the console |
-| `OLLAMA_URL` | `http://host.docker.internal:11434` | Where Ollama listens, as the containers reach it |
+| `OLLAMA_URL` | `http://host.docker.internal:9931` | Where llama.cpp listens, as the containers reach it. No `/v1`: the seed appends it |
 | `RICARDO_PUBLIC_DEMOS_ACME_BANK_GEMINI_API_KEY` | empty | An optional Google AI Studio key. With one, the catalog gets a Gemini provider (Gamma tests the key against Google as it creates it); empty seeds no Gemini provider |
 
-The playground's own settings start with `RICARDO_PUBLIC_DEMOS_ACME_BANK_`. `OLLAMA_URL` names a host service and keeps its common name; it is a setting the catalog shares.
+The playground's own settings start with `RICARDO_PUBLIC_DEMOS_ACME_BANK_`. `OLLAMA_URL` is llama.cpp on this machine (port 9931, aliases `qwen3:1.7b` and `qwen3:0.6b`) and keeps that name. It is a setting the catalog shares.
 
 The demo secrets and passwords are settings too: they are in [Logins and secrets](#logins-and-secrets).
 

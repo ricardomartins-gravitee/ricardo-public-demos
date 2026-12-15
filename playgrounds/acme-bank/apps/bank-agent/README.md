@@ -8,7 +8,7 @@ the model asks the bank's tools (MCP), Ace answers. The same image runs twice:
 | Service | Ace | Model | Tools | Acts as |
 |---|---|---|---|---|
 | `acme-bank-plus-agent` | behind the gateway | the gateway's LLM proxy, with Ace's API key | the gateway's MCP proxy | the user, through Ace (token exchange at AM) |
-| `acme-bank-plus-agent-direct` | no gateway | Ollama | the bank's MCP server | nobody: no key, no identity, no policy |
+| `acme-bank-plus-agent-direct` | no gateway | llama.cpp | the bank's MCP server | nobody: no key, no identity, no policy |
 
 How a turn goes, behind the gateway:
 
@@ -69,7 +69,7 @@ reaches Ace by another.
 
 | Variable | Meaning | `acme-bank-plus-agent` | `acme-bank-plus-agent-direct` |
 |---|---|---|---|
-| `LLM_URL` | OpenAI-compatible base URL | `.../acme-bank/llm` on the gateway | `${OLLAMA_URL}/v1` |
+| `LLM_URL` | OpenAI-compatible base URL | `.../acme-bank/llm` on the gateway | `${OLLAMA_URL}/v1` on llama.cpp |
 | `LLM_MODEL` | model alias, or model name | `acme-chat` | `qwen3:1.7b` |
 | `LLM_API_KEY` | Ace's key at the LLM proxy, sent as `Authorization: Bearer` | the `Ace agent` plan key | empty |
 | `LLM_REASONING_EFFORT` | thinking of the model, `none` when it is not set; set and empty, no effort is sent | default | default |

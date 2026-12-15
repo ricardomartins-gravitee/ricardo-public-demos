@@ -27,7 +27,7 @@ class DirectAce(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((asked["model"], asked["reasoning_effort"]), ("qwen3:1.7b", "none"))
         headers = world.llm.requests[0]["headers"]
         self.assertNotIn("x-gravitee-api-key", headers)                     # there is no gateway to read it
-        self.assertEqual(headers["authorization"], "Bearer none")           # the SDK wants a key: Ollama ignores this one
+        self.assertEqual(headers["authorization"], "Bearer none")           # the SDK wants a key: llama.cpp ignores this one
 
     async def test_a_model_that_takes_no_reasoning_effort_is_not_asked_for_one(self):
         world = World(replace(DIRECT, llm_reasoning_effort=""), [completion("Hello.")])

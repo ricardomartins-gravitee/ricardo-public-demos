@@ -1,4 +1,4 @@
-"""The model: the OpenAI SDK against the gateway's LLM proxy, or against Ollama for the direct Ace. No streaming."""
+"""The model: the OpenAI SDK against the gateway's LLM proxy, or against llama.cpp for the direct Ace. No streaming."""
 import json
 import re
 import time

@@ -1,7 +1,7 @@
 /* What a person is told when a call to the app fails: plain English, with what to do. What only the person who runs the lab needs
    (a container, a model server) is kept apart, as a `hint` the page folds away under "Details". A plain function: tests/js runs it. */
 
-export const SLOW_HINT = 'Is Ollama running? Presenter > Check says what is not ready.';
+export const SLOW_HINT = 'Is llama.cpp running on port 9931? Presenter > Check says what is not ready.';
 export const DOWN_HINT = 'Is the bank-web container running? Reload the page when it is.';
 
 /* `response` is what api() gave back: { ok, status, timedOut, aborted, data: { error } }. Returns { text, hint }. */

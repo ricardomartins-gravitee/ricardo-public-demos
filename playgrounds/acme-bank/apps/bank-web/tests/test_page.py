@@ -145,7 +145,7 @@ class Conversation(AppCase):
         self.assertIn("timeout: ASK_TIMEOUT", function_of(chat, "send"))
         self.assertIn("controller", function_of(chat, "send"))                       # the person can stop waiting
         self.assertIn("failure(response)", function_of(chat, "finish"))               # and a failure is told in plain English
-        self.assertIn("Is Ollama running?", errors)                                  # with the operator's question folded away, not in the text
+        self.assertIn("Is llama.cpp running on port 9931?", errors)                 # with the operator's question folded away, not in the text
         self.assertNotIn("Ollama", function_of(errors, "failure").split("hint")[0].split("text:")[1])
 
     async def test_a_question_typed_and_a_command_are_asked_and_answered_by_the_same_code(self):
