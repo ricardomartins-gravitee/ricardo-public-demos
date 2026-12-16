@@ -35,10 +35,26 @@
         "cors": {
           "enabled": true,
           "allowCredentials": false,
-          "allowOrigin": ["http://localhost:8085", "http://127.0.0.1:8085"],
-          "allowMethods": ["GET", "HEAD", "OPTIONS"],
-          "allowHeaders": ["X-Gravitee-Api-Key", "Accept", "Content-Type", "Authorization"],
-          "exposeHeaders": ["X-Rate-Limit-Remaining", "X-Quota-Remaining", "X-Shared-Services"],
+          "allowOrigin": [
+            "http://localhost:8085",
+            "http://127.0.0.1:8085"
+          ],
+          "allowMethods": [
+            "GET",
+            "HEAD",
+            "OPTIONS"
+          ],
+          "allowHeaders": [
+            "X-Gravitee-Api-Key",
+            "Accept",
+            "Content-Type",
+            "Authorization"
+          ],
+          "exposeHeaders": [
+            "X-Rate-Limit-Remaining",
+            "X-Quota-Remaining",
+            "X-Shared-Services"
+          ],
           "maxAge": 3600,
           "runPolicies": false,
           "allowPrivateNetwork": false
@@ -228,10 +244,110 @@
           "oauthResource": "shared-services-am",
           "extractPayload": true,
           "checkRequiredScopes": true,
-          "requiredScopes": ["shared-services"],
+          "requiredScopes": [
+            "shared-services"
+          ],
           "modeStrict": true,
           "propagateAuthHeader": false
         }
+      }
+    },
+    {
+      "definitionVersion": "V4",
+      "name": "Probe rate",
+      "description": "Disposable plan. Two calls a minute, then the gateway rate limit refuses the next one. The shared 60-a-minute control is unchanged.",
+      "mode": "STANDARD",
+      "type": "API",
+      "status": "PUBLISHED",
+      "validation": "AUTO",
+      "order": 3,
+      "tags": [],
+      "characteristics": [],
+      "excludedGroups": [],
+      "commentRequired": false,
+      "flows": [
+        {
+          "name": "Probe rate",
+          "enabled": true,
+          "selectors": [
+            {
+              "type": "HTTP",
+              "path": "/",
+              "pathOperator": "STARTS_WITH"
+            }
+          ],
+          "request": [
+            {
+              "name": "Probe rate",
+              "description": "Disposable plan. Two calls a minute, then the gateway rate limit refuses the next one. The shared 60-a-minute control is unchanged.",
+              "enabled": true,
+              "policy": "rate-limit",
+              "configuration": {
+                "async": false,
+                "addHeaders": true,
+                "rate": {
+                  "limit": 2,
+                  "periodTime": 1,
+                  "periodTimeUnit": "MINUTES"
+                }
+              }
+            }
+          ],
+          "response": []
+        }
+      ],
+      "security": {
+        "type": "API_KEY",
+        "configuration": {}
+      }
+    },
+    {
+      "definitionVersion": "V4",
+      "name": "Probe quota",
+      "description": "Disposable plan. Two calls a day, then the gateway quota refuses the next one. The shared 5000-a-day control is unchanged.",
+      "mode": "STANDARD",
+      "type": "API",
+      "status": "PUBLISHED",
+      "validation": "AUTO",
+      "order": 4,
+      "tags": [],
+      "characteristics": [],
+      "excludedGroups": [],
+      "commentRequired": false,
+      "flows": [
+        {
+          "name": "Probe quota",
+          "enabled": true,
+          "selectors": [
+            {
+              "type": "HTTP",
+              "path": "/",
+              "pathOperator": "STARTS_WITH"
+            }
+          ],
+          "request": [
+            {
+              "name": "Probe quota",
+              "description": "Disposable plan. Two calls a day, then the gateway quota refuses the next one. The shared 5000-a-day control is unchanged.",
+              "enabled": true,
+              "policy": "quota",
+              "configuration": {
+                "async": false,
+                "addHeaders": true,
+                "quota": {
+                  "limit": 2,
+                  "periodTime": 1,
+                  "periodTimeUnit": "DAYS"
+                }
+              }
+            }
+          ],
+          "response": []
+        }
+      ],
+      "security": {
+        "type": "API_KEY",
+        "configuration": {}
       }
     }
   ]

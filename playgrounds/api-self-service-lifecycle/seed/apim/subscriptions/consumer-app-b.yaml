@@ -1,0 +1,12 @@
+subscriptions:
+  - application: Consumer App B
+    api: Shared Services API
+    plan: API Key
+    apiKey: '${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_PARTNER_B_KEY}'
+  - application: Consumer App B
+    api: Service query
+    plan: API Key
+    apiKey: '${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_PARTNER_B_QUERY_KEY}'
+  - application: Consumer App B
+    api: Service identity
+    plan: Signed token

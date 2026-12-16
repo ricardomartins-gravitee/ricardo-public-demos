@@ -26,6 +26,48 @@
       "keyHeader": "X-Gravitee-Api-Key"
     },
     {
+      "id": "post-with-key",
+      "panel": "Authorization",
+      "name": "POST with a key",
+      "method": "POST",
+      "url": "http://apim-gateway:8082/shared-services/v1/services",
+      "show": "http://localhost:8082/shared-services/v1/services",
+      "keyFrom": "input",
+      "keyHeader": "X-Gravitee-Api-Key"
+    },
+    {
+      "id": "backend-post",
+      "name": "Backend POST",
+      "method": "POST",
+      "url": "http://api-self-service-lifecycle-api:8000/v1/services",
+      "show": "http://localhost:8140/v1/services"
+    },
+    {
+      "id": "graphql-query",
+      "panel": "GraphQL",
+      "name": "GraphQL query",
+      "hint": "This is a GraphQL query for service-001, not a REST call. Consumer App B's query key is sent as X-Gravitee-Api-Key. The answer has id and name only.",
+      "method": "POST",
+      "url": "http://apim-gateway:8082/service-query/graphql",
+      "show": "http://localhost:8082/service-query/graphql",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Gravitee-Api-Key": "${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_PARTNER_B_QUERY_KEY}"
+      },
+      "body": {"query": "{ service(id: \"service-001\") { id name } }"}
+    },
+    {
+      "id": "graphql-no-key",
+      "panel": "GraphQL",
+      "name": "GraphQL, no key",
+      "hint": "The same GraphQL query with no API key. The gateway rejects it, and the query is not run.",
+      "method": "POST",
+      "url": "http://apim-gateway:8082/service-query/graphql",
+      "show": "http://localhost:8082/service-query/graphql",
+      "headers": {"Content-Type": "application/json"},
+      "body": {"query": "{ service(id: \"service-001\") { id name } }"}
+    },
+    {
       "id": "with-token",
       "panel": "Access token",
       "name": "With a token",
@@ -39,6 +81,24 @@
         "clientSecret": "${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_TOKEN_SECRET}",
         "scope": "shared-services"
       }
+    },
+    {
+      "id": "bad-token",
+      "name": "Invalid token",
+      "method": "GET",
+      "url": "http://apim-gateway:8082/shared-services/v1/services",
+      "show": "http://localhost:8082/shared-services/v1/services",
+      "headers": {"Authorization": "Bearer not-a-token"}
+    },
+    {
+      "id": "websocket",
+      "panel": "WebSocket",
+      "name": "WebSocket",
+      "hint": "Opens ws://localhost:8082/service-status. The entrypoint QoS is none. The server sends one message, service-001. No API key.",
+      "method": "WS",
+      "websocket": true,
+      "url": "ws://apim-gateway:8082/service-status",
+      "show": "ws://localhost:8082/service-status"
     }
   ]
 }

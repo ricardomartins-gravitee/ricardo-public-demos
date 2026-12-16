@@ -1,0 +1,86 @@
+{
+  "api": {
+    "id": "b7e1c0de-5e1f-4a11-9c0e-000000000021",
+    "definitionVersion": "V4",
+    "type": "MESSAGE",
+    "name": "Service status",
+    "apiVersion": "1.0",
+    "description": "WebSocket entrypoint with QoS none. Opening the socket receives one message, service-001.",
+    "crossId": "${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_ENV_ID}-service-status",
+    "state": "STARTED",
+    "lifecycleState": "PUBLISHED",
+    "visibility": "PRIVATE",
+    "labels": [],
+    "tags": [],
+    "listeners": [
+      {
+        "type": "HTTP",
+        "paths": [
+          {
+            "path": "/service-status/",
+            "overrideAccess": false
+          }
+        ],
+        "entrypoints": [
+          {
+            "type": "websocket",
+            "qos": "NONE",
+            "configuration": {
+              "publisher": {
+                "enabled": true
+              },
+              "subscriber": {
+                "enabled": true,
+                "frameType": "TEXT"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "endpointGroups": [
+      {
+        "name": "status-group",
+        "type": "mock",
+        "endpoints": [
+          {
+            "name": "status",
+            "type": "mock",
+            "weight": 1,
+            "inheritConfiguration": false,
+            "configuration": {
+              "messageInterval": 200,
+              "messageContent": "service-001",
+              "messageCount": 1
+            }
+          }
+        ]
+      }
+    ],
+    "primaryOwner": {
+      "user": "api1",
+      "source": "memory"
+    }
+  },
+  "plans": [
+    {
+      "definitionVersion": "V4",
+      "name": "Open",
+      "description": "Open the socket. No API key. The entrypoint QoS is none.",
+      "mode": "STANDARD",
+      "type": "API",
+      "status": "PUBLISHED",
+      "validation": "AUTO",
+      "order": 1,
+      "tags": [],
+      "characteristics": [],
+      "excludedGroups": [],
+      "commentRequired": false,
+      "flows": [],
+      "security": {
+        "type": "KEY_LESS",
+        "configuration": {}
+      }
+    }
+  ]
+}

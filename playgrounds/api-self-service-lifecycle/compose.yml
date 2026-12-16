@@ -5,6 +5,11 @@ x-api-self-service-lifecycle-secrets:
   developer-password: &developer-password ${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_DEVELOPER_A_PASSWORD:-password} # Password of the platform user named user, who acts as Developer
   agent-key: &agent-key ${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_AGENT_KEY:-shared-services-audit-agent} # API key of Audit agent
   tool-key: &tool-key ${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_TOOL_KEY:-shared-services-tool-caller} # API key Gravitee uses when a tool calls the Shared Services API
+  partner-b-key: &partner-b-key ${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_PARTNER_B_KEY:-partner-b-rest} # API key of Consumer App B on Shared Services API
+  partner-b-query-key: &partner-b-query-key ${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_PARTNER_B_QUERY_KEY:-partner-b-query} # API key of Consumer App B on Service query
+  probe-rate-key: &probe-rate-key ${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_PROBE_RATE_KEY:-partner-probe-rate} # API key of the disposable rate plan
+  probe-quota-key: &probe-quota-key ${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_PROBE_QUOTA_KEY:-partner-probe-quota} # API key of the disposable quota plan
+  jwt-signing: &jwt-signing ${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_JWT_SIGNING:-LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JSUV2Z0lCQURBTkJna3Foa2lHOXcwQkFRRUZBQVNDQktnd2dnU2tBZ0VBQW9JQkFRREZuQVVnTVJQamdENkcKSExURS9VQm1WNlg0TzZXM1hMdCs0SmUra2I2d1BsZytrNHhSVXV6S0RWYjFJVmtnNFdBbmN1MlFyRHVPclM0NQp1ckRWckxieGw5akMzUUNoZHVKRE5wekFYeWVjWktvbHJFVWhoSXVSVEN2a20wb20vUGpUNXVnRURsenJnYVBSCmZkbEJEUjFBaG9KMFdaNXR2MU5EZzlNaUp1TFRNUy9jaFNXblRmZEU2NXZxclNjNnI4NitHNlBSWXBVL1NSVDgKNEk4ek16aUhYOEh0WlhSU3FOS1BNT0V1ZDFmQXppMEU4QVVIOExpMnk0U2x5QTFCdDg2ZmltNFNmMnZoOVpxZwovQW1qcExBWEt5ZmNXRmI4SG8xY0JWa2Q2ckhIZDFNemZmc0xZWEw4TXhLaDNWblBVb1JRY1JKMEVIUDN3NURPCmZLUHRTMjRWQWdNQkFBRUNnZ0VBQVVTVmdkWGV4MHhvMmtwdjNIMjFmcEtjWllIWWQ5czM5c0h4SjA5ZkZsbG8KRG9xNjBVRERkUzV0dXVmcVh2d2pOazJWK2FJcFJhcVZ5OWdIVDIrcXd0VVRGbmo5aW91dE92b3NPazNCL3M1awppeFpXWVRjdEFCTXBpdTkySTlibXI5Rmc5cm15M2UzNGc1MFhta08veHN5MkpKSDRvc0tpQWFKa1pla3k5bUR0CkJ5OWFJa0xRbkJVcmQzdUkrcTVtVUFFT0NVSnIxR0VKU2Z0cXpnZ0NKUWQwbUJNQk1LRnQ2dUVqSnAxZnZ5UmUKTW15OVc2QmU2cGt4TWdBdlU1UnB3b3pnSU5QL24wRy84WXpvV3JkK3VqY3BQbXpsK0NEUXJQQkRWK2twZ3dYSApRck51Q1BsNXFVQkxoT0xOMlk5b2p5dXdrYlhKWnNEeWFtc3pJdmdneHdLQmdRRGs3RWFPSTdQeFlPNXVkR1d1ClNNL0ZKRVVPV2NGbm11MjJDUklQWWJtQ295YVNqL3Z6cUhYWlNvd2dIR0Q5Vy9yZkc0RkU1enZNSm5LMmNPZzIKNkdkd2hreGRtbmJBTVF1YWRIdnJRN0RycTJ2TDA5U2FTUXQ2YkhuUlFCYnM1NDdNM3ltWjlNWWxSQ1ZsbWk1UApRNTN5VWJVKzA1MXR0VEc1cXFiL1I1d0dQd0tCZ1FEYys1U0s5d0FUV0xWUEtGb1FaM0oxSE0rTzRqSUVxM0NUCm1qQUpjQzVxcnBhUGlYMXVuM2owMFl3VVVwclo3VzVYZVhQQTBXeHpibjRSWElUdFVuaWxXYkZTdERwUmJ1LzMKZDhjYUNaZ3RUNEdYVnFpaU0xdWordGhmUm9tSzdTQU90b2psajNKdWRNN09HWEpTZDNVdXRuQitkTFFaRzdMcQp0QXkwclhBK3F3S0JnQVByVDZIclZvOVJXNE9rbG9FUFdnOUQrYkt2TXJKMVlwQjFRMHZrSG1yd0pCN3FQQ1FGCnhFNitDZndhd0VaV0pzdGZDeTJFeis5RTBUM3lYT2RqdnpHYit2NjNRRVUyRWI3Sk03M3BZTVFJSVVaU0VCZTgKSEdneUp6dS8zeVNiS2tTenBXQ3ZZaDBOTjU2dnJ3OUlWeEhvK0RObEtCTFN3VkV1Yk1GK0ZsdTlBb0dCQU5HbwpGdHhwVDdjTE9LbXJYUmVuTGQ2U3dSR001V3VzeEJnbDkyRmMvNHpUcTZEdkR3US9aT0RSVnBlSmI4VkhFS01KClpac1FsbFpHQkhHd1Y2VlowNEQ5UWRGM2tNVGwvZUhKMENxUjQ4RkpaMmdRSGRvVjQrSUdBZmNTMHpmdGxiYWYKMCs0SVZNY2JKNEkrZmtwamI5Z3IyenIrdWtnQUVaVy8wVFl5UHdZVkFvR0JBSUorR3ZBL3F0WFJ5b2h1ZUV4dQpGbEllWTdqN3czYXFYbW52d2RzU0JwVWY3NmtldWI1NmNKd0drcVkwME04Q1hLSmtCclBKeHZ0Y0tiRlh6eTVmCnQ4azdiUzU2bXBZeWRXbEZIMW9xaTliaThZTU1XRzJSM09LMmZrbU9HYWk5OTJrd2RBMEVyK08rRUcxVW1BSFIKcFROWm1MUkhyUlVlS0tKbmVtOTJWcVNSCi0tLS0tRU5EIFBSSVZBVEUgS0VZLS0tLS0K} # PKCS8 signing material for the Service identity demo token, base64
   am-password: &am-password ${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_AM_PASSWORD:-adminadmin} # Password of admin in Access Management
   token-secret: &token-secret ${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_TOKEN_SECRET:-shared-services-token} # Secret of the Shared Services caller application in Access Management
 
@@ -12,7 +17,7 @@ x-gravitee:
   kind: playground
   name: "API Self-Service Lifecycle"
   category: API
-  description: Developer self-service for a shared REST API, then that API as tools for an approved agent
+  description: Partner API workbench for REST, the portal, API keys, and gateway policy, then that API as tools for an approved agent
   tags: [API Management, Developer Portal, API keys, Subscriptions, Self-service, MCP]
   duration: 25 min
   first_start: 6 min
@@ -47,6 +52,16 @@ x-gravitee:
       password: *am-password
     - for: "Shared Services caller: client secret"
       key: *token-secret
+    - for: "Consumer App B: API key"
+      key: *partner-b-key
+    - for: "Consumer App B: Service query key"
+      key: *partner-b-query-key
+    - for: "Probe caller: rate key"
+      key: *probe-rate-key
+    - for: "Probe caller: quota key"
+      key: *probe-quota-key
+    - for: "Service identity: signing material"
+      key: *jwt-signing
 
 include:
   - ../../addons/call-stage/compose.yml
@@ -63,7 +78,7 @@ services:
   api-self-service-lifecycle-api:
     image: ghcr.io/ricardomartins-gravitee/ricardo-public-demos/api-self-service-lifecycle-api:latest
     build: ./apps/shared-services
-    pull_policy: ${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_PULL_POLICY:-always} # always: pull the published image, and build it here if the pull is refused; build: build it here at each start
+    pull_policy: ${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_PULL_POLICY:-build} # build: this worktree's API, including GraphQL and the WebSocket; always: pull the published image instead
     container_name: gio-api-self-service-lifecycle-api
     restart: unless-stopped
     ports:
@@ -103,6 +118,8 @@ services:
       - ./seed/apim/applications:/seed/apim/applications:ro
       - ./seed/apim/subscriptions:/seed/apim/subscriptions:ro
       - ./seed/apim/settings.yaml:/seed/apim/settings.yaml:ro
+      - ./seed/apim/users.yaml:/seed/apim/users.yaml:ro # The built-in memory user api1, named by the APIs
+      - ./seed/apim/groups:/seed/apim/groups:ro # Creates the row for api1 before the APIs are imported
       - ./seed/aim/api-tools:/seed/aim/api-tools:ro
       - ./seed/aim/studios:/seed/aim/studios:ro
       - ./portal-seed:/seed/apim/portal:ro # Developer Portal content the seeder reads; kept beside seed/ because this Lab's contract does not list that folder
@@ -118,6 +135,10 @@ services:
       RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_ENV_ID: ${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_ENV_ID:-DEFAULT}
       RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_BACKEND_URL: http://api-self-service-lifecycle-api:8000 # Shared Services API as the gateway reaches it
       RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_AGENT_KEY: *agent-key # API key of Audit agent
+      RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_PARTNER_B_KEY: *partner-b-key # API key of Consumer App B on Shared Services API
+      RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_PARTNER_B_QUERY_KEY: *partner-b-query-key # API key of Consumer App B on Service query
+      RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_PROBE_RATE_KEY: *probe-rate-key # API key of the disposable rate plan
+      RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_PROBE_QUOTA_KEY: *probe-quota-key # API key of the disposable quota plan
       RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_TOOL_KEY: *tool-key # API key Gravitee uses when a tool calls the Shared Services API
       AM_MANAGEMENT_URL: http://am-management-api:8093 # Access Management the seed writes the domain to
       AM_USERNAME: admin # User the seed signs in as
@@ -126,7 +147,7 @@ services:
       RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_TOKEN_SECRET: *token-secret # Secret of the Shared Services caller application
     labels:
       io.gravitee.name: Playground seed
-      io.gravitee.description: Creates the shared APIs, the subscriber controls, the tool endpoint, the developer portal and the short-lived caller
+      io.gravitee.description: Creates the service owner's row, the shared APIs, Consumer App B, the probe plans, the query API, the tool endpoint, and the developer portal
       io.gravitee.group: API Management
       io.gravitee.role: seed
     networks: [internal]
@@ -138,5 +159,10 @@ services:
       CALL_STAGE_MANAGEMENT_PASSWORD: *apim-password # Password of that user
       CALL_STAGE_MANAGEMENT_ENV: ${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_ENV_ID:-DEFAULT} # Environment the log is read from
       RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_TOKEN_SECRET: *token-secret # Secret Access Management uses for the short-lived caller
+      RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_PARTNER_B_QUERY_KEY: *partner-b-query-key # Query key of Consumer App B, sent with the GraphQL call
     volumes:
       - ./call-stage/calls.json:/app/calls.json:ro # The buttons this playground shows
+      - ./call-stage/server.py:/app/server.py:ro # This branch's Call Stage, which sends a GraphQL document
+      - ./call-stage/app.js:/app/app.js:ro # Shows that document on the request, so the query is not another REST call
+      - ./call-stage/index.html:/app/index.html:ro # Loads that script as a module; the published page does not, so the buttons never appear
+      - ./call-stage/app.css:/app/app.css:ro # Styles that page, including the call detail dialog

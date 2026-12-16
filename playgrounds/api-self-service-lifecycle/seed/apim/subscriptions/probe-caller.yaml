@@ -1,0 +1,9 @@
+subscriptions:
+  - application: Probe caller
+    api: Shared Services API
+    plan: Probe rate
+    apiKey: '${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_PROBE_RATE_KEY}'
+  - application: Probe caller
+    api: Shared Services API
+    plan: Probe quota
+    apiKey: '${RICARDO_PUBLIC_DEMOS_API_SELF_SERVICE_LIFECYCLE_PROBE_QUOTA_KEY}'

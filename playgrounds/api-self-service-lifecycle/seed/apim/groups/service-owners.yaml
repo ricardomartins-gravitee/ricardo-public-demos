@@ -1,0 +1,9 @@
+# Written before the APIs. Naming api1 here is what creates that user's row.
+hrid: service-owners
+name: Service owners
+notifyMembers: false
+members:
+  - source: memory
+    sourceId: api1
+    roles:
+      API: USER

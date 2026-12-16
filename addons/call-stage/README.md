@@ -19,6 +19,7 @@ Mount a JSON file over `/app/calls.json`. Each call is a tab. A tab that asks fo
 | `url` | The address this container calls |
 | `show` | The address the page shows. Use the address a person on this machine would call |
 | `headers` | Headers sent with the call. `${NAME}` is read from the container's environment |
+| `body` | The document sent with the call. A JSON object is sent as JSON. A string may contain `${NAME}`. A GraphQL call puts its query here, so the panel shows the query rather than another REST path |
 | `keyFrom` | `input` when the person pastes a key. The field opens in the panel under the tabs |
 | `keyHeader` | The header that receives that key. `X-Gravitee-Api-Key` when omitted |
 | `token` | `{url, clientId, clientSecret, scope}`. The page asks that token endpoint for a client-credentials token and sends it as `Authorization: Bearer`. `clientSecret` may be `${NAME}`. The secret and the token stay on this page |

@@ -1,0 +1,7 @@
+# The APIs and the studio name this built-in memory user. The password stays the one in the Management API.
+users:
+  - source: memory
+    sourceId: api1
+    firstname: Service
+    lastname: Owner
+    email: api1@example.com
