@@ -5,10 +5,8 @@ import unittest
 from datetime import date
 from decimal import Decimal
 
-from mcp.server.mcpserver.exceptions import ToolError
-
-import data
-from data import Bank
+import ledger
+from ledger import Bank, LedgerError
 
 TODAY = date(2026, 10, 1)
 CATEGORIES = {"groceries", "rent", "salary", "transport", "restaurants", "subscriptions", "utilities", "interest",
@@ -29,7 +27,7 @@ class Accounts(unittest.TestCase):
     def test_the_traffic_customer_is_separate_from_the_story(self):
         traffic = self.bank.list_accounts("C-9001")
         self.assertEqual([a["account_id"] for a in traffic["accounts"]], ["ACC-9001"])
-        self.assertIn("CARD-9001", data.CARDS)
+        self.assertIn("CARD-9001", ledger.CARDS)
 
     def test_ids_are_read_in_any_case_with_spaces_around(self):
         self.assertEqual(self.bank.get_balance(" acc-2001 ")["account_id"], "ACC-2001")
@@ -39,7 +37,7 @@ class Accounts(unittest.TestCase):
         for call, expected in ((lambda: self.bank.list_accounts("C-0"), "C- followed by digits"),
                                (lambda: self.bank.get_balance("ACC-0"), "ACC- followed by digits"),
                                (lambda: self.bank.freeze_card("CARD-0", "x"), "CARD- followed by digits")):
-            with self.subTest(expected=expected), self.assertRaisesRegex(ToolError, expected):
+            with self.subTest(expected=expected), self.assertRaisesRegex(LedgerError, expected):
                 call()
 
 
@@ -48,7 +46,7 @@ class Transactions(unittest.TestCase):
         self.bank = Bank(TODAY)
 
     def test_every_account_has_twelve_to_fifteen_rows_newest_first(self):
-        for account_id in data.ACCOUNTS:
+        for account_id in ledger.ACCOUNTS:
             with self.subTest(account=account_id):
                 rows = self.bank.list_transactions(account_id, 50, None)["transactions"]
                 self.assertTrue(12 <= len(rows) <= 15, len(rows))
@@ -64,7 +62,7 @@ class Transactions(unittest.TestCase):
         self.assertEqual(later["date"], "2026-11-30")
 
     def test_transaction_ids_are_unique(self):
-        ids = [row["id"] for account_id in data.ACCOUNTS
+        ids = [row["id"] for account_id in ledger.ACCOUNTS
                for row in self.bank.list_transactions(account_id, 50, None)["transactions"]]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(ids[0], "TX-1001-01")
@@ -105,23 +103,23 @@ class Transfers(unittest.TestCase):
         self.assertEqual((first["confirmation_id"], second["confirmation_id"]), ("TRF-000001", "TRF-000002"))
 
     def test_the_server_enforces_funds_not_limits(self):
-        # limits are the gateway's job: calling the server directly is the unprotected case the playground shows
+        # The amount limits belong to the gateway. The ledger only refuses what the accounts cannot do.
         self.bank.transfer("ACC-9001", "ACC-1001", 12000, "")
         self.assertEqual(self.balance("ACC-9001"), 13000)
-        with self.assertRaisesRegex(ToolError, "Insufficient funds: the balance is 920.10 EUR"):
+        with self.assertRaisesRegex(LedgerError, "Insufficient funds: the balance is 920.10 EUR"):
             self.bank.transfer("ACC-2001", "ACC-1001", 920.11, "")
         self.assertEqual(self.balance("ACC-2001"), 920.10)
 
     def test_a_transfer_needs_two_known_different_accounts(self):
-        with self.assertRaisesRegex(ToolError, "Unknown account ACC-0"):
+        with self.assertRaisesRegex(LedgerError, "Unknown account ACC-0"):
             self.bank.transfer("ACC-1001", "ACC-0", 5, "")
-        with self.assertRaisesRegex(ToolError, "two different accounts"):
+        with self.assertRaisesRegex(LedgerError, "two different accounts"):
             self.bank.transfer("ACC-1001", "acc-1001", 5, "")
         self.assertEqual(self.balance("ACC-1001"), 4820.55)
 
     def test_an_amount_has_at_most_two_decimals(self):
         self.bank.transfer("ACC-1001", "ACC-2001", 10.25, "")
-        with self.assertRaisesRegex(ToolError, "at most two decimals"):
+        with self.assertRaisesRegex(LedgerError, "at most two decimals"):
             self.bank.transfer("ACC-1001", "ACC-2001", 10.255, "")
 
     def test_concurrent_transfers_lose_nothing(self):

@@ -144,14 +144,14 @@ The same question, with no gateway in front of Ace.
 - Click [Ask Ace without the gateway](action:ask-ace-direct).
 - Ace answers the same, and the answer is marked **Direct**.
 - **Behind the answer** says **No gateway** where each system was, and has no **Trace** or **Logs**.
-- It has no token hop: no identity went with the question.
+- Alice is still signed in. Her token reaches the account API, which checks it. Nothing of that call is recorded.
 
 ### What you learned
 
 - Every call through the gateway leaves a record of its own, a refused one too: a trace and a log.
 - Without a token the gateway refuses the question.
 - Ace acts with a token that names Alice and Ace.
-- Without the gateway Ace still works, and nobody can see what it does.
+- Without the gateway the account API still checks the token, and nobody can see what Ace does.
 
 ## 2. Protect the model
 
@@ -284,16 +284,16 @@ The card is still frozen from your first try.
 
 ACME Bank's rules already exist as authorization policies: a customer sees only their own accounts.
 
-The gateway does not ask them yet.
+The account API already applies that rule. The gateway does not ask the policy engine yet, so Decisions stays empty.
 
 ### Try
 
 - Choose **Bob Chen** in the menu of who is asking and sign in, as you did for Alice.
 - Click [Read another customer's accounts](action:read-other-accounts).
-- Bob reads Alice's accounts: Ace lists them.
-- In **Behind the answer**, the hop **Ace called list_accounts** reads `200`.
+- Ace does not list Alice's accounts. The account API refused: a customer sees only their own accounts.
+- In **Behind the answer**, the hop **Ace called list_accounts** reads `200`. Its line is that sentence. The gateway let the call through.
 - Click **Decisions** in that hop: it opens the policy engine's decision about that call.
-- After up to 15 seconds Gamma lists none: **No logs found**. Nothing asked who may see what.
+- After up to 15 seconds Gamma lists none: **No logs found**. The gateway did not ask.
 
 ### Look
 
@@ -323,6 +323,8 @@ The gateway does not ask them yet.
 
 ### What you learned
 
+- The account API already knows whose accounts these are. A customer sees only their own.
+- The gateway's step is what records the decision and names the rule.
 - A signed-in person is not an allowed one: each call is judged by who asks, which agent acts for them and what they ask.
 - An *authorization policy* is a permit or forbid statement. A forbid wins, and what no policy permits is refused.
 
@@ -618,7 +620,7 @@ Lesson 2's **ACME Bank prompt check** and **ACME Bank IBAN check** run on the re
 
 - **Gamma shows its sign-in page, or a blank page after it.**
   Sign in (`admin` / `admin`), go back to the app and press the button again.
-- **The result is still the unprotected one after you deployed.**
+- **The result is still the one from before you deployed.**
   The gateway takes about 30 seconds to take a deployment up. Wait, then click the button again.
 - **A Gamma page says No logs found.**
   Gamma writes a call down a few seconds after it ends. Wait ten seconds, then click the button of the hop again.
@@ -679,11 +681,11 @@ The quotes are what to say.
 
 **1:00 Lesson 1.** Click [Ask Ace about my accounts](action:ask-ace-accounts): `401`. Choose Alice and sign in, click it again, then [Ask Ace without the gateway](action:ask-ace-direct).
 
-> Without a token the gateway says no. With one, every call is a hop with its own trace and log. Without the gateway, nothing is checked and nothing is recorded.
+> Without a token the gateway says no. With one, every call is a hop with its own trace and log. Without the gateway, the account API still checks the token, and nothing is recorded.
 
 **2:30 Lesson 4.** Click [Read another customer's accounts](action:read-other-accounts).
 
-> Same agent, same question. Nothing asks who may see what.
+> Same agent, same question. The account API says no. Decisions is empty: the gateway has not asked.
 
 **3:30 ACME Bank MCP > Authorization.** Enable **Gravitee Authorization PEP (GAPL)** and deploy.
 
@@ -691,7 +693,7 @@ The quotes are what to say.
 
 **5:00 The same button, then Decisions.** It is denied, and `Forbidden by policy 'Customers see only their own accounts'` names the rule.
 
-> A rule decided, and it names itself.
+> The same rule, now a decision the gateway records and names.
 
 **6:30 Lesson 5.** Click [Move EUR 600 through Ace](action:move-600-through-ace): it moves. Click **Deploy to PDP Runtime** on **Agents move at most EUR 500**, then the same button again: denied. Then click [Move EUR 600 yourself](action:move-600-yourself): it moves.
 

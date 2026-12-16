@@ -3,12 +3,17 @@
 It is the same at every start: same ids, balances and rows. Transaction dates are counted back from the day the
 container started, so the last weeks always have rows. `Bank.reset()` puts balances, cards and the transfer counter
 back; the transaction history is fixed data and transfers do not add to it.
+
+Who may call is not this module's question. The account API checks the token first, and only then asks the ledger
+to move money or to read a row.
 """
 import itertools
 import threading
 from datetime import timedelta
 
-from mcp.server.mcpserver.exceptions import ToolError
+
+class LedgerError(Exception):
+    """What the ledger refuses: an unknown id, two accounts that are the same one, or more money than is there."""
 
 TRANSFER_FROM_CHECKING = "Transfer from ACC-1001"
 
@@ -95,7 +100,7 @@ class Bank:
     def list_accounts(self, customer_id):
         customer_id = normalize(customer_id)
         if customer_id not in CUSTOMERS:
-            raise ToolError(f"Unknown customer {customer_id}. A customer id is C- followed by digits.")
+            raise LedgerError(f"Unknown customer {customer_id}. A customer id is C- followed by digits.")
         accounts = [{"account_id": account_id, "type": account["type"], "currency": CURRENCY,
                      "balance": self._balances[account_id]}
                     for account_id, account in ACCOUNTS.items() if account["customer_id"] == customer_id]
@@ -117,13 +122,13 @@ class Bank:
 
     def transfer(self, from_account, to_account, amount, reference):
         if round(amount, 2) != amount:
-            raise ToolError("An amount has at most two decimals.")
+            raise LedgerError("An amount has at most two decimals.")
         with self._lock:
             source, target = self._known_account(from_account), self._known_account(to_account)
             if source == target:
-                raise ToolError("Choose two different accounts.")
+                raise LedgerError("Choose two different accounts.")
             if self._balances[source] < amount:
-                raise ToolError(f"Insufficient funds: the balance is {self._balances[source]:.2f} {CURRENCY}.")
+                raise LedgerError(f"Insufficient funds: the balance is {self._balances[source]:.2f} {CURRENCY}.")
             self._balances[source] = round(self._balances[source] - amount, 2)
             self._balances[target] = round(self._balances[target] + amount, 2)
             new_balance = self._balances[source]
@@ -134,7 +139,7 @@ class Bank:
     def freeze_card(self, card_id, reason):
         card_id = normalize(card_id)
         if card_id not in CARDS:
-            raise ToolError(f"Unknown card {card_id}. A card id is CARD- followed by digits.")
+            raise LedgerError(f"Unknown card {card_id}. A card id is CARD- followed by digits.")
         with self._lock:
             previous = self._card_status[card_id]
             self._card_status[card_id] = "FROZEN"
@@ -143,5 +148,5 @@ class Bank:
     def _known_account(self, account_id):
         account_id = normalize(account_id)
         if account_id not in ACCOUNTS:
-            raise ToolError(f"Unknown account {account_id}. An account id is ACC- followed by digits.")
+            raise LedgerError(f"Unknown account {account_id}. An account id is ACC- followed by digits.")
         return account_id

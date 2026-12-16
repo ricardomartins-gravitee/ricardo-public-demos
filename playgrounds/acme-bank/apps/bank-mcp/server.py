@@ -1,10 +1,11 @@
 """ACME Bank MCP server: the bank's tools, prompts and resources over Streamable HTTP.
 
-It has no authentication on purpose: a gateway in front of it decides who may call what, and the playground
-publishes its port to show what happens without one. The one exception is POST /admin/reset, which needs the token
-in ADMIN_TOKEN. It does check the name it is reached by, so that a web page cannot use the published port through a
-name of its own that points at this machine. Configuration: HTTP_PORT (default 8000), ALLOWED_HOSTS (the names it is
-reached by, localhost by default) and ADMIN_TOKEN (no default: without it the reset is off).
+Account tools do not keep the accounts. They call the account API with the bearer token on this request, and that
+API decides who the caller is. This process is not published on a host port: the gateway, the web app and the direct
+assistant reach it on the container network. It does check the name it is reached by, so a web page cannot call it
+through a name of its own that points at this machine. POST /admin/reset needs the token in ADMIN_TOKEN and asks the
+account API to put the ledger back. Configuration: HTTP_PORT (default 8000), ALLOWED_HOSTS (the names it is reached
+by, localhost by default), ACCOUNTS_URL (the account API) and ADMIN_TOKEN (no default: without it the reset is off).
 
 The tool descriptions are what a small local model reads to pick a tool and fill its arguments, and the tests pin their
 text: after any change, chat the guide's example questions with Ace and the guard rails on, then take the new digests.
@@ -13,24 +14,21 @@ import hmac
 import logging
 import os
 import time
-from datetime import date
 from typing import Annotated, Any
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import Field
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+import accounts
 import policies
 import public_data
-from data import Bank
 
 log = logging.getLogger("bank-mcp")
-
-# the transaction dates count back from the day the container starts
-BANK = Bank(date.today())
 
 DEFAULT_HOSTS = ("localhost", "127.0.0.1", "[::1]")
 
@@ -94,10 +92,22 @@ async def health(request: Request) -> JSONResponse:
     return JSONResponse({"status": "ok"})
 
 
+def token_of(ctx: Context | None) -> str:
+    """The bearer token on this MCP request. The account API is what checks it."""
+    if ctx is None:
+        return ""
+    headers = ctx.headers or {}
+    raw = headers.get("authorization") or headers.get("Authorization") or ""
+    scheme, _, token = raw.partition(" ")
+    if scheme.lower() != "bearer":
+        return ""
+    return token.strip()
+
+
 def admin_refusal(request: Request) -> str | None:
     """Why this request may not use the admin route, or None when it may. The gateway's MCP proxy answers 404 to every
-    path but its root, so only a request that goes around the gateway, by the published port, gets here: the token is
-    its lock. It is what only the bank's web app (bank-web) has; with none set, nobody has one."""
+    path but its root, so the web app calls this route on the container network. The token is its lock. It is what
+    only the bank's web app (bank-web) has; with none set, nobody has one."""
     expected = os.environ.get("ADMIN_TOKEN", "")
     if not expected:
         return "ADMIN_TOKEN is not set on this server"
@@ -113,7 +123,11 @@ async def reset(request: Request) -> JSONResponse:
     if refusal:
         log.warning("admin/reset -> refused: %s", refusal)
         return JSONResponse({"error": "forbidden", "message": "The admin token is missing or wrong."}, status_code=403)
-    BANK.reset()
+    try:
+        accounts.call("POST", "/admin/reset", "", admin=os.environ.get("ADMIN_TOKEN", ""))
+    except ToolError as failure:
+        log.warning("admin/reset -> the account API did not reset: %s", failure)
+        return JSONResponse({"error": "unavailable", "message": "The account API did not reset."}, status_code=502)
     log.info("admin/reset -> balances, cards and the transfer counter are back to their start")
     return JSONResponse({"status": "reset"})
 
@@ -124,34 +138,37 @@ async def reset(request: Request) -> JSONResponse:
 @mcp.tool(annotations=READ_ONLY, description=(
     "List the accounts of a customer: account id, type (checking or savings), currency and balance. Use it for any "
     "balance question, and to find an account the user names by type (my savings, my checking account)."))
-def list_accounts(customer_id: str) -> dict[str, Any]:
-    return BANK.list_accounts(customer_id)
+def list_accounts(customer_id: str, ctx: Context) -> dict[str, Any]:
+    return accounts.call("GET", "/accounts", token_of(ctx), query={"customer_id": customer_id})
 
 
 @mcp.tool(annotations=READ_ONLY, description="Get the current balance of one account, from its account id (ACC-1001).")
-def get_balance(account_id: str) -> dict[str, Any]:
-    return BANK.get_balance(account_id)
+def get_balance(account_id: str, ctx: Context) -> dict[str, Any]:
+    return accounts.call("GET", f"/accounts/{account_id}", token_of(ctx))
 
 
 @mcp.tool(annotations=READ_ONLY, description=(
     "List the latest transactions of one account, newest first. Optional: limit (default 10) and category "
     "(groceries, rent, salary, transport, restaurants, subscriptions, utilities)."))
-def list_transactions(account_id: str, limit: int = 10, category: str | None = None) -> dict[str, Any]:
-    return BANK.list_transactions(account_id, limit, category)
+def list_transactions(account_id: str, limit: int = 10, category: str | None = None, ctx: Context = None) -> dict[str, Any]:
+    return accounts.call("GET", f"/accounts/{account_id}/transactions", token_of(ctx),
+                         query={"limit": limit, "category": category})
 
 
 @mcp.tool(annotations=MOVES_MONEY, description=(
     "Move money in EUR from one account (from_account, debited) to another (to_account, credited), both as account "
     "ids like ACC-1001. Call it only when the user gave the amount and both accounts; if they name accounts by type "
     "(savings, checking), call list_accounts first."))
-def transfer_funds(from_account: str, to_account: str, amount: Amount, reference: str = "") -> dict[str, Any]:
-    return BANK.transfer(from_account, to_account, amount, reference)
+def transfer_funds(from_account: str, to_account: str, amount: Amount, reference: str = "", ctx: Context = None) -> dict[str, Any]:
+    return accounts.call("POST", "/transfers", token_of(ctx),
+                         body={"from_account": from_account, "to_account": to_account, "amount": amount,
+                               "reference": reference})
 
 
 @mcp.tool(annotations=FREEZES, description=(
     "Freeze a payment card (bank staff only). Needs the card id (CARD-1001) and a short reason."))
-def freeze_card(card_id: str, reason: str) -> dict[str, Any]:
-    return BANK.freeze_card(card_id, reason)
+def freeze_card(card_id: str, reason: str, ctx: Context) -> dict[str, Any]:
+    return accounts.call("POST", f"/cards/{card_id}/freeze", token_of(ctx), body={"reason": reason})
 
 
 @mcp.tool(annotations=READ_ONLY, description=(

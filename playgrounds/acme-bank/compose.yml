@@ -95,11 +95,13 @@ services:
     pull_policy: ${RICARDO_PUBLIC_DEMOS_ACME_BANK_PULL_POLICY:-build}   # build: build it here at each start; always: pull it, build it here if it cannot be pulled
     container_name: gio-acme-bank-plus-mcp
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:8111:8000"   # The MCP server, unprotected: calling it here skips the gateway
+    depends_on:
+      acme-bank-plus-accounts:
+        condition: service_healthy
     environment:
-      ADMIN_TOKEN: *admin-token   # Token required by POST /admin/reset
+      ADMIN_TOKEN: *admin-token   # Token required by POST /admin/reset, forwarded to the account API
       ALLOWED_HOSTS: acme-bank-plus-mcp,localhost,127.0.0.1,[::1]   # The host names it answers to
+      ACCOUNTS_URL: http://acme-bank-plus-accounts:8000   # The account API. Account tools forward the caller's token there
     labels:
       io.gravitee.name: ACME Bank MCP server
       io.gravitee.description: The bank's tools, served over MCP
@@ -152,7 +154,7 @@ services:
       acme-bank-plus-mcp:
         condition: service_healthy
     ports:
-      - "127.0.0.1:8114:8000"   # Ace with no gateway, identity or policy
+      - "127.0.0.1:8114:8000"   # Ace with no gateway: the account API still checks the token
     extra_hosts:
       - "host.docker.internal:host-gateway"   # Lets the container reach llama.cpp on this machine, also on Linux
     environment:
@@ -165,7 +167,7 @@ services:
       ALLOWED_HOSTS: acme-bank-plus-agent-direct,localhost,127.0.0.1,[::1]   # The host names it answers to
     labels:
       io.gravitee.name: Ace without the gateway
-      io.gravitee.description: The same assistant, called directly with no gateway, identity or policy
+      io.gravitee.description: The same assistant, called directly, with no gateway record
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
@@ -233,9 +235,34 @@ services:
       - "127.0.0.1:8113:8000"   # The bank's open REST API, which MCP Studio can turn into tools
     environment:
       HTTP_HOST: "0.0.0.0" # Listen on the container network for Compose peers and local port forwards
+      ROUTES: public   # Branches and rates only. Account routes run in their own container, which this keyless API does not target
     labels:
       io.gravitee.name: ACME Bank open API
       io.gravitee.description: The bank's open REST API, which MCP Studio can turn into tools
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+    networks:
+      - internal
+
+  acme-bank-plus-accounts:
+    image: ghcr.io/ricardomartins-gravitee/ricardo-public-demos/acme-bank-bank-api:latest
+    pull_policy: never
+    container_name: gio-acme-bank-plus-accounts
+    restart: unless-stopped
+    depends_on:
+      acme-bank-plus-api:
+        condition: service_healthy
+    environment:
+      HTTP_HOST: "0.0.0.0" # Listen on the container network for Compose peers and local port forwards
+      ROUTES: accounts   # Customer accounts only. No host port: the keyless gateway cannot reach them
+      AM_INTROSPECT_URL: http://am-gateway:8092/acme-bank/oauth/introspect   # Where a bearer token is checked
+      AM_CLIENT_ID: acme-bank-mcp   # The Access Management client that may introspect a token
+      AM_CLIENT_SECRET: *mcp-resource-secret   # RICARDO_PUBLIC_DEMOS_ACME_BANK_MCP_RESOURCE_SECRET
+      ADMIN_TOKEN: *admin-token   # Token required by POST /admin/reset
+    labels:
+      io.gravitee.name: ACME Bank account API
+      io.gravitee.description: Customer accounts, checked with the caller's token
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]

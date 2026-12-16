@@ -1,4 +1,8 @@
-"""The server as the container runs it: `python server.py` on a real port, then a real SIGTERM."""
+"""The server as the container runs it: `python server.py` on a real port, then a real SIGTERM.
+
+Account tools call a real HTTP account API started for the test. A call with no bearer token is a tool error and
+does not come back with a balance.
+"""
 import asyncio
 import json
 import os
@@ -6,12 +10,16 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 import unittest
 import urllib.error
 import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import httpx2
 from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOKEN = "demo-admin-token"
@@ -50,12 +58,45 @@ def post(port, path, body=None, headers=None):
         return refusal.code, refusal.headers, json.loads(text) if text.startswith(b"{") else None
 
 
+class Handler(BaseHTTPRequestHandler):
+    """The account API this process calls: a balance only for a bearer token, a reset only for the admin token."""
+
+    def log_message(self, fmt, *args):
+        return
+
+    def do_GET(self):
+        if self.headers.get("Authorization") != "Bearer test-token":
+            self.answer(401, {"error": "unauthorized", "message": "Sign in to use this."})
+            return
+        if self.path == "/accounts/ACC-1002":
+            self.answer(200, {"account_id": "ACC-1002", "balance": 15300, "currency": "EUR"})
+            return
+        self.answer(404, {"error": "not_found", "message": "Unknown account."})
+
+    def do_POST(self):
+        if self.path != "/admin/reset" or self.headers.get("X-Admin-Token") != TOKEN:
+            self.answer(403, {"error": "forbidden", "message": "The admin token is missing or wrong."})
+            return
+        self.answer(200, {"status": "reset"})
+
+    def answer(self, status, body):
+        raw = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+
 class Process(unittest.TestCase):
     def test_it_serves_on_http_port_and_stops_cleanly_on_sigterm(self):
         port = free_port()
-        process = subprocess.Popen([sys.executable, "server.py"], cwd=APP, stdout=subprocess.PIPE,
-                                   stderr=subprocess.STDOUT, text=True,
-                                   env={**os.environ, "HTTP_PORT": str(port), "ADMIN_TOKEN": TOKEN})
+        accounts = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=accounts.serve_forever, daemon=True).start()
+        accounts_url = f"http://127.0.0.1:{accounts.server_address[1]}"
+        process = subprocess.Popen(
+            [sys.executable, "server.py"], cwd=APP, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            env={**os.environ, "HTTP_PORT": str(port), "ADMIN_TOKEN": TOKEN, "ACCOUNTS_URL": accounts_url})
         try:
             self.assertEqual(wait_until_healthy(port, process), b'{"status":"ok"}')
             asyncio.run(self.ask(port))
@@ -71,21 +112,28 @@ class Process(unittest.TestCase):
                 process.kill()
             output = process.stdout.read()
             process.stdout.close()
+            accounts.shutdown()
+            accounts.server_close()
         self.assertIn("Application shutdown complete", output)
         self.assertIn("tools/call get_balance -> ok", output)
         self.assertIn("tools/call get_balance -> tool error", output)
-        for echoed in ("ACC-1002", "ACC-9999", "Terminating session", "Error executing tool"):
+        for echoed in ("ACC-1002", "ACC-9999", "test-token", TOKEN, "Terminating session", "Error executing tool"):
             self.assertNotIn(echoed, output)
 
     def check_the_transport(self, port):
         """Stateless and plain JSON, as the gateway and the traffic generator need: the options reach the real server."""
         call = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                 "params": {"name": "get_balance", "arguments": {"account_id": "ACC-1002"}}}
-        status, headers, body = post(port, "/", call, {"Content-Type": "application/json",
-                                                       "Accept": "application/json, text/event-stream"})
+        accept = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+        refused_status, refused_headers, refused = post(port, "/", call, accept)
+        status, headers, body = post(port, "/", call, {**accept, "Authorization": "Bearer test-token"})
+        self.assertEqual(refused_status, 200)
+        self.assertTrue(refused["result"]["isError"])
+        self.assertNotIn("15300", json.dumps(refused))
         self.assertEqual(status, 200)
         self.assertEqual(headers["Content-Type"], "application/json")
         self.assertIsNone(headers["Mcp-Session-Id"])
+        self.assertIsNone(refused_headers["Mcp-Session-Id"])
         self.assertEqual(body["result"]["structuredContent"]["balance"], 15300)
 
     def check_the_names(self, port):
@@ -107,11 +155,16 @@ class Process(unittest.TestCase):
         for mode, negotiated in (("legacy", "2025-11-25"), ("2026-07-28", "2026-07-28")):
             async with Client(url, mode=mode) as c:
                 self.assertEqual(c.protocol_version, negotiated)
+        async with httpx2.AsyncClient(headers={"Authorization": "Bearer test-token"}) as http:
+            async with Client(streamable_http_client(url, http_client=http)) as c:
+                result = await c.call_tool("get_balance", {"account_id": "ACC-1002"})
+                unknown = await c.call_tool("get_balance", {"account_id": "ACC-9999"})
         async with Client(url) as c:
-            result = await c.call_tool("get_balance", {"account_id": "ACC-1002"})
-            unknown = await c.call_tool("get_balance", {"account_id": "ACC-9999"})
+            unsigned = await c.call_tool("get_balance", {"account_id": "ACC-1002"})
         self.assertEqual(result.structured_content["balance"], 15300)
         self.assertTrue(unknown.is_error)
+        self.assertTrue(unsigned.is_error)
+        self.assertNotIn("15300", json.dumps(unsigned.model_dump()))
 
 
 if __name__ == "__main__":

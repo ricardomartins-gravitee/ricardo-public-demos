@@ -55,20 +55,17 @@ def admin_token(value):
 
 
 @contextlib.asynccontextmanager
-async def served(hosts="bank-mcp"):
+async def served(hosts="bank-mcp", headers=None):
     """The real app behind an in-memory transport, reached by the name the other containers use (ALLOWED_HOSTS). httpx
     does not run the ASGI lifespan, so it is started here, inside the test: anyio scopes must not cross asyncSetUp."""
     app = srv.mcp.streamable_http_app(**srv.http_options(hosts))
     async with app.router.lifespan_context(app):
         transport = httpx2.ASGITransport(app=app)
-        async with httpx2.AsyncClient(transport=transport, base_url=URL) as http:
+        async with httpx2.AsyncClient(transport=transport, base_url=URL, headers=headers) as http:
             yield http
 
 
 class Case(unittest.IsolatedAsyncioTestCase):
-    def setUp(self):
-        srv.BANK.reset()
-
     def data(self, result):
         self.assertFalse(result.is_error, result.content[0].text if result.content else "")
         return result.structured_content
@@ -168,59 +165,62 @@ class Tools(Case):
         async with Client(srv.mcp) as c:
             return self.error(await c.call_tool(name, arguments))
 
-    async def test_list_accounts(self):
-        result = await self.ok("list_accounts", customer_id="C-1001")
-        self.assertEqual([a["account_id"] for a in result["accounts"]], ["ACC-1001", "ACC-1002"])
-        self.assertIn("Unknown customer C-5", await self.fails("list_accounts", customer_id="C-5"))
+    async def test_an_account_tool_sends_the_callers_token_and_returns_what_the_api_answers(self):
+        seen = {}
 
-    async def test_get_balance(self):
-        self.assertEqual(await self.ok("get_balance", account_id="ACC-2001"),
-                         {"account_id": "ACC-2001", "balance": 920.10, "currency": "EUR"})
-        self.assertIn("Unknown account ACC-5", await self.fails("get_balance", account_id="ACC-5"))
-        self.assertIn("Unknown account C-1001", await self.fails("get_balance", account_id="C-1001"))
+        def fake(method, path, token, query=None, body=None, admin=None):
+            seen.update(method=method, path=path, token=token, query=query, body=body)
+            return {"customer_id": "C-1001", "accounts": [{"account_id": "ACC-1001"}]}
 
-    async def test_list_transactions_with_its_defaults_limit_and_category(self):
-        self.assertEqual((await self.ok("list_transactions", account_id="ACC-1001"))["count"], 10)
-        few = await self.ok("list_transactions", account_id="ACC-1001", limit=2, category="groceries")
-        self.assertEqual((few["count"], few["total"]), (2, round(-63.40 - 27.85, 2)))
-        self.assertIn("Unknown account ACC-5", await self.fails("list_transactions", account_id="ACC-5"))
+        with mock.patch.object(srv.accounts, "call", fake):
+            async with served(headers={"Authorization": "Bearer alice-token"}) as http:
+                async with Client(streamable_http_client(URL, http_client=http)) as c:
+                    result = self.data(await c.call_tool("list_accounts", {"customer_id": "C-1001"}))
+        self.assertEqual(result["accounts"][0]["account_id"], "ACC-1001")
+        self.assertEqual(seen, {"method": "GET", "path": "/accounts", "token": "alice-token",
+                                "query": {"customer_id": "C-1001"}, "body": None})
 
-    async def test_transfer_funds(self):
-        done = await self.ok("transfer_funds", from_account="ACC-1001", to_account="ACC-2001", amount=120.5,
-                             reference="lunch")
-        self.assertEqual((done["confirmation_id"], done["new_balance"], done["reference"]),
-                         ("TRF-000001", 4700.05, "lunch"))
-        self.assertEqual((await self.ok("get_balance", account_id="ACC-2001"))["balance"], 1040.60)
+    async def test_a_call_with_no_token_is_the_api_s_refusal(self):
+        def fake(method, path, token, query=None, body=None, admin=None):
+            self.assertEqual(token, "")
+            raise srv.ToolError("Sign in to use this.")
 
-    async def test_transfer_funds_refuses_what_cannot_happen(self):
-        cases = [({"from_account": "ACC-2001", "to_account": "ACC-1001", "amount": 1000}, "Insufficient funds"),
-                 ({"from_account": "ACC-2001", "to_account": "ACC-2001", "amount": 1}, "two different accounts"),
-                 ({"from_account": "ACC-2001", "to_account": "ACC-7", "amount": 1}, "Unknown account ACC-7"),
-                 ({"from_account": "ACC-2001", "to_account": "ACC-1001", "amount": 1.234}, "two decimals")]
-        for arguments, expected in cases:
-            with self.subTest(expected=expected):
-                self.assertIn(expected, await self.fails("transfer_funds", **arguments))
-        self.assertEqual((await self.ok("get_balance", account_id="ACC-2001"))["balance"], 920.10)
+        with mock.patch.object(srv.accounts, "call", fake):
+            self.assertIn("Sign in to use this.", await self.fails("get_balance", account_id="ACC-1001"))
 
     async def test_amounts_are_strict_json_numbers(self):
-        for bad in ("12000", "120", True, False, None, 0, -5):
-            with self.subTest(amount=bad):
-                self.assertIn("transfer_funds", await self.fails("transfer_funds", amount=bad, **MOVE))
-        self.assertEqual((await self.ok("get_balance", account_id="ACC-9001"))["balance"], 25000)
-        for good in (12000, 12000.0, 0.5):
-            with self.subTest(amount=good):
-                await self.ok("transfer_funds", amount=good, **MOVE)
+        called = []
+
+        def fake(method, path, token, query=None, body=None, admin=None):
+            called.append(body["amount"])
+            return {"confirmation_id": "TRF-000001"}
+
+        with mock.patch.object(srv.accounts, "call", fake):
+            for bad in ("12000", "120", True, False, None, 0, -5):
+                with self.subTest(amount=bad):
+                    self.assertIn("transfer_funds", await self.fails("transfer_funds", amount=bad, **MOVE))
+            self.assertEqual(called, [])
+            for good in (12000, 12000.0, 0.5):
+                with self.subTest(amount=good):
+                    await self.ok("transfer_funds", amount=good, **MOVE)
+            self.assertEqual(called, [12000, 12000.0, 0.5])
 
     async def test_a_loan_amount_is_strict_too(self):
         await self.fails("simulate_loan", amount="10000", years=5)
         self.assertEqual((await self.ok("simulate_loan", amount=10000, years=5))["annual_rate_percent"], 4.2)
 
-    async def test_freeze_card(self):
-        frozen = await self.ok("freeze_card", card_id="CARD-2001", reason="stolen")
-        self.assertEqual((frozen["status"], frozen["previous_status"], frozen["reason"]),
-                         ("FROZEN", "ACTIVE", "stolen"))
-        self.assertIn("Unknown card CARD-5", await self.fails("freeze_card", card_id="CARD-5", reason="x"))
-        await self.fails("freeze_card", card_id="CARD-2001")  # a reason is required
+    async def test_freeze_card_sends_the_card_and_the_reason_to_the_api(self):
+        seen = {}
+
+        def fake(method, path, token, query=None, body=None, admin=None):
+            seen.update(path=path, body=body)
+            return {"card_id": "CARD-2001", "status": "FROZEN", "previous_status": "ACTIVE", "reason": body["reason"]}
+
+        with mock.patch.object(srv.accounts, "call", fake):
+            frozen = await self.ok("freeze_card", card_id="CARD-2001", reason="stolen")
+            await self.fails("freeze_card", card_id="CARD-2001")  # a reason is required, so the API is not asked
+        self.assertEqual(seen, {"path": "/cards/CARD-2001/freeze", "body": {"reason": "stolen"}})
+        self.assertEqual(frozen["previous_status"], "ACTIVE")
 
     async def test_get_exchange_rate(self):
         self.assertEqual((await self.ok("get_exchange_rate", base="EUR", quote="USD", amount=1))["rate"], 1.0842)
@@ -254,7 +254,13 @@ class Tools(Case):
 
 class Logging(Case):
     async def test_one_line_per_request_naming_the_tool_and_never_its_arguments(self):
-        with self.assertLogs("bank-mcp", "INFO") as logs:
+        def fake(method, path, token, query=None, body=None, admin=None):
+            if path.endswith("ACC-5"):
+                from mcp.server.mcpserver.exceptions import ToolError
+                raise ToolError("Unknown account ACC-5. An account id is ACC- followed by digits.")
+            return {"confirmation_id": "TRF-000001"}
+
+        with self.assertLogs("bank-mcp", "INFO") as logs, mock.patch.object(srv.accounts, "call", fake):
             async with Client(srv.mcp) as c:
                 await c.list_tools()
                 await c.call_tool("transfer_funds", {"from_account": "ACC-1001", "to_account": "ACC-2001",
@@ -279,14 +285,15 @@ class OverHttp(Case):
         self.assertEqual((answer.status_code, answer.json()), (200, {"status": "ok"}))
 
     async def test_each_protocol_era_negotiates_and_serves_the_tools(self):
-        async with served() as http:
-            for mode, expected in ERAS.items():
-                with self.subTest(mode=mode):
-                    async with self.client(http, mode=mode) as c:
-                        self.assertEqual(c.protocol_version, expected)
-                        self.assertEqual([t.name for t in (await c.list_tools()).tools], TOOLS)
-                        balance = self.data(await c.call_tool("get_balance", {"account_id": "ACC-1002"}))
-                        self.assertEqual(balance["balance"], 15300)
+        with mock.patch.object(srv.accounts, "call", api_answers):
+            async with served(headers={"Authorization": "Bearer alice-token"}) as http:
+                for mode, expected in ERAS.items():
+                    with self.subTest(mode=mode):
+                        async with self.client(http, mode=mode) as c:
+                            self.assertEqual(c.protocol_version, expected)
+                            self.assertEqual([t.name for t in (await c.list_tools()).tools], TOOLS)
+                            balance = self.data(await c.call_tool("get_balance", {"account_id": "ACC-1002"}))
+                            self.assertEqual(balance["balance"], 15300)
 
     async def test_the_client_url_works_with_or_without_a_trailing_slash(self):
         async with served() as http:
@@ -296,20 +303,27 @@ class OverHttp(Case):
                         self.assertEqual(len((await c.list_tools()).tools), 8)
 
     async def test_a_strict_amount_is_refused_over_the_wire_in_both_eras(self):
-        async with served() as http:
-            for mode in ("legacy", "2026-07-28"):
-                with self.subTest(mode=mode):
-                    async with self.client(http, mode=mode) as c:
-                        self.error(await c.call_tool("transfer_funds", {**MOVE, "amount": "12000"}))
-                        self.data(await c.call_tool("transfer_funds", {**MOVE, "amount": 12000}))
+        with mock.patch.object(srv.accounts, "call", api_answers):
+            async with served(headers={"Authorization": "Bearer alice-token"}) as http:
+                for mode in ("legacy", "2026-07-28"):
+                    with self.subTest(mode=mode):
+                        async with self.client(http, mode=mode) as c:
+                            self.error(await c.call_tool("transfer_funds", {**MOVE, "amount": "12000"}))
+                            self.data(await c.call_tool("transfer_funds", {**MOVE, "amount": 12000}))
 
     async def test_a_call_needs_no_initialize_and_no_session_and_comes_back_as_json(self):
         """What the gateway and the traffic generator rely on: every call stands alone, and the answer is not a stream.
         A raw request, so that no client option can hide a change of the server's transport options."""
         call = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                 "params": {"name": "get_balance", "arguments": {"account_id": "ACC-1002"}}}
-        async with served() as http:
-            answer = await http.post("/", json=call, headers={"Accept": "application/json, text/event-stream"})
+        accept = {"Accept": "application/json, text/event-stream"}
+        with mock.patch.object(srv.accounts, "call", api_answers):
+            async with served() as http:
+                refused = await http.post("/", json=call, headers=accept)
+                answer = await http.post("/", json=call, headers={**accept, "Authorization": "Bearer alice-token"})
+        self.assertEqual(refused.status_code, 200)
+        self.assertTrue(refused.json()["result"]["isError"])
+        self.assertNotIn("15300", refused.text)
         self.assertEqual(answer.status_code, 200)
         self.assertEqual(answer.headers["content-type"], "application/json")
         self.assertNotIn("mcp-session-id", answer.headers)
@@ -366,51 +380,66 @@ class Names(Case):
         self.assertEqual(srv.http_options()["host"], "0.0.0.0")
 
 
+def api_answers(method, path, token, query=None, body=None, admin=None):
+    """What the account API would answer, for the tests that only need a body back."""
+    if token != "alice-token" and admin is None:
+        raise srv.ToolError("Sign in to use this.")
+    if path == "/accounts/ACC-1002":
+        return {"account_id": "ACC-1002", "balance": 15300, "currency": "EUR"}
+    if path == "/transfers":
+        return {"confirmation_id": "TRF-000001"}
+    if path == "/admin/reset":
+        return {"status": "reset"}
+    raise srv.ToolError(f"unexpected {method} {path}")
+
+
 class Admin(Case):
     """POST /admin/reset is the one route that is not MCP. The gateway's MCP proxy answers 404 to every path but its
-    root, so only a request that goes around the gateway reaches it: the route protects itself with a token."""
+    root, so the web app calls it on the container network. The token is its lock, and a token that passes is what
+    the account API, which holds the ledger, is asked with."""
 
-    async def reset_after_a_transfer(self, headers, token=TOKEN):
-        """The answer of the reset and the balance of ACC-1001 after it, once a transfer took EUR 600 from it."""
-        srv.BANK.reset()
-        with admin_token(token):
+    async def post_reset(self, headers, token=TOKEN):
+        calls = []
+
+        def fake(method, path, bearer, query=None, body=None, admin=None):
+            calls.append(admin)
+            return {"status": "reset"}
+
+        with admin_token(token), mock.patch.object(srv.accounts, "call", fake):
             async with served() as http:
-                async with Client(streamable_http_client(URL, http_client=http)) as c:
-                    await c.call_tool("transfer_funds", {"from_account": "ACC-1001", "to_account": "ACC-2001",
-                                                         "amount": 600})
-                    answer = await http.post("/admin/reset", headers=headers)
-                    balance = self.data(await c.call_tool("get_balance", {"account_id": "ACC-1001"}))["balance"]
-        return answer, balance
+                answer = await http.post("/admin/reset", headers=headers)
+        return answer, calls
 
-    async def test_reset_with_the_token_restores_the_starting_data(self):
-        answer, balance = await self.reset_after_a_transfer({"X-Admin-Token": TOKEN})
+    async def test_reset_with_the_token_asks_the_account_api(self):
+        answer, calls = await self.post_reset({"X-Admin-Token": TOKEN})
         self.assertEqual((answer.status_code, answer.json()), (200, {"status": "reset"}))
-        self.assertEqual(balance, 4820.55)
+        self.assertEqual(calls, [TOKEN])
 
-    async def test_reset_brings_a_frozen_card_back(self):
-        with admin_token(TOKEN):
-            async with served() as http:
-                async with Client(streamable_http_client(URL, http_client=http)) as c:
-                    await c.call_tool("freeze_card", {"card_id": "CARD-1001", "reason": "stolen"})
-                    await http.post("/admin/reset", headers={"X-Admin-Token": TOKEN})
-                    frozen = self.data(await c.call_tool("freeze_card", {"card_id": "CARD-1001", "reason": "stolen"}))
-        self.assertEqual(frozen["previous_status"], "ACTIVE")
-
-    async def test_reset_without_the_right_token_is_refused_and_changes_nothing(self):
+    async def test_reset_without_the_right_token_does_not_ask_the_api(self):
         for headers in ({}, {"X-Admin-Token": ""}, {"X-Admin-Token": "wrong"}, {"X-Admin-Token": TOKEN + "x"},
                         {"X-Admin-Token": TOKEN[:-1]}, {"X-Admin-Token": TOKEN.upper()}, {"Authorization": TOKEN}):
             with self.subTest(headers=headers):
-                answer, balance = await self.reset_after_a_transfer(headers)
+                answer, calls = await self.post_reset(headers)
                 self.assertEqual(answer.status_code, 403)
                 self.assertEqual(answer.json()["error"], "forbidden")
-                self.assertEqual(balance, 4220.55)
+                self.assertEqual(calls, [])
 
     async def test_reset_is_off_when_the_server_has_no_token(self):
         for token in (None, ""):
             for headers in ({}, {"X-Admin-Token": ""}, {"X-Admin-Token": "anything"}):
                 with self.subTest(token=token, headers=headers):
-                    answer, balance = await self.reset_after_a_transfer(headers, token)
-                    self.assertEqual((answer.status_code, balance), (403, 4220.55))
+                    answer, calls = await self.post_reset(headers, token)
+                    self.assertEqual(answer.status_code, 403)
+                    self.assertEqual(calls, [])
+
+    async def test_an_api_that_does_not_reset_is_said(self):
+        def fake(method, path, token, query=None, body=None, admin=None):
+            raise srv.ToolError("down")
+
+        with admin_token(TOKEN), mock.patch.object(srv.accounts, "call", fake):
+            async with served() as http:
+                answer = await http.post("/admin/reset", headers={"X-Admin-Token": TOKEN})
+        self.assertEqual((answer.status_code, answer.json()["error"]), (502, "unavailable"))
 
     async def test_a_refused_reset_is_logged_without_the_token_it_was_given(self):
         with self.assertLogs("bank-mcp", "WARNING") as logs, admin_token(TOKEN):
