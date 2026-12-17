@@ -1,0 +1,6 @@
+name: Sample desk
+description: The desk that answers from the sample tools.
+settings:
+  app:
+    type: SIMPLE
+    client_id: acme-labs-desk

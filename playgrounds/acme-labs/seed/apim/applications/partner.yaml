@@ -1,0 +1,6 @@
+name: Partner application
+description: Partner lab for AURORA-1. Posts a result and cannot export.
+settings:
+  app:
+    type: SIMPLE
+    client_id: acme-labs-partner

@@ -1,0 +1,3 @@
+hrid: acme-labs-catalog
+apis:
+  - {apiHrid: "${RICARDO_PUBLIC_DEMOS_ACME_LABS_ENV_ID}-labs-samples", location: Catalog, order: 0, visibility: PUBLIC}

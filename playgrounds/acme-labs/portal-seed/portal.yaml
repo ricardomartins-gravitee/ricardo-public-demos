@@ -1,0 +1,6 @@
+hrid: acme-labs-portal
+name: ACME Labs
+activeThemeHrid: acme-labs-theme
+structure:
+  topNavbar:
+    - {path: Catalog, visibility: PUBLIC}

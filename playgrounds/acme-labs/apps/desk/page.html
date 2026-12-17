@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ACME Labs sample desk</title>
+  <style>
+    body { font-family: Helvetica, Arial, sans-serif; margin: 24px; color: #1f2a44; background: #f4f6f8; }
+    h1 { font-size: 1.4rem; font-weight: 600; }
+    p { max-width: 42rem; }
+    button { margin: 0 8px 8px 0; padding: 8px 12px; border: 1px solid #1f2a44; background: #fff; cursor: pointer; }
+    pre { background: #fff; border: 1px solid #d5dbe6; padding: 12px; overflow: auto; min-height: 8rem; }
+  </style>
+</head>
+<body>
+  <h1>Sample desk</h1>
+  <p>These records are simulated. A question reads AURORA-1 through the gateway's tools. An export waits for a data manager and writes no file.</p>
+  <button type="button" data-id="result-partner-aurora">Post an AURORA result</button>
+  <button type="button" data-id="result-partner-birch">Post a BIRCH result</button>
+  <button type="button" data-id="result-direct-birch">Post BIRCH directly</button>
+  <button type="button" data-id="samples-at-risk">Stability window</button>
+  <button type="button" data-id="samples-consent">Withdrawn consent</button>
+  <button type="button" data-id="export-lab">Request an export</button>
+  <button type="button" data-id="export-partner">Export as the partner</button>
+  <pre id="out">Choose a button.</pre>
+  <script>
+    const LAB_UIS = ["http://localhost:9000", "http://127.0.0.1:9000"];
+    const out = document.getElementById("out");
+    async function run(id) {
+      out.textContent = "Working…";
+      const response = await fetch("/desk", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({id})
+      });
+      const body = await response.json();
+      out.textContent = JSON.stringify(body, null, 2);
+    }
+    for (const button of document.querySelectorAll("button[data-id]")) {
+      button.addEventListener("click", () => run(button.dataset.id));
+    }
+    addEventListener("message", (event) => {
+      if (event.source === parent && LAB_UIS.includes(event.origin) && event.data && event.data.type === "gravitee-lab:action") {
+        run(event.data.id);
+      }
+    });
+    for (const origin of LAB_UIS) parent.postMessage({type: "gravitee-lab:ready"}, origin);
+  </script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+name: ACME Labs tools
+description: Sample reads the sample desk uses to answer a study question
+contextPath: /acme-labs/tools/
+supportedProtocolVersions: ["2025-11-25", "2026-07-28"]
+fga: false
+plan:
+  name: Desk
+  security:
+    type: API_KEY
+    configuration: {}
+tools:
+  - {api: ACME Labs Samples, tool: listStudies}
+  - {api: ACME Labs Samples, tool: listStudySamples}
+  - {api: ACME Labs Samples, tool: getSample}
+upstreamAuth:
+  - api: ACME Labs Samples
+    type: api-key
+    apiKeyHeader: X-Gravitee-Api-Key
+    apiKey: '${RICARDO_PUBLIC_DEMOS_ACME_LABS_TOOL_KEY}'
+flows:
+  - name: Desk calls
+    enabled: true
+    selectors: [{type: MCP, methods: [tools/call]}]
+    request:
+      - name: 30 calls a minute
+        description: Limits how often the desk may call a tool
+        enabled: true
+        policy: rate-limit
+        configuration:
+          async: false
+          addHeaders: true
+          rate: {limit: 30, periodTime: 1, periodTimeUnit: MINUTES}
+    response: []
+    subscribe: []
+    publish: []
+subscriptions:
+  - application: Sample desk
+    plan: Desk
+    apiKey: '${RICARDO_PUBLIC_DEMOS_ACME_LABS_AGENT_KEY}'
