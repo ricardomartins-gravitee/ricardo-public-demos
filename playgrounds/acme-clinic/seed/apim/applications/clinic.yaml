@@ -1,0 +1,6 @@
+name: Clinic application
+description: Clinic staff. Reads the chart and holds a packet.
+settings:
+  app:
+    type: SIMPLE
+    client_id: acme-clinic

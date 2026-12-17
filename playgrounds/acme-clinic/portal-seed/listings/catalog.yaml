@@ -1,0 +1,3 @@
+hrid: acme-clinic-catalog
+apis:
+  - {apiHrid: "${RICARDO_PUBLIC_DEMOS_ACME_CLINIC_ENV_ID}-clinic-chart", location: Catalog, order: 0, visibility: PUBLIC}

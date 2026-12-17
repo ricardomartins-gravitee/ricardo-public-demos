@@ -1,0 +1,41 @@
+name: ACME Clinic tools
+description: Chart reads the authorization desk uses to draft a packet
+contextPath: /acme-clinic/tools/
+supportedProtocolVersions: ["2025-11-25", "2026-07-28"]
+fga: false
+plan:
+  name: Desk
+  security:
+    type: API_KEY
+    configuration: {}
+tools:
+  - {api: ACME Clinic Chart, tool: listPatients}
+  - {api: ACME Clinic Chart, tool: getPatient}
+  - {api: ACME Clinic Chart, tool: getChart}
+  - {api: ACME Clinic Chart, tool: getReleasedResults}
+  - {api: ACME Clinic Chart, tool: getPayerRule}
+upstreamAuth:
+  - api: ACME Clinic Chart
+    type: api-key
+    apiKeyHeader: X-Gravitee-Api-Key
+    apiKey: '${RICARDO_PUBLIC_DEMOS_ACME_CLINIC_TOOL_KEY}'
+flows:
+  - name: Desk calls
+    enabled: true
+    selectors: [{type: MCP, methods: [tools/call]}]
+    request:
+      - name: 30 calls a minute
+        description: Limits how often the desk may call a tool
+        enabled: true
+        policy: rate-limit
+        configuration:
+          async: false
+          addHeaders: true
+          rate: {limit: 30, periodTime: 1, periodTimeUnit: MINUTES}
+    response: []
+    subscribe: []
+    publish: []
+subscriptions:
+  - application: Authorization desk
+    plan: Desk
+    apiKey: '${RICARDO_PUBLIC_DEMOS_ACME_CLINIC_AGENT_KEY}'

@@ -1,0 +1,7 @@
+api: ACME Clinic Chart
+operations:
+  - listPatients
+  - getPatient
+  - getChart
+  - getReleasedResults
+  - getPayerRule

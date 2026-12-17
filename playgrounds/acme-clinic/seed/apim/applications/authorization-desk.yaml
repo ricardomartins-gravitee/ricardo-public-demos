@@ -1,0 +1,6 @@
+name: Authorization desk
+description: The desk that drafts a packet from the chart tools.
+settings:
+  app:
+    type: SIMPLE
+    client_id: acme-clinic-desk

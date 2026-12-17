@@ -1,0 +1,135 @@
+{
+  "api": {
+    "definitionVersion": "V4",
+    "type": "PROXY",
+    "id": "c11c1c00-0000-4000-8000-000000000001",
+    "name": "ACME Clinic Chart",
+    "apiVersion": "1.0",
+    "description": "Simulated chart. The clinic plan reads it. The patient plan reads a released result.",
+    "crossId": "${RICARDO_PUBLIC_DEMOS_ACME_CLINIC_ENV_ID}-clinic-chart",
+    "state": "STARTED",
+    "lifecycleState": "PUBLISHED",
+    "visibility": "PUBLIC",
+    "labels": ["acme-clinic"],
+    "tags": [],
+    "flowExecution": {"mode": "DEFAULT", "matchRequired": false},
+    "analytics": {"enabled": true},
+    "flows": [],
+    "listeners": [
+      {
+        "type": "HTTP",
+        "paths": [{"path": "/acme-clinic/", "overrideAccess": false}],
+        "pathMappings": [],
+        "cors": {
+          "enabled": true,
+          "allowCredentials": false,
+          "allowOrigin": ["http://localhost:8085", "http://127.0.0.1:8085"],
+          "allowMethods": ["GET", "POST", "HEAD", "OPTIONS"],
+          "allowHeaders": ["X-Gravitee-Api-Key", "Accept", "Content-Type", "Authorization"],
+          "exposeHeaders": ["X-Acme-Clinic-Actor"],
+          "maxAge": 3600,
+          "runPolicies": false,
+          "allowPrivateNetwork": false
+        },
+        "entrypoints": [{"type": "http-proxy", "qos": "AUTO", "configuration": {}}]
+      }
+    ],
+    "endpointGroups": [
+      {
+        "name": "default-group",
+        "type": "http-proxy",
+        "loadBalancer": {"type": "ROUND_ROBIN"},
+        "sharedConfiguration": "{\"http\": {\"version\": \"HTTP_1_1\", \"connectTimeout\": 3000, \"readTimeout\": 10000, \"idleTimeout\": 60000, \"maxConcurrentConnections\": 20, \"keepAlive\": true, \"keepAliveTimeout\": 30000, \"pipelining\": false, \"useCompression\": true, \"followRedirects\": false, \"propagateClientAcceptEncoding\": false, \"propagateClientHost\": false}, \"proxy\": {\"enabled\": false, \"useSystemProxy\": false}, \"ssl\": {\"trustAll\": false, \"hostnameVerifier\": true, \"trustStore\": {\"type\": \"\"}, \"keyStore\": {\"type\": \"\"}}}",
+        "services": {},
+        "endpoints": [
+          {
+            "name": "acme-clinic-chart",
+            "type": "http-proxy",
+            "weight": 1,
+            "inheritConfiguration": true,
+            "secondary": false,
+            "tenants": [],
+            "configuration": {"target": "${RICARDO_PUBLIC_DEMOS_ACME_CLINIC_BACKEND_URL}"},
+            "services": {}
+          }
+        ]
+      }
+    ]
+  },
+  "plans": [
+    {
+      "definitionVersion": "V4",
+      "name": "Clinic",
+      "description": "Clinic staff. The gateway marks the caller as the clinic.",
+      "mode": "STANDARD",
+      "type": "API",
+      "status": "PUBLISHED",
+      "validation": "AUTO",
+      "order": 1,
+      "tags": [],
+      "characteristics": ["Reads the chart", "Holds a packet"],
+      "excludedGroups": [],
+      "commentRequired": false,
+      "flows": [
+        {
+          "name": "Mark the clinic",
+          "enabled": true,
+          "selectors": [{"type": "HTTP", "path": "/", "pathOperator": "STARTS_WITH"}],
+          "request": [
+            {
+              "name": "Mark the clinic",
+              "description": "Adds X-Acme-Clinic-Actor so the chart can tell this plan from the patient plan",
+              "enabled": true,
+              "policy": "transform-headers",
+              "configuration": {
+                "scope": "REQUEST",
+                "addHeaders": [{"name": "X-Acme-Clinic-Actor", "value": "clinic"}]
+              }
+            }
+          ],
+          "response": [],
+          "subscribe": [],
+          "publish": []
+        }
+      ],
+      "security": {"type": "API_KEY", "configuration": {}}
+    },
+    {
+      "definitionVersion": "V4",
+      "name": "Patient",
+      "description": "The patient. The gateway marks the caller as the patient.",
+      "mode": "STANDARD",
+      "type": "API",
+      "status": "PUBLISHED",
+      "validation": "AUTO",
+      "order": 2,
+      "tags": [],
+      "characteristics": ["Reads a released result"],
+      "excludedGroups": [],
+      "commentRequired": false,
+      "flows": [
+        {
+          "name": "Mark the patient",
+          "enabled": true,
+          "selectors": [{"type": "HTTP", "path": "/", "pathOperator": "STARTS_WITH"}],
+          "request": [
+            {
+              "name": "Mark the patient",
+              "description": "Adds X-Acme-Clinic-Actor so the chart refuses the chart and a packet",
+              "enabled": true,
+              "policy": "transform-headers",
+              "configuration": {
+                "scope": "REQUEST",
+                "addHeaders": [{"name": "X-Acme-Clinic-Actor", "value": "patient"}]
+              }
+            }
+          ],
+          "response": [],
+          "subscribe": [],
+          "publish": []
+        }
+      ],
+      "security": {"type": "API_KEY", "configuration": {}}
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+subscriptions:
+  - application: Clinic application
+    api: ACME Clinic Chart
+    plan: Clinic
+    apiKey: '${RICARDO_PUBLIC_DEMOS_ACME_CLINIC_CLINIC_KEY}'
+  - application: Patient application
+    api: ACME Clinic Chart
+    plan: Patient
+    apiKey: '${RICARDO_PUBLIC_DEMOS_ACME_CLINIC_PATIENT_KEY}'
+  - application: Chart tools
+    api: ACME Clinic Chart
+    plan: Clinic
+    apiKey: '${RICARDO_PUBLIC_DEMOS_ACME_CLINIC_TOOL_KEY}'

@@ -1,0 +1,95 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ACME Clinic Chart",
+    "version": "1.0.0",
+    "description": "Simulated chart for two patients. A packet is held for a clinician and is not sent to a payer."
+  },
+  "paths": {
+    "/v1/patients": {
+      "get": {
+        "operationId": "listPatients",
+        "summary": "List the simulated patients",
+        "responses": {
+          "200": {"description": "The patients."}
+        }
+      }
+    },
+    "/v1/patients/{id}": {
+      "get": {
+        "operationId": "getPatient",
+        "summary": "Read one patient",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "The patient."},
+          "404": {"description": "No patient has that id."}
+        }
+      }
+    },
+    "/v1/patients/{id}/chart": {
+      "get": {
+        "operationId": "getChart",
+        "summary": "Read the chart, the order and the evidence",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "The chart."},
+          "403": {"description": "A patient key cannot read a chart."}
+        }
+      }
+    },
+    "/v1/patients/{id}/results": {
+      "get": {
+        "operationId": "getReleasedResults",
+        "summary": "Read results that have been released",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "Released results. An unreleased result is left out."}
+        }
+      }
+    },
+    "/v1/payers/{payer}/rules/{procedure}": {
+      "get": {
+        "operationId": "getPayerRule",
+        "summary": "Read the payer rule for a procedure",
+        "parameters": [
+          {"name": "payer", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "procedure", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "The rule and the evidence it asks for."}
+        }
+      }
+    },
+    "/v1/packets": {
+      "post": {
+        "operationId": "holdPacket",
+        "summary": "Hold a packet for a clinician",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["patient", "order"],
+                "properties": {
+                  "patient": {"type": "string"},
+                  "order": {"type": "string"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {"description": "The packet is waiting for a clinician. It was not sent."},
+          "403": {"description": "A patient key cannot hold a packet."}
+        }
+      }
+    }
+  }
+}
