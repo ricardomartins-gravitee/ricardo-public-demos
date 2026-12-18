@@ -3,9 +3,11 @@
 ## What it is
 
 The MCP server of ACME Bank: accounts, cards, transfers and public banking information, as tools an AI agent can
-call. It is built with the official `mcp` SDK, keeps its data in memory and has **no authentication** on MCP: the
-playground puts the Gravitee gateway in front of it, and publishes its own port to show what an unprotected server
-allows. The one route that is not MCP, `POST /admin/reset`, asks for a token (see Admin route).
+call. It is built with the official `mcp` SDK. Account tools do not keep the accounts. They call the account API
+with the bearer token on the request, and that API decides who the caller is. Public tools (rates, a loan, branches)
+are answered here. Compose does not publish a host port: the gateway, the web app and the direct assistant reach it
+on the container network. The one route that is not MCP, `POST /admin/reset`, asks for a token and then asks the
+account API to put the ledger back (see Admin route).
 
 - MCP over Streamable HTTP at `/` (stateless, JSON answers), protocol versions 2026-07-28 and 2025-11-25
 - `GET /health` answers `{"status": "ok"}`
@@ -17,11 +19,11 @@ allows. The one route that is not MCP, `POST /admin/reset`, asks for a token (se
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `list_accounts` | `customer_id` | Accounts of a customer with type, currency and balance |
-| `get_balance` | `account_id` | Balance of one account |
-| `list_transactions` | `account_id`, `limit` (10), `category` | Latest transactions, newest first, with `count` and `total` of the rows returned |
-| `transfer_funds` | `from_account`, `to_account`, `amount`, `reference` | Moves EUR between two accounts and returns a confirmation id |
-| `freeze_card` | `card_id`, `reason` | Freezes a card; freezing a frozen card is not an error |
+| `list_accounts` | `customer_id` | Accounts of a customer, from the account API |
+| `get_balance` | `account_id` | Balance of one account, from the account API |
+| `list_transactions` | `account_id`, `limit` (10), `category` | Latest transactions, from the account API |
+| `transfer_funds` | `from_account`, `to_account`, `amount`, `reference` | Moves EUR between two accounts, on the account API |
+| `freeze_card` | `card_id`, `reason` | Freezes a card, on the account API |
 | `get_exchange_rate` | `base` (the currency the amount is in), `quote`, `amount` | Rate between two of EUR, USD, GBP, CHF, JPY, CAD, SEK, and `converted`: the `amount` in `base` as an amount in `quote`, to two decimals (1 for the plain rate) |
 | `simulate_loan` | `amount`, `years`, `annual_rate_percent` (4.2) | Monthly payment and total cost |
 | `find_branches` | `city` | Branches of a city with address and opening hours |
@@ -39,8 +41,8 @@ a tool. The tests pin the text the model reads. After a change, chat the guide's
 guard rails on, then take the new digests.
 
 **Money arguments are strict**: `amount` must be a JSON number above zero. `"12000"` is refused, where the SDK would
-otherwise read it as 12000.0 while a gateway rule that reads the raw request sees a string. The server enforces funds,
-never limits: the limits (EUR 10,000 for anyone, EUR 500 for an agent acting for a customer) belong to the gateway.
+otherwise read it as 12000.0 while a gateway rule that reads the raw request sees a string. The account API enforces
+funds, never limits: the limits (EUR 10,000 for anyone, EUR 500 for an agent acting for a customer) belong to the gateway.
 
 **The exchange tool does the sum.** A small model that is given only a rate multiplies it badly, so
 `get_exchange_rate` takes the amount and answers `converted`. The amount is required (1 for the plain rate): a model
@@ -55,40 +57,28 @@ It converts with the exact rate, not the one rounded to four decimals that it sh
 
 ## Who may reach it by which name
 
-The MCP endpoint asks no one who they are, so the published port must not be usable from a web page: a page on another
-site that makes your browser call `localhost:8111` is refused. A call needs a `Host` from `ALLOWED_HOSTS` (`421`
-otherwise: the DNS rebinding trick, a hostile name that points at this machine, sends its own name), an `Origin` from
-the same names when a browser sends one (`403`), and a JSON body (`400` for the plain text a page can send without
-asking the browser's leave). The Compose file adds the service's own name, `acme-bank-plus-mcp`, which is how the gateway and the
-other containers reach it; give your own host name in `ALLOWED_HOSTS` when the gateway reaches it by another. `/health`
-and the admin route are not MCP: `/admin/reset` has its token.
+Compose does not publish a host port. A call still needs a `Host` from `ALLOWED_HOSTS` (`421` otherwise: the DNS
+rebinding trick, a hostile name that points at this machine, sends its own name), an `Origin` from the same names when
+a browser sends one (`403`), and a JSON body (`400` for the plain text a page can send without asking the browser's
+leave). The Compose file adds the service's own name, `acme-bank-plus-mcp`, which is how the gateway and the other
+containers reach it; give your own host name in `ALLOWED_HOSTS` when the gateway reaches it by another. Who the caller
+is is the account API's question, asked with the bearer token on the request. `/health` and the admin route are not
+MCP: `/admin/reset` has its token.
 
 ## Admin route
 
 `POST /admin/reset` is not MCP: it answers `403` unless the `X-Admin-Token` header equals `ADMIN_TOKEN`, and always when
-the server has no token. The gateway's MCP proxy answers `404` to every path but its root (its first flow, `Only the MCP
-endpoint`), so a signed-in customer cannot reach the route through it: the token is the lock for the published port and
-for anything else that goes around the gateway. The bank's web app (acme-bank-plus-web) is the one that holds it. A refused call is
-logged, without the token it carried.
+the server has no token. A token that passes is sent on to the account API, which holds the ledger and checks it again.
+If that API does not reset, this route answers `502`. The gateway's MCP proxy answers `404` to every path but its root
+(its first flow, `Only the MCP endpoint`), so a signed-in customer cannot reach the route through it. The bank's web
+app (acme-bank-plus-web) is the one that holds the token, and it calls this route on the container network. A refused
+call is logged, without the token it carried.
 
 ## Data
 
-The same at every start. Transaction dates are counted back from the day the container started, and each account has
-12 to 15 transactions in groceries, rent, salary, transport, restaurants, subscriptions and utilities (the savings
-account has interest and transfers).
-
-| Customer | Accounts | Card | Opening balance (EUR) |
-|---|---|---|---|
-| `C-1001` Alice Martin | `ACC-1001` checking | `CARD-1001` | 4,820.55 |
-| | `ACC-1002` savings | | 15,300.00 |
-| `C-2001` Bob Chen | `ACC-2001` checking | `CARD-2001` | 920.10 |
-| `C-9001` Traffic Test | `ACC-9001` checking | `CARD-9001` | 25,000.00 |
-
-`C-9001` is not part of the story. It is there for the traffic generator, which freezes `CARD-9001` and moves money
-to and from `ACC-9001` so the story's cards stay active and its balances stay where the guide says they are.
-
-A transfer changes balances, not the transaction history. `POST /admin/reset` puts balances, cards and the
-confirmation counter back; nothing else changes at runtime. The history is fixed data.
+The accounts, cards and balances live in the account API. This server does not keep them. The starting data, and what
+`POST /admin/reset` restores, is described in the [account API](../bank-api/README.md). Rates, loans and branches are
+answered here, from `public_data.py`.
 
 ## Environment
 
@@ -96,13 +86,17 @@ confirmation counter back; nothing else changes at runtime. The history is fixed
 |---|---|---|
 | `HTTP_PORT` | Port the server listens on, on every interface | `8000` |
 | `ALLOWED_HOSTS` | Names the server is reached by, comma separated, without port: the `Host` of a call, and the `Origin` of a browser's | `localhost,127.0.0.1,[::1]` |
-| `ADMIN_TOKEN` | What `POST /admin/reset` asks for in `X-Admin-Token`; without it the route refuses every call | none |
+| `ACCOUNTS_URL` | The account API. Account tools forward the caller's bearer token there | `http://acme-bank-plus-accounts:8000` |
+| `ADMIN_TOKEN` | What `POST /admin/reset` asks for in `X-Admin-Token`, then forwards; without it the route refuses every call | none |
 
 ## Run
 
 ```bash
-docker build -q -t acme-bank-plus-mcp . && docker run --rm -p 127.0.0.1:8000:8000 acme-bank-plus-mcp   # MCP at http://localhost:8000/
+docker build -q -t acme-bank-plus-mcp . && docker run --rm -e ACCOUNTS_URL=http://host.docker.internal:8001 -p 127.0.0.1:8000:8000 acme-bank-plus-mcp   # MCP at http://localhost:8000/
 ```
+
+The playground itself does not publish this port. The line above is for running the process on its own, against an
+account API you can reach.
 
 The log has one line per MCP request, naming the tool, the prompt or the resource and how it went, never its arguments:
 `tools/call get_balance -> ok in 1 ms (protocol 2026-07-28)`.

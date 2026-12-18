@@ -33,10 +33,9 @@ The apps are built here from `apps/` at each start. Set `RICARDO_PUBLIC_DEMOS_AC
 | Port | What it is | Login |
 |---|---|---|
 | 8110 | The ACME Bank app, http://localhost:8110 | The accounts below |
-| 8111 | The bank's MCP server, unprotected: calling it skips the gateway | None |
 | 8112 | Ace, behind the gateway's A2A proxy | None |
-| 8113 | The bank's open REST API | None |
-| 8114 | Ace with no gateway, identity or policy | None |
+| 8113 | The bank's open REST API: branches and rates | None |
+| 8114 | Ace with no gateway. The account API still checks the token | None |
 
 Every port binds `127.0.0.1`. The lessons also use the consoles of the platform:
 

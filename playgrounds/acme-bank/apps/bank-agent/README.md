@@ -8,7 +8,7 @@ the model asks the bank's tools (MCP), Ace answers. The same image runs twice:
 | Service | Ace | Model | Tools | Acts as |
 |---|---|---|---|---|
 | `acme-bank-plus-agent` | behind the gateway | the gateway's LLM proxy, with Ace's API key | the gateway's MCP proxy | the user, through Ace (token exchange at AM) |
-| `acme-bank-plus-agent-direct` | no gateway | llama.cpp | the bank's MCP server | nobody: no key, no identity, no policy |
+| `acme-bank-plus-agent-direct` | no gateway | llama.cpp | the bank's MCP server | the user, token forwarded as is. The account API checks it. No gateway policy |
 
 How a turn goes, behind the gateway:
 
