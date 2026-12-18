@@ -1,0 +1,6 @@
+name: Chart tools
+description: The key the tool endpoint uses when it calls the chart.
+settings:
+  app:
+    type: SIMPLE
+    client_id: acme-clinic-tools

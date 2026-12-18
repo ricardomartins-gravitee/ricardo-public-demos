@@ -1,0 +1,6 @@
+name: Patient application
+description: The patient. Reads a released result.
+settings:
+  app:
+    type: SIMPLE
+    client_id: acme-clinic-patient

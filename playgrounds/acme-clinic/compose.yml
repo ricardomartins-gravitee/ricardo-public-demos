@@ -1,0 +1,137 @@
+# Demo secrets shared by the chart, the desk and the seed. Change one in the shell or in this playground's .env.
+x-acme-clinic-secrets:
+  apim-password: &apim-password ${RICARDO_PUBLIC_DEMOS_ACME_CLINIC_APIM_PASSWORD:-admin} # Password of admin in API Management
+  clinic-key: &clinic-key ${RICARDO_PUBLIC_DEMOS_ACME_CLINIC_CLINIC_KEY:-acme-clinic-clinic} # API key of the clinic plan
+  patient-key: &patient-key ${RICARDO_PUBLIC_DEMOS_ACME_CLINIC_PATIENT_KEY:-acme-clinic-patient} # API key of the patient plan
+  tool-key: &tool-key ${RICARDO_PUBLIC_DEMOS_ACME_CLINIC_TOOL_KEY:-acme-clinic-tool} # API key the tool endpoint uses when it calls the chart
+  agent-key: &agent-key ${RICARDO_PUBLIC_DEMOS_ACME_CLINIC_AGENT_KEY:-acme-clinic-desk} # API key of the authorization desk on the tool endpoint
+
+x-gravitee:
+  kind: playground
+  name: "ACME Clinic"
+  category: AI
+  description: Prior-authorization desk that drafts a scan packet from a simulated clinic chart, with the chart API on the gateway
+  tags: [AI Agents, API Management, MCP, API keys]
+  duration: 20 min
+  first_start: 8 min
+  requires:
+    images:
+      APIM_VERSION: "4.13"
+    license:
+      - gamma-aim-module
+      - gamma-aim-entrypoint-mcp-studio
+      - gamma-aim-endpoint-tools-http
+  consoles: [acme-clinic-desk, gamma-ui]
+  accounts:
+    - for: "Gamma console: Platform administrator"
+      username: admin
+      password: *apim-password
+    - for: "Clinic plan: API key"
+      key: *clinic-key
+    - for: "Patient plan: API key"
+      key: *patient-key
+    - for: "Chart tools: API key"
+      key: *tool-key
+    - for: "Authorization desk: API key"
+      key: *agent-key
+
+services:
+
+  acme-clinic-chart:
+    image: ghcr.io/ricardomartins-gravitee/ricardo-public-demos/acme-clinic-chart:latest
+    build: ./apps/chart
+    pull_policy: ${RICARDO_PUBLIC_DEMOS_ACME_CLINIC_PULL_POLICY:-build} # build: this worktree's chart. always: pull the published image
+    container_name: gio-acme-clinic-chart
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8170:8000" # ACME Clinic chart, unprotected: calling it skips the gateway
+    environment:
+      HTTP_HOST: "0.0.0.0" # Listen on the container network for the gateway and local port forwards
+      HTTP_PORT: "8000"
+    labels:
+      io.gravitee.name: ACME Clinic chart
+      io.gravitee.description: Simulated chart of Maya Chen and Owen Brooks
+      io.gravitee.group: API Management
+      io.gravitee.console.acme-clinic-chart.name: ACME Clinic chart
+      io.gravitee.console.acme-clinic-chart.url: http://localhost:8170/v1/patients
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+
+  acme-clinic-desk:
+    image: ghcr.io/ricardomartins-gravitee/ricardo-public-demos/acme-clinic-desk:latest
+    build: ./apps/desk
+    pull_policy: ${RICARDO_PUBLIC_DEMOS_ACME_CLINIC_PULL_POLICY:-build} # build: this worktree's desk. always: pull the published image
+    container_name: gio-acme-clinic-desk
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8171:8000" # Authorization desk
+    depends_on:
+      acme-clinic-chart:
+        condition: service_healthy
+      acme-clinic-seed:
+        condition: service_completed_successfully
+    environment:
+      HTTP_HOST: "0.0.0.0" # Listen on the container network so the Lab UI can open the page
+      HTTP_PORT: "8000"
+      ACME_CLINIC_GATEWAY_URL: http://apim-gateway:8082 # Gateway the chart calls and the tools use
+      ACME_CLINIC_BACKEND_URL: http://acme-clinic-chart:8000 # Chart process, for the direct button
+      ACME_CLINIC_MCP_URL: http://apim-gateway:8082/acme-clinic/tools/ # Tool endpoint of ACME Clinic tools
+      ACME_CLINIC_CLINIC_KEY: *clinic-key
+      ACME_CLINIC_PATIENT_KEY: *patient-key
+      ACME_CLINIC_AGENT_KEY: *agent-key
+    labels:
+      io.gravitee.name: Authorization desk
+      io.gravitee.description: Drafts a packet from the chart tools and can hold it for a clinician
+      io.gravitee.group: API Management
+      io.gravitee.console.acme-clinic-desk.name: Authorization desk
+      io.gravitee.console.acme-clinic-desk.url: http://localhost:8171
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+
+  acme-clinic-seed:
+    image: ghcr.io/gravitee-io-labs/gravitee-lab/seeder:latest
+    build: ../../../../../seeder
+    pull_policy: build # The Lab seeder, built from this machine's Gravitee Lab checkout
+    container_name: gio-acme-clinic-seed
+    restart: "no"
+    depends_on:
+      apim-management-api:
+        condition: service_healthy
+      acme-clinic-chart:
+        condition: service_healthy
+    volumes:
+      - ./seed/apim/apis:/seed/apim/apis:ro
+      - ./seed/apim/applications:/seed/apim/applications:ro
+      - ./seed/apim/subscriptions:/seed/apim/subscriptions:ro
+      - ./seed/apim/settings.yaml:/seed/apim/settings.yaml:ro
+      - ./seed/aim/api-tools:/seed/aim/api-tools:ro
+      - ./seed/aim/studios:/seed/aim/studios:ro
+      - ./portal-seed:/seed/apim/portal:ro
+      - ./.state:/state # What the seed created, to remove it later
+    environment:
+      APIM_MANAGEMENT_URL: http://apim-management-api:8083
+      APIM_USERNAME: admin
+      APIM_PASSWORD: *apim-password
+      APIM_ENV: ${RICARDO_PUBLIC_DEMOS_ACME_CLINIC_ENV_ID:-DEFAULT} # API Management environment the playground publishes into
+      APIM_GATEWAY_URL: http://localhost:8082
+      GATEWAY_INTERNAL_URL: http://apim-gateway:8082
+      RICARDO_PUBLIC_DEMOS_ACME_CLINIC_ENV_ID: ${RICARDO_PUBLIC_DEMOS_ACME_CLINIC_ENV_ID:-DEFAULT}
+      RICARDO_PUBLIC_DEMOS_ACME_CLINIC_BACKEND_URL: http://acme-clinic-chart:8000 # Chart as the gateway reaches it
+      RICARDO_PUBLIC_DEMOS_ACME_CLINIC_CLINIC_KEY: *clinic-key
+      RICARDO_PUBLIC_DEMOS_ACME_CLINIC_PATIENT_KEY: *patient-key
+      RICARDO_PUBLIC_DEMOS_ACME_CLINIC_TOOL_KEY: *tool-key
+      RICARDO_PUBLIC_DEMOS_ACME_CLINIC_AGENT_KEY: *agent-key
+    labels:
+      io.gravitee.name: Playground seed
+      io.gravitee.description: Publishes the chart, the clinic and patient keys, and the tools the desk calls
+      io.gravitee.group: API Management
+      io.gravitee.role: seed
+    networks: [internal]
