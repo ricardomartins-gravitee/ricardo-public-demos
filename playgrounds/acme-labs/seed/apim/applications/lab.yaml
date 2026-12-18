@@ -1,0 +1,6 @@
+name: Lab application
+description: The lab. Reads every study and requests an export.
+settings:
+  app:
+    type: SIMPLE
+    client_id: acme-labs

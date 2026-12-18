@@ -1,0 +1,5 @@
+api: ACME Labs Samples
+operations:
+  - listStudies
+  - listStudySamples
+  - getSample

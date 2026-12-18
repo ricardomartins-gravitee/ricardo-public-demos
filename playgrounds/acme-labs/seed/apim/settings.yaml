@@ -1,0 +1,4 @@
+plan:
+  security:
+    customApiKey:
+      enabled: true

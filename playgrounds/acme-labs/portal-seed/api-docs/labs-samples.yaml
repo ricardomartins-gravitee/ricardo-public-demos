@@ -1,0 +1,64 @@
+openapi: "3.0.3"
+info:
+  title: ACME Labs Samples
+  version: "1.0.0"
+  description: Simulated study samples. An export waits for a data manager and is not a file.
+servers:
+  - url: "${APIM_GATEWAY_URL}/acme-labs"
+    description: Gravitee Gateway
+paths:
+  /v1/studies:
+    get:
+      operationId: listStudies
+      summary: List the simulated studies
+      responses:
+        "200":
+          description: The studies.
+  /v1/studies/{id}/samples:
+    get:
+      operationId: listStudySamples
+      summary: List the samples of one study
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: The samples, with days remaining and consent.
+  /v1/samples/{id}:
+    get:
+      operationId: getSample
+      summary: Read one sample
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: The sample.
+  /v1/studies/{id}/results:
+    post:
+      operationId: postResult
+      summary: Post a result for a sample whose consent is active
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "201":
+          description: The result was recorded.
+  /v1/studies/{id}/exports:
+    post:
+      operationId: requestExport
+      summary: Ask for an export and wait for a data manager
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "202":
+          description: The export is waiting. No file was written.

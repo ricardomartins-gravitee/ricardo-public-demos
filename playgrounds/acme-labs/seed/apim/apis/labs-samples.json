@@ -1,0 +1,138 @@
+{
+  "api": {
+    "definitionVersion": "V4",
+    "type": "PROXY",
+    "id": "a11ab500-0000-4000-8000-000000000001",
+    "name": "ACME Labs Samples",
+    "apiVersion": "1.0",
+    "description": "Simulated study samples. The lab plan reads every study. The partner plan is AURORA-1.",
+    "crossId": "${RICARDO_PUBLIC_DEMOS_ACME_LABS_ENV_ID}-labs-samples",
+    "state": "STARTED",
+    "lifecycleState": "PUBLISHED",
+    "visibility": "PUBLIC",
+    "labels": ["acme-labs"],
+    "tags": [],
+    "flowExecution": {"mode": "DEFAULT", "matchRequired": false},
+    "analytics": {"enabled": true},
+    "flows": [],
+    "listeners": [
+      {
+        "type": "HTTP",
+        "paths": [{"path": "/acme-labs/", "overrideAccess": false}],
+        "pathMappings": [],
+        "cors": {
+          "enabled": true,
+          "allowCredentials": false,
+          "allowOrigin": ["http://localhost:8085", "http://127.0.0.1:8085"],
+          "allowMethods": ["GET", "POST", "HEAD", "OPTIONS"],
+          "allowHeaders": ["X-Gravitee-Api-Key", "Accept", "Content-Type", "Authorization"],
+          "exposeHeaders": ["X-Acme-Labs-Actor"],
+          "maxAge": 3600,
+          "runPolicies": false,
+          "allowPrivateNetwork": false
+        },
+        "entrypoints": [{"type": "http-proxy", "qos": "AUTO", "configuration": {}}]
+      }
+    ],
+    "endpointGroups": [
+      {
+        "name": "default-group",
+        "type": "http-proxy",
+        "loadBalancer": {"type": "ROUND_ROBIN"},
+        "sharedConfiguration": "{\"http\": {\"version\": \"HTTP_1_1\", \"connectTimeout\": 3000, \"readTimeout\": 10000, \"idleTimeout\": 60000, \"maxConcurrentConnections\": 20, \"keepAlive\": true, \"keepAliveTimeout\": 30000, \"pipelining\": false, \"useCompression\": true, \"followRedirects\": false, \"propagateClientAcceptEncoding\": false, \"propagateClientHost\": false}, \"proxy\": {\"enabled\": false, \"useSystemProxy\": false}, \"ssl\": {\"trustAll\": false, \"hostnameVerifier\": true, \"trustStore\": {\"type\": \"\"}, \"keyStore\": {\"type\": \"\"}}}",
+        "services": {},
+        "endpoints": [
+          {
+            "name": "acme-labs-samples",
+            "type": "http-proxy",
+            "weight": 1,
+            "inheritConfiguration": true,
+            "secondary": false,
+            "tenants": [],
+            "configuration": {"target": "${RICARDO_PUBLIC_DEMOS_ACME_LABS_BACKEND_URL}"},
+            "services": {}
+          }
+        ]
+      }
+    ]
+  },
+  "plans": [
+    {
+      "definitionVersion": "V4",
+      "name": "Lab",
+      "description": "The lab. The gateway marks the caller as the lab.",
+      "mode": "STANDARD",
+      "type": "API",
+      "status": "PUBLISHED",
+      "validation": "AUTO",
+      "order": 1,
+      "tags": [],
+      "characteristics": ["Reads every study", "Requests an export"],
+      "excludedGroups": [],
+      "commentRequired": false,
+      "flows": [
+        {
+          "name": "Mark the lab",
+          "enabled": true,
+          "selectors": [{"type": "HTTP", "path": "/", "pathOperator": "STARTS_WITH"}],
+          "request": [
+            {
+              "name": "Mark the lab",
+              "description": "Adds X-Acme-Labs-Actor so the samples service can tell this plan from the partner plan",
+              "enabled": true,
+              "policy": "transform-headers",
+              "configuration": {
+                "scope": "REQUEST",
+                "addHeaders": [{"name": "X-Acme-Labs-Actor", "value": "lab"}]
+              }
+            }
+          ],
+          "response": [],
+          "subscribe": [],
+          "publish": []
+        }
+      ],
+      "security": {"type": "API_KEY", "configuration": {}}
+    },
+    {
+      "definitionVersion": "V4",
+      "name": "Partner",
+      "description": "The partner lab for AURORA-1. The gateway marks the study.",
+      "mode": "STANDARD",
+      "type": "API",
+      "status": "PUBLISHED",
+      "validation": "AUTO",
+      "order": 2,
+      "tags": [],
+      "characteristics": ["AURORA-1 only", "Posts a result"],
+      "excludedGroups": [],
+      "commentRequired": false,
+      "flows": [
+        {
+          "name": "Mark the partner",
+          "enabled": true,
+          "selectors": [{"type": "HTTP", "path": "/", "pathOperator": "STARTS_WITH"}],
+          "request": [
+            {
+              "name": "Mark the partner",
+              "description": "Adds the actor and the study so the samples service keeps this key on AURORA-1",
+              "enabled": true,
+              "policy": "transform-headers",
+              "configuration": {
+                "scope": "REQUEST",
+                "addHeaders": [
+                  {"name": "X-Acme-Labs-Actor", "value": "partner"},
+                  {"name": "X-Acme-Labs-Study", "value": "aurora-1"}
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "subscribe": [],
+          "publish": []
+        }
+      ],
+      "security": {"type": "API_KEY", "configuration": {}}
+    }
+  ]
+}

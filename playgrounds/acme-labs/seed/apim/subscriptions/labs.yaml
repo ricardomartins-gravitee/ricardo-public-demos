@@ -1,0 +1,13 @@
+subscriptions:
+  - application: Lab application
+    api: ACME Labs Samples
+    plan: Lab
+    apiKey: '${RICARDO_PUBLIC_DEMOS_ACME_LABS_LAB_KEY}'
+  - application: Partner application
+    api: ACME Labs Samples
+    plan: Partner
+    apiKey: '${RICARDO_PUBLIC_DEMOS_ACME_LABS_PARTNER_KEY}'
+  - application: Sample tools
+    api: ACME Labs Samples
+    plan: Lab
+    apiKey: '${RICARDO_PUBLIC_DEMOS_ACME_LABS_TOOL_KEY}'

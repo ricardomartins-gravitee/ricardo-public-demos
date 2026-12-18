@@ -1,0 +1,137 @@
+# Demo secrets shared by the samples service, the desk and the seed. Change one in the shell or in this playground's .env.
+x-acme-labs-secrets:
+  apim-password: &apim-password ${RICARDO_PUBLIC_DEMOS_ACME_LABS_APIM_PASSWORD:-admin} # Password of admin in API Management
+  lab-key: &lab-key ${RICARDO_PUBLIC_DEMOS_ACME_LABS_LAB_KEY:-acme-labs-lab} # API key of the lab plan
+  partner-key: &partner-key ${RICARDO_PUBLIC_DEMOS_ACME_LABS_PARTNER_KEY:-acme-labs-partner} # API key of the partner plan
+  tool-key: &tool-key ${RICARDO_PUBLIC_DEMOS_ACME_LABS_TOOL_KEY:-acme-labs-tool} # API key the tool endpoint uses when it calls the samples API
+  agent-key: &agent-key ${RICARDO_PUBLIC_DEMOS_ACME_LABS_AGENT_KEY:-acme-labs-desk} # API key of the sample desk on the tool endpoint
+
+x-gravitee:
+  kind: playground
+  name: "ACME Labs"
+  category: AI
+  description: Study sample desk that cites stability and consent from a simulated lab API, with a partner key on the gateway
+  tags: [AI Agents, API Management, MCP, API keys]
+  duration: 20 min
+  first_start: 8 min
+  requires:
+    images:
+      APIM_VERSION: "4.13"
+    license:
+      - gamma-aim-module
+      - gamma-aim-entrypoint-mcp-studio
+      - gamma-aim-endpoint-tools-http
+  consoles: [acme-labs-desk, gamma-ui]
+  accounts:
+    - for: "Gamma console: Platform administrator"
+      username: admin
+      password: *apim-password
+    - for: "Lab plan: API key"
+      key: *lab-key
+    - for: "Partner plan: API key"
+      key: *partner-key
+    - for: "Sample tools: API key"
+      key: *tool-key
+    - for: "Sample desk: API key"
+      key: *agent-key
+
+services:
+
+  acme-labs-samples:
+    image: ghcr.io/ricardomartins-gravitee/ricardo-public-demos/acme-labs-samples:latest
+    build: ./apps/samples
+    pull_policy: ${RICARDO_PUBLIC_DEMOS_ACME_LABS_PULL_POLICY:-build} # build: this worktree's samples service. always: pull the published image
+    container_name: gio-acme-labs-samples
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8172:8000" # ACME Labs samples, unprotected: calling it skips the gateway
+    environment:
+      HTTP_HOST: "0.0.0.0" # Listen on the container network for the gateway and local port forwards
+      HTTP_PORT: "8000"
+    labels:
+      io.gravitee.name: ACME Labs samples
+      io.gravitee.description: Simulated samples for AURORA-1 and BIRCH-2
+      io.gravitee.group: API Management
+      io.gravitee.console.acme-labs-samples.name: ACME Labs samples
+      io.gravitee.console.acme-labs-samples.url: http://localhost:8172/v1/studies
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+
+  acme-labs-desk:
+    image: ghcr.io/ricardomartins-gravitee/ricardo-public-demos/acme-labs-desk:latest
+    build: ./apps/desk
+    pull_policy: ${RICARDO_PUBLIC_DEMOS_ACME_LABS_PULL_POLICY:-build} # build: this worktree's desk. always: pull the published image
+    container_name: gio-acme-labs-desk
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8173:8000" # Sample desk
+    depends_on:
+      acme-labs-samples:
+        condition: service_healthy
+      acme-labs-seed:
+        condition: service_completed_successfully
+    environment:
+      HTTP_HOST: "0.0.0.0" # Listen on the container network so the Lab UI can open the page
+      HTTP_PORT: "8000"
+      ACME_LABS_GATEWAY_URL: http://apim-gateway:8082 # Gateway the sample calls and the tools use
+      ACME_LABS_BACKEND_URL: http://acme-labs-samples:8000 # Samples process, for the direct button
+      ACME_LABS_MCP_URL: http://apim-gateway:8082/acme-labs/tools/ # Tool endpoint of ACME Labs tools
+      ACME_LABS_LAB_KEY: *lab-key
+      ACME_LABS_PARTNER_KEY: *partner-key
+      ACME_LABS_AGENT_KEY: *agent-key
+    labels:
+      io.gravitee.name: Sample desk
+      io.gravitee.description: Answers from the sample tools and can request an export that waits
+      io.gravitee.group: API Management
+      io.gravitee.console.acme-labs-desk.name: Sample desk
+      io.gravitee.console.acme-labs-desk.url: http://localhost:8173
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+
+  acme-labs-seed:
+    image: ghcr.io/gravitee-io-labs/gravitee-lab/seeder:latest
+    build: ../../../../../seeder
+    pull_policy: build # The Lab seeder, built from this machine's Gravitee Lab checkout
+    container_name: gio-acme-labs-seed
+    restart: "no"
+    depends_on:
+      apim-management-api:
+        condition: service_healthy
+      acme-labs-samples:
+        condition: service_healthy
+    volumes:
+      - ./seed/apim/apis:/seed/apim/apis:ro
+      - ./seed/apim/applications:/seed/apim/applications:ro
+      - ./seed/apim/subscriptions:/seed/apim/subscriptions:ro
+      - ./seed/apim/settings.yaml:/seed/apim/settings.yaml:ro
+      - ./seed/aim/api-tools:/seed/aim/api-tools:ro
+      - ./seed/aim/studios:/seed/aim/studios:ro
+      - ./portal-seed:/seed/apim/portal:ro
+      - ./.state:/state # What the seed created, to remove it later
+    environment:
+      APIM_MANAGEMENT_URL: http://apim-management-api:8083
+      APIM_USERNAME: admin
+      APIM_PASSWORD: *apim-password
+      APIM_ENV: ${RICARDO_PUBLIC_DEMOS_ACME_LABS_ENV_ID:-DEFAULT} # API Management environment the playground publishes into
+      APIM_GATEWAY_URL: http://localhost:8082
+      GATEWAY_INTERNAL_URL: http://apim-gateway:8082
+      RICARDO_PUBLIC_DEMOS_ACME_LABS_ENV_ID: ${RICARDO_PUBLIC_DEMOS_ACME_LABS_ENV_ID:-DEFAULT}
+      RICARDO_PUBLIC_DEMOS_ACME_LABS_BACKEND_URL: http://acme-labs-samples:8000 # Samples service as the gateway reaches it
+      RICARDO_PUBLIC_DEMOS_ACME_LABS_LAB_KEY: *lab-key
+      RICARDO_PUBLIC_DEMOS_ACME_LABS_PARTNER_KEY: *partner-key
+      RICARDO_PUBLIC_DEMOS_ACME_LABS_TOOL_KEY: *tool-key
+      RICARDO_PUBLIC_DEMOS_ACME_LABS_AGENT_KEY: *agent-key
+    labels:
+      io.gravitee.name: Playground seed
+      io.gravitee.description: Publishes the samples API, the lab and partner keys, and the tools the desk calls
+      io.gravitee.group: API Management
+      io.gravitee.role: seed
+    networks: [internal]
